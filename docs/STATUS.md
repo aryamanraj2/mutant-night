@@ -2,7 +2,7 @@
 
 Owned by the orchestrator (Claude Code). Updated after every verified Tirion report.
 
-Last update: Sat Dec 19, 2026, ~18:00 IST
+Last update: Sat Dec 19, 2026, ~18:30 IST
 
 ## Saturday Dec 19: skeleton
 
@@ -11,7 +11,7 @@ Last update: Sat Dec 19, 2026, ~18:00 IST
 - [x] 03 SQLite store `src/store/db.ts`: schema, lifecycle transitions, stable mutant key (`0ed4a77`, 12 tests, 100% coverage; PR #2 merged: CI green, gate OK, new-code coverage 100%, 0 issues)
 - [x] 04 Run log `src/log/runlog.ts` + `bin/verify-log.ts`: human log + hash-chained JSONL, tamper test (`876a6ed` + Sonar fix `f20cb6d`, 35 tests, 100% coverage; PR #3 merged: CI green, gate OK, 0 issues)
 - [x] 05 Omega workflow `src/workflow/night.ts` + fake agents + `bin/night-shift.ts`: atomic checkpoints, durable tool journal (`d3d22a4`, 47 tests, crash test 3/3, no JOURNAL_ABSENT warning, indeterminate step reconciled; PR #4 merged: CI green, gate OK, new-code coverage 96.4%, 0 issues)
-- [ ] 06 Watchdog `bin/watchdog.ts` + crash-and-resume integration test (20 units, 2 SIGKILLs) (prompt: `prompts/06-watchdog.md`, sent; branch `feat/watchdog`)
+- [x] 06 Watchdog `bin/watchdog.ts` + crash-and-resume integration test (20 units, 2 SIGKILLs) (`f5ce410`, 52 tests, watchdog test 3/3, coverage 98.3%; PR #5 merged: CI green, gate OK, new-code coverage 96.8%, 0 issues)
 
 ## Sunday Dec 20: real agents
 

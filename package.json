@@ -1,0 +1,25 @@
+{
+  "name": "mutant-night",
+  "version": "0.1.0",
+  "private": true,
+  "type": "module",
+  "license": "MIT",
+  "engines": {
+    "node": ">=22.18"
+  },
+  "scripts": {
+    "typecheck": "tsc --noEmit",
+    "test": "node --test \"test/**/*.test.ts\"",
+    "coverage": "c8 --all --include=src --include=bin --reporter=text --reporter=lcov --check-coverage --lines 80 --branches 80 --functions 80 node --test \"test/**/*.test.ts\""
+  },
+  "dependencies": {
+    "@future-agi/omega-core": "1.4.0",
+    "@future-agi/omega-memory": "1.4.0",
+    "@future-agi/omega-sdk": "1.4.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22",
+    "c8": "^12",
+    "typescript": "^6.0.3"
+  }
+}

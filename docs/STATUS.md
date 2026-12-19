@@ -2,14 +2,14 @@
 
 Owned by the orchestrator (Claude Code). Updated after every verified Tirion report.
 
-Last update: Sat Dec 19, 2026, ~16:00 IST
+Last update: Sat Dec 19, 2026, ~17:00 IST
 
 ## Saturday Dec 19: skeleton
 
 - [x] 01 Scaffold: package.json, tsconfig, node:test + c8, `src/version.ts` + test (`d74b3f5`, verified: typecheck, 2/2 tests, 100% coverage, 0 prod vulns)
 - [x] 02 CI + SonarQube Cloud scan green, quality gate computed (PR #1: CI green, gate OK, 0 issues, 0 hotspots, coverage imported 100%)
 - [x] 03 SQLite store `src/store/db.ts`: schema, lifecycle transitions, stable mutant key (`0ed4a77`, 12 tests, 100% coverage; PR #2 merged: CI green, gate OK, new-code coverage 100%, 0 issues)
-- [ ] 04 Run log `src/log/runlog.ts` + `bin/verify-log.ts`: human log + hash-chained JSONL, tamper test (prompt: `prompts/04-runlog.md`, sent; Tirion works on branch `feat/runlog`, uncommitted)
+- [ ] 04 Run log `src/log/runlog.ts` + `bin/verify-log.ts`: human log + hash-chained JSONL, tamper test (`876a6ed` verified: typecheck, 35/35 tests, 100% coverage; PR #3: CI green, gate FAILED on 1 CRITICAL S2871 bug at runlog.ts:33, fix prompt `prompts/04b-sonar-sort-fix.md` sent)
 - [ ] 05 Omega workflow `src/workflow/night.ts` + fake agents + `bin/night-shift.ts`: atomic checkpoints, durable tool journal
 - [ ] 06 Watchdog `bin/watchdog.ts` + crash-and-resume integration test (20 units, 2 SIGKILLs)
 

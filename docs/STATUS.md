@@ -19,8 +19,8 @@ Pulled forward to Saturday evening. Prompts run in parallel waves, each in its o
 
 - [x] 07 Saboteur `src/agents/saboteur.ts` + `bin/saboteur.ts`: Stryker JSON report into the store, end positions, report cache (`feat/saboteur` + 07b key fix; real fork run: 514 stored, 136 survived, 378 killed; PR #6 merged: CI green, gate OK, coverage 98.4%, 0 issues)
 - [x] 08 Git worktrees `src/git/worktree.ts`: per-mutant branch, idempotent create/reset/diff/commit (PR #7 merged: CI green, gate OK, coverage 95.6%, 0 issues, 0 hotspots)
-- [ ] 09 Hunter: Tirion headless call, retries/backoff, deterministic session id (`--session-id` + `--resume-existing`), stuck after 3 (`prompts/09-hunter.md`, wave 2)
-- [ ] 10 Auditor gates 1 to 5: test-only diff, cheat patterns, suite passes, mutant applied fails, marker file for crash during gate 4 (`prompts/10-auditor-gates.md`, wave 2)
+- [x] 09 Hunter: Tirion headless call, retries/backoff, deterministic session id, stuck after 3 (`8a0f3cc`, 09 + 09b fix for explicit model and provider error classes; 102 tests, hunter.ts 100%; real picomatch mutant reached auditing in 19 s; PR #8 merged: CI green, gate OK, 0 issues, 0 hotspots)
+- [ ] 10 Auditor gates 1 to 5 (`12d89e0`, 10 + 10b fix: spawn with a real process-group kill, `node --test` suite; 77 tests, auditor.ts 98.8%; both real Hunter tests passed gates 1-5 on picomatch, gate 4 checked by hand; PR #9 open: CI green, gate OK, 0 issues, 0 hotspots, waiting for merge)
 - [ ] 11 Auditor gate 6: PR on the fork + SonarQube gate (wave 3)
 - [ ] 12 Wire real agents into the workflow, one picomatch mutant end to end (wave 3)
 - [x] Hand step: fork `aryamanraj2/picomatch` (default branch `master`), cloned to `~/nightshift-targets/picomatch`, Stryker 8 + config at `b99e160`. Stryker run: 514 mutants, 136 survived, 2m36s.
@@ -46,7 +46,11 @@ Pulled forward to Saturday evening. Prompts run in parallel waves, each in its o
 
 ## Notes
 
-- Next step (Sat evening): run wave 2 in parallel worktrees `~/mn-hunter` (`feat/hunter`, prompt 09) and `~/mn-auditor` (`feat/auditor`, prompt 10), one new Tirion session each. Then write 11 (PR + SonarQube gate on the fork) and 12 (wire real agents, one mutant end to end).
+- Next step (Sun): merge PR #9, then 11 (Auditor gate 6: push mutant branch, PR on the fork, SonarQube gate, accepted) and 12 (wire real Saboteur, Hunter, Auditor into the workflow, one picomatch mutant end to end).
+- Headless Tirion must get `--build-provider-profile claude-plan --build-base-model <model>` (HunterDeps `providerProfile`/`baseModel`): the saved default resolves to a broken `gpt-6-luna` profile. Task 12 wires both from env.
+- Tirion result `session_id` is its internal `sess_...` id, not our `--session-id` alias; both resume. Hunter stores the internal one.
+- Auditor gate 3 reason keeps only the last 15 output lines, which drops the failing test name from node/mocha output. Revisit when task 12 feeds rejections back to Tirion.
+- Parallel worktrees: open each Tirion session from its worktree (`cd ~/mn-x && tirion`); a session opened in ~/mutant-night wrote 09 files onto main.
 - Mutant key = sha256 of the 7 fields plus endLine/endColumn when present (25 of 514 picomatch mutants collide without the end position).
 
 - Tirion runs on Claude now (Gemini key exhausted Dec 19). Still: one fresh Tirion session per prompt; the orchestrator says when to start a new one.

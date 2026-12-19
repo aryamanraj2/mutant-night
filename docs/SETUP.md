@@ -29,7 +29,7 @@ If you use nvm and had global npm tools on an older Node, reinstall them on the 
 
 ## 3. Tirion (our main build tool, required by the rules)
 
-Tirion is Sonar's coding agent, a terminal harness like Claude Code. You choose the model inside it. Its extra trick is Vortex: every edit is checked against SonarQube and Tirion fixes what its edits break.
+Tirion is Sonar's coding agent, a terminal harness like Claude Code. You choose the model inside it. We connect it to SonarQube through MCP (section 6) so it can see and fix SonarQube issues while it works.
 
 ```sh
 curl -fsSL https://raw.githubusercontent.com/tirioncode/tirion/main/install.sh | sh
@@ -85,16 +85,18 @@ Fill in `.env`:
 
 `.env` is gitignored. Check before every commit that it is not staged.
 
-## 6. Connect Tirion to SonarQube (Vortex)
+## 6. Connect Tirion to SonarQube (MCP, not Vortex)
 
-After Aryaman has added you to the SonarQube organization:
+Vortex is **not available on SonarQube Cloud's free plan** (`tirion vortex setup` fails with "Vortex is not enabled for the organization"). The organizers confirmed it is not required. Skip it.
 
-```sh
-cd mutant-night
-tirion
-```
+Instead, give Tirion SonarQube through its MCP server, after Aryaman has added you to the SonarQube organization:
 
-Inside the session run `/config vortex`, sign in to SonarQube Cloud, and link this folder to the project **`aryamanraj2_mutant-night`**. Run `tirion vortex status` in a normal terminal to confirm it says ready.
+1. In the repo folder run `tirion`.
+2. Run `/config mcp-servers` (or `/mcp`) and choose **Add SonarQube**.
+3. Use SonarQube Cloud (EU), organization `aryamanraj2`, and your own Personal token. Read-only is fine.
+4. Ask Tirion "list open SonarQube issues for project aryamanraj2_mutant-night" to confirm it works.
+
+Every build prompt ends with "check SonarQube issues for the files you touched via the SonarQube MCP and fix them". The hard gate is CI: every PR is analysed and must pass the quality gate before merge.
 
 ## 7. How we work
 
@@ -128,7 +130,6 @@ Everyone codes against the shared interfaces in `src/store/db.ts` (mutant rows a
 ```sh
 node -v                 # v22.18+
 tirion --version        # installed
-tirion vortex status    # ready (run inside the repo)
 omega doctor            # AI connection shows as connected
 gh auth status          # logged in
 git -C mutant-night status   # clean, .env not tracked

@@ -2,12 +2,12 @@
 
 Owned by the orchestrator (Claude Code). Updated after every verified Tirion report.
 
-Last update: Sat Dec 19, 2026, ~15:45 IST
+Last update: Sat Dec 19, 2026, ~16:00 IST
 
 ## Saturday Dec 19: skeleton
 
-- [ ] 01 Scaffold: package.json, tsconfig, node:test + c8, `src/version.ts` + test (prompt: `prompts/01-scaffold.md`, sent)
-- [ ] 02 CI + SonarQube Cloud scan green, quality gate computed
+- [x] 01 Scaffold: package.json, tsconfig, node:test + c8, `src/version.ts` + test (`d74b3f5`, verified: typecheck, 2/2 tests, 100% coverage, 0 prod vulns)
+- [ ] 02 CI + SonarQube Cloud scan green, quality gate computed (files verified, committed in `5fddb57` on `ci/sonar-scan`; waiting for PR CI run + gate)
 - [ ] 03 SQLite store `src/store/db.ts`: schema, lifecycle transitions, stable mutant key
 - [ ] 04 Run log `src/log/runlog.ts` + `bin/verify-log.ts`: human log + hash-chained JSONL, tamper test
 - [ ] 05 Omega workflow `src/workflow/night.ts` + fake agents + `bin/night-shift.ts`: atomic checkpoints, durable tool journal
@@ -41,5 +41,9 @@ Last update: Sat Dec 19, 2026, ~15:45 IST
 
 ## Notes
 
-- No CI runs yet. SonarQube gate not computed until prompt 02 lands.
+- Tirion token budget (Gemini API key): one fresh Tirion session per prompt; the orchestrator says when to start a new one.
+- From prompt 02 on, Tirion leaves changes uncommitted; the orchestrator verifies and commits (Aryaman's call, Dec 19). Tirion committed and pushed 01 itself.
+- Vortex: `tirion vortex setup --cloud eu --organization aryamanraj2 --project aryamanraj2_mutant-night` fails with "Vortex is not enabled for the organization". The token is valid. The hackathon page only requires SonarQube Cloud + a passing gate, not Vortex. Until an org admin can enable it, the SonarQube loop runs through CI: PR scan, then the orchestrator turns gate issues into Tirion fix prompts.
+- `bin` must be added to `sonar.sources` once `bin/` exists (task 04).
+- 4 moderate npm audit findings are dev-only (c8 deps); production deps have 0.
 - TypeScript pinned to 6.0.x in prompt 01 (7.x is the new native compiler; not worth the risk today).

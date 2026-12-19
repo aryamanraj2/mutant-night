@@ -223,7 +223,7 @@ nightshift.config.json  targets, time budget, chaos interval, model choice
    gh repo clone aryamanraj2/mutant-night && cd mutant-night && npm install
    cp .env.example .env    # fill in values; never commit .env
    ```
-6. **SonarQube + Vortex:** Aryaman adds you to the SonarQube Cloud organization. Then inside the repo folder run `tirion`, and in the session run `/config vortex` to link the folder to the SonarQube project. From then on Tirion checks every edit against SonarQube and fixes what its edits introduce.
+6. **SonarQube in Tirion:** Vortex is not available on the free SonarQube plan and is not required. Connect the SonarQube MCP server in Tirion instead (`/config mcp-servers`, Add SonarQube). Full steps in [SETUP.md](SETUP.md) section 6.
 7. **Work loop:** branch per feature, build with Tirion, push, open PR, wait for SonarQube check, merge. Commit small and often: Sonar judges look at the history of issues found and fixed. Screen-record a couple of Tirion sessions for the demo.
 8. **Never add AI co-author trailers to commits** (no `Co-Authored-By` lines).
 

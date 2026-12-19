@@ -9,7 +9,7 @@ import { main } from "../bin/saboteur.ts";
 import { parseReport, runSaboteur } from "../src/agents/saboteur.ts";
 import type { SaboteurOptions } from "../src/agents/saboteur.ts";
 import { openRunLog } from "../src/log/runlog.ts";
-import { openStore } from "../src/store/db.ts";
+import { mutantKey, openStore } from "../src/store/db.ts";
 
 const here = path.dirname(fileURLToPath(import.meta.url));
 const fixturePath = path.join(here, "fixtures", "stryker-report.json");
@@ -74,7 +74,7 @@ test("parseReport maps statuses and counts skipped", () => {
   assert.equal(skipped, 2);
   assert.deepEqual(
     mutants.map((m) => m.outcome),
-    ["survived", "survived", "killed", "killed", "survived"],
+    ["survived", "survived", "killed", "killed", "survived", "survived"],
   );
   assert.equal(mutants[0]?.input.file, FILE);
   assert.equal(mutants[0]?.input.repo, REPO);
@@ -121,16 +121,28 @@ test("a full run stores every mutant and logs once", () =>
       const opts = optionsFor(root, target, [process.execPath, fakeStryker, REPORT]);
       const result = await runSaboteur(store, log, opts);
       assert.equal(result.fromCache, false);
-      assert.equal(result.total, 5);
-      assert.equal(result.survived, 3);
+      assert.equal(result.total, 6);
+      assert.equal(result.survived, 4);
       assert.equal(result.killed, 2);
       assert.equal(result.skipped, 2);
       assert.match(result.commit, /^[0-9a-f]{40}$/);
       const counts = store.countByStatus();
-      assert.equal(counts.survived, 3);
+      assert.equal(counts.survived, 4);
       assert.equal(counts.killed, 2);
       assert.equal(counts.queued, 0);
       assert.equal(counts.tested, 0);
+      const rows = Object.values(counts).reduce((sum, n) => sum + n, 0);
+      assert.equal(rows, result.total);
+      // Same start, mutator and replacement as the first mutant, different end: stored separately.
+      const { mutants } = parseReport(fixture, REPO, result.commit);
+      const [a, b] = [mutants[0]?.input, mutants[5]?.input];
+      assert.ok(a !== undefined && b !== undefined);
+      assert.equal(a.line, b.line);
+      assert.equal(a.column, b.column);
+      assert.notEqual(a.endColumn, b.endColumn);
+      assert.ok(store.get(mutantKey(a)) !== undefined);
+      assert.ok(store.get(mutantKey(b)) !== undefined);
+      assert.notEqual(mutantKey(a), mutantKey(b));
       const logText = fs.readFileSync(path.join(root, "runs", "events.jsonl"), "utf8");
       assert.equal(logText.trim().split("\n").length, 1);
     } finally {
@@ -156,7 +168,7 @@ test("a second run uses the cache and does not call the command", () =>
       assert.equal(second.total, first.total);
       assert.equal(second.survived, first.survived);
       const counts = store.countByStatus();
-      assert.equal(counts.survived + counts.killed, 5);
+      assert.equal(counts.survived + counts.killed, 6);
     } finally {
       log.close();
       store.close();
@@ -251,6 +263,6 @@ test("CLI exits 0 on a good run and prints one JSON line", () =>
     assert.equal(result, 0);
     assert.equal(out.length, 1);
     const printed = JSON.parse(out[0] ?? "{}") as { total: number; fromCache: boolean };
-    assert.equal(printed.total, 5);
+    assert.equal(printed.total, 6);
     assert.equal(printed.fromCache, true);
   }));

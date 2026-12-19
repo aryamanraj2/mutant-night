@@ -53,10 +53,16 @@ test("mutantKey is stable 64-char hex and sensitive to every field", () => {
   assert.equal(keys.size, 8);
 });
 
-test("mutantKey of a fixed input is unchanged and ignores end positions", () => {
+test("mutantKey keeps its value without an end position and includes the end position when complete", () => {
   const expected = "5b62fca7b91c29c32c9cd3f476e330af0a43f475269456e9e365e47c683c795a";
   assert.equal(mutantKey(base), expected);
-  assert.equal(mutantKey({ ...base, endLine: 11, endColumn: 9 }), expected);
+  const endA = mutantKey({ ...base, endLine: 11, endColumn: 9 });
+  const endB = mutantKey({ ...base, endLine: 11, endColumn: 12 });
+  assert.notEqual(endA, expected);
+  assert.notEqual(endB, expected);
+  assert.notEqual(endA, endB);
+  assert.equal(mutantKey({ ...base, endLine: 11 }), expected);
+  assert.equal(mutantKey({ ...base, endColumn: 9 }), expected);
 });
 
 test("end positions are stored, and null when absent", () => {

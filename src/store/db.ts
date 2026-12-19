@@ -93,7 +93,11 @@ export class IllegalTransitionError extends Error {
 }
 
 export function mutantKey(m: MutantInput): string {
-  const payload = JSON.stringify([m.repo, m.commit, m.file, m.line, m.column, m.mutatorName, m.replacement]);
+  const fields: Array<string | number> = [m.repo, m.commit, m.file, m.line, m.column, m.mutatorName, m.replacement];
+  if (typeof m.endLine === "number" && typeof m.endColumn === "number") {
+    fields.push(m.endLine, m.endColumn);
+  }
+  const payload = JSON.stringify(fields);
   return createHash("sha256").update(payload).digest("hex");
 }
 

@@ -161,8 +161,9 @@ Delivery: `runs/morning-report.html` (one-page dashboard with a timeline of the 
   ```
   JSON result on stdout (`final_text`, `outcome`, `session_id`, `usage`); progress on stderr. Exit codes: `0` ok, `1` stopped / refused / provider error, `2` bad flags, `3` unknown session, `75` provider connection dropped (retry with backoff), `130`/`143` killed or timed out. Wrap it with Omega's `CommandSubagentRunner` / `SubagentSupervisor` + `FileSubagentSessionStore` (recipe 52) for timeouts, cancellation and durable sessions. Recipe 52 feeds the task on **stdin**, but Tirion wants `--prompt`, so use a tiny wrapper script that reads stdin and passes it as `--prompt`.
   `LocalSandbox({ inheritEnv: false })` strips env vars: pass what Tirion needs explicitly, and if shell confinement is on, allow `~/.tirion` as writable.
-- **Rate limits:** Tirion runs on a ChatGPT subscription. 6 hours of headless calls can hit usage caps. Hunter must treat exit `75`, exit `1` with a rate-limit message, and timeouts as "wait and retry" with exponential backoff (cap ~15 min), never as "ask a human". Waiting is fine for the 6-hour rule. Prompting is not.
-- **Omega's own model:** needs an API key (subscriptions do not work in Omega). Use a cheap model (e.g. Gemini Flash or an OpenRouter model) only for the Reporter summary and stretch features. Set `providerDefaults: false` and a `spendBudget: { maxRunUsd }` cap on every agent that uses a model.
+- **Models for Tirion:** while building, each person signs Tirion into their own plan (OpenAI ChatGPT sign-in for a GPT plan, "Anthropic · Claude plan" for Claude Pro). For the overnight run, the Hunter runs Tirion on an **AWS Bedrock** provider profile (Claude Sonnet or Haiku, paid from AWS credits), so subscription usage caps cannot stall the crew. Set an AWS Budgets alert before the run and check real cost with Tirion's `/cost` during the 1-hour test.
+- **Retries:** even on Bedrock, the Hunter must treat exit `75`, exit `1` with a rate-limit message, and timeouts as "wait and retry" with exponential backoff (cap ~15 min), never as "ask a human". Waiting is fine for the 6-hour rule. Prompting is not.
+- **Omega's own model:** needs an API key (subscriptions do not work in Omega). Use a Gemini API key from Google AI Studio (free tier; a Gemini app subscription does not include API access) only for the Reporter summary and stretch features. Set `providerDefaults: false` and a `spendBudget: { maxRunUsd }` cap on every agent that uses a model.
 - **StrykerJS** runs inside the target fork, not in this repo. Pin versions per target:
   - Babel 7 repos (validator.js): `@stryker-mutator/core@8`. Stryker 9 ships Babel 8 and breaks them.
   - Vitest repos: use `@stryker-mutator/vitest-runner` with `coverageAnalysis: "perTest"`. The command runner failed on cookie.
@@ -210,7 +211,7 @@ nightshift.config.json  targets, time budget, chaos interval, model choice
    ```sh
    curl -fsSL https://raw.githubusercontent.com/tirioncode/tirion/main/install.sh | sh
    ```
-   Open a new terminal, run `tirion`, choose **Sign in with ChatGPT** as the provider. Docs: https://www.tirioncode.com/docs/
+   Open a new terminal, run `tirion`, and pick the provider for your plan: **OpenAI** then ChatGPT sign-in for a GPT plan, or **Anthropic · Claude plan** for Claude Pro. The machine that runs the overnight crew also needs an **AWS Bedrock** provider profile (`/config provider-profiles`). Docs: https://www.tirioncode.com/docs/
 4. **Omega CLI:**
    ```sh
    npm i -g @future-agi/omega && omega --version && omega doctor

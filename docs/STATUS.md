@@ -42,7 +42,7 @@ Last update: Sat Dec 19, 2026, ~16:00 IST
 ## Notes
 
 - From prompt 02 on, Tirion leaves changes uncommitted; the orchestrator verifies and commits (Aryaman's call, Dec 19). Tirion committed and pushed 01 itself.
-- Vortex did not run during task 01 (Tirion reported no Vortex hook). Check `tirion vortex status` before 02.
+- Vortex: `tirion vortex setup --cloud eu --organization aryamanraj2 --project aryamanraj2_mutant-night` fails with "Vortex is not enabled for the organization". The token is valid. The hackathon page only requires SonarQube Cloud + a passing gate, not Vortex. Until an org admin can enable it, the SonarQube loop runs through CI: PR scan, then the orchestrator turns gate issues into Tirion fix prompts.
 - `bin` must be added to `sonar.sources` once `bin/` exists (task 04).
 - 4 moderate npm audit findings are dev-only (c8 deps); production deps have 0.
 - TypeScript pinned to 6.0.x in prompt 01 (7.x is the new native compiler; not worth the risk today).

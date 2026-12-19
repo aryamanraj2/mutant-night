@@ -48,6 +48,7 @@ test("canonicalJson sorts nested keys and keeps array order", () => {
   );
   assert.equal(canonicalJson([{ b: 1, a: 2 }]), '[{"a":2,"b":1}]');
   assert.equal(canonicalJson("s"), '"s"');
+  assert.equal(canonicalJson({ b: 1, B: 2, a: 3 }), '{"B":2,"a":3,"b":1}');
 });
 
 test("GENESIS_HASH is 64 zeros", () => {

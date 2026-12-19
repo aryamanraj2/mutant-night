@@ -30,7 +30,8 @@ function sortValue(value: unknown): unknown {
   if (value !== null && typeof value === "object") {
     const src = value as Record<string, unknown>;
     const out: Record<string, unknown> = {};
-    for (const key of Object.keys(src).sort()) {
+    // Code-unit order, not localeCompare: the hash must not depend on locale.
+    for (const key of Object.keys(src).sort((a, b) => (a < b ? -1 : 1))) {
       out[key] = sortValue(src[key]);
     }
     return out;

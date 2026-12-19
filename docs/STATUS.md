@@ -2,7 +2,7 @@
 
 Owned by the orchestrator (Claude Code). Updated after every verified Tirion report.
 
-Last update: Sat Dec 19, 2026, ~17:30 IST
+Last update: Sat Dec 19, 2026, ~18:00 IST
 
 ## Saturday Dec 19: skeleton
 
@@ -10,8 +10,8 @@ Last update: Sat Dec 19, 2026, ~17:30 IST
 - [x] 02 CI + SonarQube Cloud scan green, quality gate computed (PR #1: CI green, gate OK, 0 issues, 0 hotspots, coverage imported 100%)
 - [x] 03 SQLite store `src/store/db.ts`: schema, lifecycle transitions, stable mutant key (`0ed4a77`, 12 tests, 100% coverage; PR #2 merged: CI green, gate OK, new-code coverage 100%, 0 issues)
 - [x] 04 Run log `src/log/runlog.ts` + `bin/verify-log.ts`: human log + hash-chained JSONL, tamper test (`876a6ed` + Sonar fix `f20cb6d`, 35 tests, 100% coverage; PR #3 merged: CI green, gate OK, 0 issues)
-- [ ] 05 Omega workflow `src/workflow/night.ts` + fake agents + `bin/night-shift.ts`: atomic checkpoints, durable tool journal (prompt: `prompts/05-workflow.md`, sent; branch `feat/workflow`)
-- [ ] 06 Watchdog `bin/watchdog.ts` + crash-and-resume integration test (20 units, 2 SIGKILLs)
+- [x] 05 Omega workflow `src/workflow/night.ts` + fake agents + `bin/night-shift.ts`: atomic checkpoints, durable tool journal (`d3d22a4`, 47 tests, crash test 3/3, no JOURNAL_ABSENT warning, indeterminate step reconciled; PR #4 merged: CI green, gate OK, new-code coverage 96.4%, 0 issues)
+- [ ] 06 Watchdog `bin/watchdog.ts` + crash-and-resume integration test (20 units, 2 SIGKILLs) (prompt: `prompts/06-watchdog.md`, sent; branch `feat/watchdog`)
 
 ## Sunday Dec 20: real agents
 
@@ -47,5 +47,6 @@ Last update: Sat Dec 19, 2026, ~17:30 IST
 - `bin` added to `sonar.sources` in task 04.
 - Omega 1.4 tool journal: a SIGKILL mid-tool-call makes the resume fail closed (indeterminate step). Our reconcile: tools are idempotent via SQLite status, so bump attempts and resume the same checkpoint under a new journal runId (task 05).
 - Later (Mon, with git helpers): push the log head hash to a `runs/<date>` branch every 15 min (Idea.md section 5, Logs). Not in task 04.
+- Known gap (task 05): a SIGKILL inside the hunt step, after `hunt.done` is logged but before the journal marks the step done, logs a second `hunt.done` on retry. Harmless with fakes; the real Hunter must be idempotent via the stored Tirion session id (Sunday).
 - 4 moderate npm audit findings are dev-only (c8 deps); production deps have 0.
 - TypeScript pinned to 6.0.x in prompt 01 (7.x is the new native compiler; not worth the risk today).

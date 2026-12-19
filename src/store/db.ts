@@ -47,9 +47,13 @@ export interface MutantInput {
   column: number;
   mutatorName: string;
   replacement: string;
+  endLine?: number;
+  endColumn?: number;
 }
 
-export interface Mutant extends MutantInput {
+export interface Mutant extends Omit<MutantInput, "endLine" | "endColumn"> {
+  endLine: number | null;
+  endColumn: number | null;
   key: string;
   status: MutantStatus;
   reason: string | null;
@@ -89,7 +93,11 @@ export class IllegalTransitionError extends Error {
 }
 
 export function mutantKey(m: MutantInput): string {
-  const payload = JSON.stringify([m.repo, m.commit, m.file, m.line, m.column, m.mutatorName, m.replacement]);
+  const fields: Array<string | number> = [m.repo, m.commit, m.file, m.line, m.column, m.mutatorName, m.replacement];
+  if (typeof m.endLine === "number" && typeof m.endColumn === "number") {
+    fields.push(m.endLine, m.endColumn);
+  }
+  const payload = JSON.stringify(fields);
   return createHash("sha256").update(payload).digest("hex");
 }
 
@@ -114,6 +122,8 @@ CREATE TABLE IF NOT EXISTS mutants (
   col INTEGER NOT NULL,
   mutator TEXT NOT NULL,
   replacement TEXT NOT NULL,
+  end_line INTEGER,
+  end_col INTEGER,
   status TEXT NOT NULL CHECK (status IN ('queued','tested','killed','survived','hunting','auditing','accepted','rejected','stuck')),
   reason TEXT,
   attempts INTEGER NOT NULL DEFAULT 0,
@@ -144,6 +154,8 @@ function toMutant(row: Row): Mutant {
     column: row.col as number,
     mutatorName: row.mutator as string,
     replacement: row.replacement as string,
+    endLine: (row.end_line ?? null) as number | null,
+    endColumn: (row.end_col ?? null) as number | null,
     status: row.status as MutantStatus,
     reason: row.reason as string | null,
     attempts: row.attempts as number,
@@ -164,8 +176,8 @@ export function openStore(path: string): Store {
 
   const insertMutant = db.prepare(
     `INSERT OR IGNORE INTO mutants
-       (key, repo, commit_sha, file, line, col, mutator, replacement, status, attempts, created_at, updated_at)
-     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?)`,
+       (key, repo, commit_sha, file, line, col, mutator, replacement, end_line, end_col, status, attempts, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?)`,
   );
   const selectMutant = db.prepare("SELECT * FROM mutants WHERE key = ?");
   const updateMutant = db.prepare(
@@ -209,7 +221,20 @@ export function openStore(path: string): Store {
     enqueue(m: MutantInput): Mutant {
       const key = mutantKey(m);
       const now = new Date().toISOString();
-      insertMutant.run(key, m.repo, m.commit, m.file, m.line, m.column, m.mutatorName, m.replacement, now, now);
+      insertMutant.run(
+        key,
+        m.repo,
+        m.commit,
+        m.file,
+        m.line,
+        m.column,
+        m.mutatorName,
+        m.replacement,
+        m.endLine ?? null,
+        m.endColumn ?? null,
+        now,
+        now,
+      );
       return get(key) as Mutant;
     },
 

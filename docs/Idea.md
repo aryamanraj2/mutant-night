@@ -111,7 +111,7 @@ queued ─► tested ─► killed            (tests already catch it, nothing t
                                    └─► stuck (Tirion failed 3x, or thinks it is equivalent) ─► "Needs you"
 ```
 
-Primary key: a stable hash of `repo + commit + file + line + column + mutatorName + replacement`. Stryker's numeric ids are not stable across runs; never use them as keys.
+Primary key: a stable hash of `repo + commit + file + line + column + mutatorName + replacement + endLine + endColumn` (the end position is needed: on picomatch 25 of 514 mutants share everything else with another mutant). Stryker's numeric ids are not stable across runs; never use them as keys.
 
 ### Crash safety (this is what Future AGI judges)
 

@@ -1,0 +1,67 @@
+{
+  "schemaVersion": "1.0",
+  "thresholds": { "high": 80, "low": 60 },
+  "files": {
+    "lib/scan.js": {
+      "language": "javascript",
+      "source": "const a = 1;\n",
+      "mutants": [
+        {
+          "id": "1",
+          "mutatorName": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Survived",
+          "location": { "start": { "line": 23, "column": 10 }, "end": { "line": 23, "column": 69 } }
+        },
+        {
+          "id": "2",
+          "mutatorName": "EqualityOperator",
+          "replacement": "!==",
+          "status": "NoCoverage",
+          "location": { "start": { "line": 30, "column": 5 }, "end": { "line": 30, "column": 20 } }
+        },
+        {
+          "id": "3",
+          "mutatorName": "StringLiteral",
+          "replacement": "\"\"",
+          "status": "Killed",
+          "location": { "start": { "line": 41, "column": 3 }, "end": { "line": 41, "column": 12 } }
+        },
+        {
+          "id": "4",
+          "mutatorName": "BlockStatement",
+          "replacement": "{}",
+          "status": "Timeout",
+          "location": { "start": { "line": 52, "column": 8 }, "end": { "line": 55, "column": 4 } }
+        },
+        {
+          "id": "5",
+          "mutatorName": "ArithmeticOperator",
+          "replacement": "-",
+          "status": "CompileError",
+          "location": { "start": { "line": 60, "column": 1 }, "end": { "line": 60, "column": 9 } }
+        },
+        {
+          "id": "6",
+          "mutatorName": "LogicalOperator",
+          "replacement": "&&",
+          "status": "Ignored",
+          "location": { "start": { "line": 70, "column": 2 }, "end": { "line": 70, "column": 14 } }
+        },
+        {
+          "id": "7",
+          "mutatorName": "OptionalChaining",
+          "status": "Survived",
+          "location": { "start": { "line": 80, "column": 6 }, "end": { "line": 80, "column": 18 } }
+        },
+        {
+          "id": "8",
+          "mutatorName": "ConditionalExpression",
+          "replacement": "true",
+          "status": "Survived",
+          "location": { "start": { "line": 23, "column": 10 }, "end": { "line": 23, "column": 37 } }
+        }
+      ]
+    }
+  }
+}

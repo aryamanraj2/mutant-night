@@ -1,0 +1,15 @@
+node_modules/
+coverage/
+.env
+.env.*
+!.env.example
+*.log.tmp
+runs/state.db
+runs/state.db-*
+runs/checkpoints/
+runs/worktrees/
+.stryker-tmp/
+reports/
+.DS_Store
+.tirion/
+.omega/

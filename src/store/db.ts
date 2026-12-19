@@ -1,0 +1,281 @@
+import { createHash } from "node:crypto";
+import { DatabaseSync } from "node:sqlite";
+import type { SQLInputValue } from "node:sqlite";
+
+export type MutantStatus =
+  | "queued"
+  | "tested"
+  | "killed"
+  | "survived"
+  | "hunting"
+  | "auditing"
+  | "accepted"
+  | "rejected"
+  | "stuck";
+
+export const MUTANT_STATUSES: readonly MutantStatus[] = [
+  "queued",
+  "tested",
+  "killed",
+  "survived",
+  "hunting",
+  "auditing",
+  "accepted",
+  "rejected",
+  "stuck",
+];
+
+export const TERMINAL_STATUSES: readonly MutantStatus[] = ["killed", "accepted", "rejected", "stuck"];
+
+export const TRANSITIONS: Readonly<Record<MutantStatus, readonly MutantStatus[]>> = {
+  queued: ["tested"],
+  tested: ["killed", "survived"],
+  survived: ["hunting"],
+  hunting: ["auditing", "stuck"],
+  auditing: ["accepted", "rejected"],
+  killed: [],
+  accepted: [],
+  rejected: [],
+  stuck: [],
+};
+
+export interface MutantInput {
+  repo: string;
+  commit: string;
+  file: string;
+  line: number;
+  column: number;
+  mutatorName: string;
+  replacement: string;
+}
+
+export interface Mutant extends MutantInput {
+  key: string;
+  status: MutantStatus;
+  reason: string | null;
+  attempts: number;
+  tirionSessionId: string | null;
+  prUrl: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface TransitionRecord {
+  mutantKey: string;
+  from: MutantStatus;
+  to: MutantStatus;
+  reason: string | null;
+  at: string;
+}
+
+export interface TransitionPatch {
+  reason?: string;
+  tirionSessionId?: string;
+  prUrl?: string;
+}
+
+export class IllegalTransitionError extends Error {
+  readonly key: string;
+  readonly from: MutantStatus;
+  readonly to: MutantStatus;
+
+  constructor(key: string, from: MutantStatus, to: MutantStatus) {
+    super(`illegal transition for mutant ${key}: ${from} -> ${to}`);
+    this.name = "IllegalTransitionError";
+    this.key = key;
+    this.from = from;
+    this.to = to;
+  }
+}
+
+export function mutantKey(m: MutantInput): string {
+  const payload = JSON.stringify([m.repo, m.commit, m.file, m.line, m.column, m.mutatorName, m.replacement]);
+  return createHash("sha256").update(payload).digest("hex");
+}
+
+export interface Store {
+  enqueue(m: MutantInput): Mutant;
+  get(key: string): Mutant | undefined;
+  transition(key: string, to: MutantStatus, patch?: TransitionPatch): Mutant;
+  bumpAttempts(key: string): number;
+  nextUnfinished(): Mutant | undefined;
+  countByStatus(): Record<MutantStatus, number>;
+  history(key: string): TransitionRecord[];
+  close(): void;
+}
+
+const SCHEMA = `
+CREATE TABLE IF NOT EXISTS mutants (
+  key TEXT PRIMARY KEY,
+  repo TEXT NOT NULL,
+  commit_sha TEXT NOT NULL,
+  file TEXT NOT NULL,
+  line INTEGER NOT NULL,
+  col INTEGER NOT NULL,
+  mutator TEXT NOT NULL,
+  replacement TEXT NOT NULL,
+  status TEXT NOT NULL CHECK (status IN ('queued','tested','killed','survived','hunting','auditing','accepted','rejected','stuck')),
+  reason TEXT,
+  attempts INTEGER NOT NULL DEFAULT 0,
+  tirion_session_id TEXT,
+  pr_url TEXT,
+  created_at TEXT NOT NULL,
+  updated_at TEXT NOT NULL
+);
+CREATE TABLE IF NOT EXISTS transitions (
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  mutant_key TEXT NOT NULL REFERENCES mutants(key),
+  from_status TEXT NOT NULL,
+  to_status TEXT NOT NULL,
+  reason TEXT,
+  at TEXT NOT NULL
+);
+`;
+
+type Row = Record<string, SQLInputValue>;
+
+function toMutant(row: Row): Mutant {
+  return {
+    key: row.key as string,
+    repo: row.repo as string,
+    commit: row.commit_sha as string,
+    file: row.file as string,
+    line: row.line as number,
+    column: row.col as number,
+    mutatorName: row.mutator as string,
+    replacement: row.replacement as string,
+    status: row.status as MutantStatus,
+    reason: row.reason as string | null,
+    attempts: row.attempts as number,
+    tirionSessionId: row.tirion_session_id as string | null,
+    prUrl: row.pr_url as string | null,
+    createdAt: row.created_at as string,
+    updatedAt: row.updated_at as string,
+  };
+}
+
+export function openStore(path: string): Store {
+  const db = new DatabaseSync(path);
+  db.exec("PRAGMA journal_mode = WAL");
+  db.exec("PRAGMA synchronous = FULL");
+  db.exec("PRAGMA foreign_keys = ON");
+  db.exec("PRAGMA busy_timeout = 5000");
+  db.exec(SCHEMA);
+
+  const insertMutant = db.prepare(
+    `INSERT OR IGNORE INTO mutants
+       (key, repo, commit_sha, file, line, col, mutator, replacement, status, attempts, created_at, updated_at)
+     VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'queued', 0, ?, ?)`,
+  );
+  const selectMutant = db.prepare("SELECT * FROM mutants WHERE key = ?");
+  const updateMutant = db.prepare(
+    `UPDATE mutants
+        SET status = ?, updated_at = ?, reason = ?, tirion_session_id = ?, pr_url = ?
+      WHERE key = ?`,
+  );
+  const insertTransition = db.prepare(
+    "INSERT INTO transitions (mutant_key, from_status, to_status, reason, at) VALUES (?, ?, ?, ?, ?)",
+  );
+  const bumpStmt = db.prepare("UPDATE mutants SET attempts = attempts + 1, updated_at = ? WHERE key = ?");
+  const selectAttempts = db.prepare("SELECT attempts FROM mutants WHERE key = ?");
+  const selectNext = db.prepare(
+    `SELECT * FROM mutants
+      WHERE status NOT IN ('killed','accepted','rejected','stuck')
+      ORDER BY rowid LIMIT 1`,
+  );
+  const selectCounts = db.prepare("SELECT status, COUNT(*) AS n FROM mutants GROUP BY status");
+  const selectHistory = db.prepare(
+    "SELECT mutant_key, from_status, to_status, reason, at FROM transitions WHERE mutant_key = ? ORDER BY id",
+  );
+
+  function inTransaction<T>(fn: () => T): T {
+    db.exec("BEGIN IMMEDIATE");
+    try {
+      const result = fn();
+      db.exec("COMMIT");
+      return result;
+    } catch (err) {
+      db.exec("ROLLBACK");
+      throw err;
+    }
+  }
+
+  function get(key: string): Mutant | undefined {
+    const row = selectMutant.get(key) as Row | undefined;
+    return row === undefined ? undefined : toMutant(row);
+  }
+
+  return {
+    enqueue(m: MutantInput): Mutant {
+      const key = mutantKey(m);
+      const now = new Date().toISOString();
+      insertMutant.run(key, m.repo, m.commit, m.file, m.line, m.column, m.mutatorName, m.replacement, now, now);
+      return get(key) as Mutant;
+    },
+
+    get,
+
+    transition(key: string, to: MutantStatus, patch: TransitionPatch = {}): Mutant {
+      return inTransaction(() => {
+        const row = selectMutant.get(key) as Row | undefined;
+        if (row === undefined) {
+          throw new Error(`unknown mutant: ${key}`);
+        }
+        const current = toMutant(row);
+        if (!TRANSITIONS[current.status].includes(to)) {
+          throw new IllegalTransitionError(key, current.status, to);
+        }
+        const now = new Date().toISOString();
+        const reason = patch.reason ?? current.reason;
+        updateMutant.run(
+          to,
+          now,
+          reason,
+          patch.tirionSessionId ?? current.tirionSessionId,
+          patch.prUrl ?? current.prUrl,
+          key,
+        );
+        insertTransition.run(key, current.status, to, patch.reason ?? null, now);
+        return get(key) as Mutant;
+      });
+    },
+
+    bumpAttempts(key: string): number {
+      return inTransaction(() => {
+        bumpStmt.run(new Date().toISOString(), key);
+        const row = selectAttempts.get(key) as Row | undefined;
+        if (row === undefined) {
+          throw new Error(`unknown mutant: ${key}`);
+        }
+        return row.attempts as number;
+      });
+    },
+
+    nextUnfinished(): Mutant | undefined {
+      const row = selectNext.get() as Row | undefined;
+      return row === undefined ? undefined : toMutant(row);
+    },
+
+    countByStatus(): Record<MutantStatus, number> {
+      const counts = Object.fromEntries(MUTANT_STATUSES.map((s) => [s, 0])) as Record<MutantStatus, number>;
+      for (const row of selectCounts.all() as Row[]) {
+        counts[row.status as MutantStatus] = row.n as number;
+      }
+      return counts;
+    },
+
+    history(key: string): TransitionRecord[] {
+      return (selectHistory.all(key) as Row[]).map((r) => ({
+        mutantKey: r.mutant_key as string,
+        from: r.from_status as MutantStatus,
+        to: r.to_status as MutantStatus,
+        reason: r.reason as string | null,
+        at: r.at as string,
+      }));
+    },
+
+    close(): void {
+      db.close();
+    },
+  };
+}

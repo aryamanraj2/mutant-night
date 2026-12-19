@@ -1,0 +1,240 @@
+import assert from "node:assert/strict";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+
+import {
+  IllegalTransitionError,
+  MUTANT_STATUSES,
+  TERMINAL_STATUSES,
+  TRANSITIONS,
+  mutantKey,
+  openStore,
+} from "../src/store/db.ts";
+import type { MutantInput, MutantStatus } from "../src/store/db.ts";
+
+const base: MutantInput = {
+  repo: "aryamanraj2/picomatch",
+  commit: "abc123",
+  file: "lib/parse.js",
+  line: 10,
+  column: 4,
+  mutatorName: "ConditionalExpression",
+  replacement: "true",
+};
+
+function withLine(line: number): MutantInput {
+  return { ...base, line };
+}
+
+test("constants describe the lifecycle", () => {
+  assert.equal(MUTANT_STATUSES.length, 9);
+  assert.deepEqual([...TERMINAL_STATUSES], ["killed", "accepted", "rejected", "stuck"]);
+  for (const s of TERMINAL_STATUSES) {
+    assert.deepEqual(TRANSITIONS[s], []);
+  }
+});
+
+test("mutantKey is stable 64-char hex and sensitive to every field", () => {
+  const k = mutantKey(base);
+  assert.match(k, /^[0-9a-f]{64}$/);
+  assert.equal(mutantKey({ ...base }), k);
+  const variants: MutantInput[] = [
+    { ...base, repo: "other/repo" },
+    { ...base, commit: "def456" },
+    { ...base, file: "lib/other.js" },
+    { ...base, line: 11 },
+    { ...base, column: 5 },
+    { ...base, mutatorName: "StringLiteral" },
+    { ...base, replacement: "false" },
+  ];
+  const keys = new Set([k, ...variants.map(mutantKey)]);
+  assert.equal(keys.size, 8);
+});
+
+test("enqueue returns a queued row and is idempotent", () => {
+  const store = openStore(":memory:");
+  const first = store.enqueue(base);
+  assert.equal(first.status, "queued");
+  assert.equal(first.attempts, 0);
+  assert.equal(first.reason, null);
+  assert.equal(first.tirionSessionId, null);
+  assert.equal(first.prUrl, null);
+  assert.equal(first.key, mutantKey(base));
+  assert.equal(first.column, base.column);
+  assert.equal(first.commit, base.commit);
+  const second = store.enqueue(base);
+  assert.deepEqual(second, first);
+  assert.equal(second.createdAt, first.createdAt);
+  assert.equal(store.countByStatus().queued, 1);
+  assert.equal(store.get(first.key)?.key, first.key);
+  assert.equal(store.get("missing"), undefined);
+  store.close();
+});
+
+test("happy path queued -> accepted records 5 transitions in order", () => {
+  const store = openStore(":memory:");
+  const { key } = store.enqueue(base);
+  const path5: MutantStatus[] = ["tested", "survived", "hunting", "auditing", "accepted"];
+  for (const to of path5) {
+    assert.equal(store.transition(key, to).status, to);
+  }
+  const history = store.history(key);
+  assert.equal(history.length, 5);
+  assert.deepEqual(
+    history.map((h) => [h.from, h.to]),
+    [
+      ["queued", "tested"],
+      ["tested", "survived"],
+      ["survived", "hunting"],
+      ["hunting", "auditing"],
+      ["auditing", "accepted"],
+    ],
+  );
+  assert.ok(history.every((h) => h.mutantKey === key && h.reason === null));
+  store.close();
+});
+
+test("killed path and stuck path", () => {
+  const store = openStore(":memory:");
+  const killed = store.enqueue(withLine(1)).key;
+  store.transition(killed, "tested");
+  assert.equal(store.transition(killed, "killed").status, "killed");
+
+  const stuck = store.enqueue(withLine(2)).key;
+  for (const to of ["tested", "survived", "hunting"] as const) {
+    store.transition(stuck, to);
+  }
+  const result = store.transition(stuck, "stuck", { reason: "no test after 3 attempts" });
+  assert.equal(result.status, "stuck");
+  assert.equal(result.reason, "no test after 3 attempts");
+  assert.equal(store.history(stuck).at(-1)?.reason, "no test after 3 attempts");
+  store.close();
+});
+
+test("illegal moves throw and change nothing", () => {
+  const store = openStore(":memory:");
+  const queued = store.enqueue(withLine(1)).key;
+  const killed = store.enqueue(withLine(2)).key;
+  store.transition(killed, "tested");
+  store.transition(killed, "killed");
+  const accepted = store.enqueue(withLine(3)).key;
+  for (const to of ["tested", "survived", "hunting", "auditing", "accepted"] as const) {
+    store.transition(accepted, to);
+  }
+
+  const cases: Array<[string, MutantStatus, MutantStatus]> = [
+    [queued, "queued", "accepted"],
+    [queued, "queued", "queued"],
+    [killed, "killed", "hunting"],
+    [accepted, "accepted", "rejected"],
+    [accepted, "accepted", "accepted"],
+  ];
+  for (const [key, from, to] of cases) {
+    const rowBefore = store.get(key);
+    const historyBefore = store.history(key);
+    assert.throws(
+      () => store.transition(key, to, { reason: "nope", prUrl: "http://x" }),
+      (err: unknown) =>
+        err instanceof IllegalTransitionError && err.key === key && err.from === from && err.to === to,
+    );
+    assert.deepEqual(store.get(key), rowBefore);
+    assert.deepEqual(store.history(key), historyBefore);
+  }
+  store.close();
+});
+
+test("unknown key throws and writes nothing", () => {
+  const store = openStore(":memory:");
+  assert.throws(() => store.transition("nope", "tested"), /unknown mutant: nope/);
+  assert.throws(() => store.bumpAttempts("nope"), /unknown mutant: nope/);
+  assert.deepEqual(store.history("nope"), []);
+  assert.equal(store.nextUnfinished(), undefined);
+  // The failed calls must have rolled back, so a new transaction can begin.
+  assert.equal(store.enqueue(base).status, "queued");
+  store.close();
+});
+
+test("patch fields are stored and kept across later transitions", () => {
+  const store = openStore(":memory:");
+  const { key } = store.enqueue(base);
+  store.transition(key, "tested");
+  store.transition(key, "survived");
+  const hunting = store.transition(key, "hunting", { tirionSessionId: "sess-1" });
+  assert.equal(hunting.tirionSessionId, "sess-1");
+  const auditing = store.transition(key, "auditing");
+  assert.equal(auditing.tirionSessionId, "sess-1");
+  const rejected = store.transition(key, "rejected", { reason: "weak test", prUrl: "https://example.test/pr/1" });
+  assert.equal(rejected.tirionSessionId, "sess-1");
+  assert.equal(rejected.reason, "weak test");
+  assert.equal(rejected.prUrl, "https://example.test/pr/1");
+  store.close();
+});
+
+test("bumpAttempts increments", () => {
+  const store = openStore(":memory:");
+  const { key } = store.enqueue(base);
+  assert.equal(store.bumpAttempts(key), 1);
+  assert.equal(store.bumpAttempts(key), 2);
+  assert.equal(store.bumpAttempts(key), 3);
+  assert.equal(store.get(key)?.attempts, 3);
+  store.close();
+});
+
+test("nextUnfinished skips terminal rows in insertion order", () => {
+  const store = openStore(":memory:");
+  const a = store.enqueue(withLine(1)).key;
+  const b = store.enqueue(withLine(2)).key;
+  const c = store.enqueue(withLine(3)).key;
+  assert.equal(store.nextUnfinished()?.key, a);
+  store.transition(a, "tested");
+  store.transition(a, "killed");
+  assert.equal(store.nextUnfinished()?.key, b);
+  store.transition(b, "tested");
+  assert.equal(store.nextUnfinished()?.key, b);
+  store.transition(b, "killed");
+  assert.equal(store.nextUnfinished()?.key, c);
+  store.transition(c, "tested");
+  store.transition(c, "killed");
+  assert.equal(store.nextUnfinished(), undefined);
+  store.close();
+});
+
+test("countByStatus has all 9 keys", () => {
+  const store = openStore(":memory:");
+  const empty = store.countByStatus();
+  assert.deepEqual(Object.keys(empty).sort(), [...MUTANT_STATUSES].sort());
+  assert.ok(Object.values(empty).every((n) => n === 0));
+  const a = store.enqueue(withLine(1)).key;
+  store.enqueue(withLine(2));
+  store.transition(a, "tested");
+  const counts = store.countByStatus();
+  assert.equal(counts.queued, 1);
+  assert.equal(counts.tested, 1);
+  assert.equal(Object.keys(counts).length, 9);
+  store.close();
+});
+
+test("state persists across close and reopen on a file", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mn-"));
+  try {
+    const file = path.join(dir, "night.db");
+    const first = openStore(file);
+    const { key } = first.enqueue(base);
+    first.transition(key, "tested");
+    first.transition(key, "survived");
+    first.close();
+
+    const second = openStore(file);
+    assert.equal(second.get(key)?.status, "survived");
+    assert.deepEqual(
+      second.history(key).map((h) => h.to),
+      ["tested", "survived"],
+    );
+    assert.equal(second.nextUnfinished()?.key, key);
+    second.close();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});

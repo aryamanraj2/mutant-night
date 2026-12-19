@@ -7,9 +7,9 @@ Last update: Sat Dec 19, 2026, ~16:00 IST
 ## Saturday Dec 19: skeleton
 
 - [x] 01 Scaffold: package.json, tsconfig, node:test + c8, `src/version.ts` + test (`d74b3f5`, verified: typecheck, 2/2 tests, 100% coverage, 0 prod vulns)
-- [ ] 02 CI + SonarQube Cloud scan green, quality gate computed (files verified, committed in `5fddb57` on `ci/sonar-scan`; waiting for PR CI run + gate)
-- [ ] 03 SQLite store `src/store/db.ts`: schema, lifecycle transitions, stable mutant key
-- [ ] 04 Run log `src/log/runlog.ts` + `bin/verify-log.ts`: human log + hash-chained JSONL, tamper test
+- [x] 02 CI + SonarQube Cloud scan green, quality gate computed (PR #1: CI green, gate OK, 0 issues, 0 hotspots, coverage imported 100%)
+- [x] 03 SQLite store `src/store/db.ts`: schema, lifecycle transitions, stable mutant key (`0ed4a77` on `feat/store`: 12 tests, 100% coverage)
+- [ ] 04 Run log `src/log/runlog.ts` + `bin/verify-log.ts`: human log + hash-chained JSONL, tamper test (prompt: `prompts/04-runlog.md`, sent; same branch)
 - [ ] 05 Omega workflow `src/workflow/night.ts` + fake agents + `bin/night-shift.ts`: atomic checkpoints, durable tool journal
 - [ ] 06 Watchdog `bin/watchdog.ts` + crash-and-resume integration test (20 units, 2 SIGKILLs)
 
@@ -41,9 +41,10 @@ Last update: Sat Dec 19, 2026, ~16:00 IST
 
 ## Notes
 
-- Tirion token budget (Gemini API key): one fresh Tirion session per prompt; the orchestrator says when to start a new one.
+- Tirion runs on Claude now (Gemini key exhausted Dec 19). Still: one fresh Tirion session per prompt; the orchestrator says when to start a new one.
 - From prompt 02 on, Tirion leaves changes uncommitted; the orchestrator verifies and commits (Aryaman's call, Dec 19). Tirion committed and pushed 01 itself.
 - Vortex: `tirion vortex setup --cloud eu --organization aryamanraj2 --project aryamanraj2_mutant-night` fails with "Vortex is not enabled for the organization". The token is valid. The hackathon page only requires SonarQube Cloud + a passing gate, not Vortex. Until an org admin can enable it, the SonarQube loop runs through CI: PR scan, then the orchestrator turns gate issues into Tirion fix prompts.
-- `bin` must be added to `sonar.sources` once `bin/` exists (task 04).
+- `bin` added to `sonar.sources` in task 04.
+- Later (Mon, with git helpers): push the log head hash to a `runs/<date>` branch every 15 min (Idea.md section 5, Logs). Not in task 04.
 - 4 moderate npm audit findings are dev-only (c8 deps); production deps have 0.
 - TypeScript pinned to 6.0.x in prompt 01 (7.x is the new native compiler; not worth the risk today).

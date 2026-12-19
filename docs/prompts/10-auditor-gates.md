@@ -2,7 +2,7 @@
 
 Context: merged on main: store (mutants carry `endLine`/`endColumn`), run log, workflow with fakes, watchdog, Saboteur, git worktrees per mutant (`src/git/worktree.ts`). The Hunter (task 09, built in parallel) leaves a mutant in status `auditing` with Tirion's test in the mutant's worktree. This task builds the Auditor's local gates from docs/Idea.md section 5 ("Auditor gates", gates 1 to 5). Gate 6 (PR on the fork + SonarQube quality gate) and the final `accepted` transition come in task 11, so a mutant that passes gates 1 to 5 stays `auditing` with its test committed on its branch. The Auditor is a deterministic program, never a model's opinion.
 
-Work on a new branch from the checkout you were opened in: `git checkout main && git pull && git checkout -b feat/auditor` (creating the branch is allowed; commits are not).
+Work in the worktree you were opened in, on branch `feat/auditor` (already created from main). Do not switch branches.
 
 ## Build
 

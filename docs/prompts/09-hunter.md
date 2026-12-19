@@ -2,7 +2,7 @@
 
 Context: merged on main: store (`src/store/db.ts`, mutants now carry `endLine`/`endColumn`), run log, crash-safe workflow with fakes, watchdog, Saboteur (`src/agents/saboteur.ts`), and git worktrees per mutant (`src/git/worktree.ts`). This task builds the real Hunter from docs/Idea.md section 5 ("The agents", "Crash safety" point 3) and section 6 ("Calling Tirion from Omega", "Retries"). It is not wired into the workflow yet (task 12 does that).
 
-Work on a new branch from the checkout you were opened in: `git checkout main && git pull && git checkout -b feat/hunter` (creating the branch is allowed; commits are not).
+Work in the worktree you were opened in, on branch `feat/hunter` (already created from main). Do not switch branches.
 
 ## Step 0: learn Tirion's real headless output (do this first)
 Run once and paste the output in your report:

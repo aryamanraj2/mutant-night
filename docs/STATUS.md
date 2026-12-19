@@ -7,8 +7,8 @@ Last update: Sat Dec 19, 2026, ~16:00 IST
 ## Saturday Dec 19: skeleton
 
 - [x] 01 Scaffold: package.json, tsconfig, node:test + c8, `src/version.ts` + test (`d74b3f5`, verified: typecheck, 2/2 tests, 100% coverage, 0 prod vulns)
-- [ ] 02 CI + SonarQube Cloud scan green, quality gate computed (files verified, committed in `5fddb57` on `ci/sonar-scan`; waiting for PR CI run + gate)
-- [ ] 03 SQLite store `src/store/db.ts`: schema, lifecycle transitions, stable mutant key
+- [x] 02 CI + SonarQube Cloud scan green, quality gate computed (PR #1: CI green, gate OK, 0 issues, 0 hotspots, coverage imported 100%)
+- [ ] 03 SQLite store `src/store/db.ts`: schema, lifecycle transitions, stable mutant key (prompt: `prompts/03-store.md`, sent; branch `feat/store`)
 - [ ] 04 Run log `src/log/runlog.ts` + `bin/verify-log.ts`: human log + hash-chained JSONL, tamper test
 - [ ] 05 Omega workflow `src/workflow/night.ts` + fake agents + `bin/night-shift.ts`: atomic checkpoints, durable tool journal
 - [ ] 06 Watchdog `bin/watchdog.ts` + crash-and-resume integration test (20 units, 2 SIGKILLs)

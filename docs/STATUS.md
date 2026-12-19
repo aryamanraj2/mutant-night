@@ -2,7 +2,7 @@
 
 Owned by the orchestrator (Claude Code). Updated after every verified Tirion report.
 
-Last update: Sat Dec 19, 2026, ~18:30 IST
+Last update: Sat Dec 19, 2026, ~19:00 IST
 
 ## Saturday Dec 19: skeleton
 
@@ -17,8 +17,8 @@ Last update: Sat Dec 19, 2026, ~18:30 IST
 
 Pulled forward to Saturday evening. Prompts run in parallel waves, each in its own git worktree and Tirion session.
 
-- [ ] 07 Saboteur `src/agents/saboteur.ts` + `bin/saboteur.ts`: Stryker JSON report into the store, end positions, report cache (PR #6, gate OK; real run on the fork stored 489 of 514: key collisions, fix `prompts/07b-key-end-position.md` sent)
-- [ ] 08 Git worktrees `src/git/worktree.ts`: per-mutant branch, idempotent create/reset/diff/commit (`prompts/08-worktree.md`; PR #7: CI green, gate OK, coverage 95.6%, 0 issues, 0 hotspots; waiting for merge)
+- [x] 07 Saboteur `src/agents/saboteur.ts` + `bin/saboteur.ts`: Stryker JSON report into the store, end positions, report cache (`feat/saboteur` + 07b key fix; real fork run: 514 stored, 136 survived, 378 killed; PR #6: CI green, gate OK, coverage 98.4%, 0 issues. Approved, merge by Aryaman)
+- [x] 08 Git worktrees `src/git/worktree.ts`: per-mutant branch, idempotent create/reset/diff/commit (PR #7 merged: CI green, gate OK, coverage 95.6%, 0 issues, 0 hotspots)
 - [ ] 09 Hunter: Tirion headless call, retries/backoff, deterministic session id (`--session-id` + `--resume-existing`), stuck after 3 (`prompts/09-hunter.md`, wave 2)
 - [ ] 10 Auditor gates 1 to 5: test-only diff, cheat patterns, suite passes, mutant applied fails, marker file for crash during gate 4 (`prompts/10-auditor-gates.md`, wave 2)
 - [ ] 11 Auditor gate 6: PR on the fork + SonarQube gate (wave 3)
@@ -45,6 +45,9 @@ Pulled forward to Saturday evening. Prompts run in parallel waves, each in its o
 - [ ] Submit by evening (deadline 11:59 PM IST)
 
 ## Notes
+
+- Next step (Sat evening): after PR #6 merges, run wave 2 in parallel worktrees `~/mn-hunter` (`feat/hunter`, prompt 09) and `~/mn-auditor` (`feat/auditor`, prompt 10), one new Tirion session each. Then write 11 (PR + SonarQube gate on the fork) and 12 (wire real agents, one mutant end to end).
+- Mutant key = sha256 of the 7 fields plus endLine/endColumn when present (25 of 514 picomatch mutants collide without the end position).
 
 - Tirion runs on Claude now (Gemini key exhausted Dec 19). Still: one fresh Tirion session per prompt; the orchestrator says when to start a new one.
 - From prompt 02 on, Tirion leaves changes uncommitted; the orchestrator verifies and commits (Aryaman's call, Dec 19). Tirion committed and pushed 01 itself.

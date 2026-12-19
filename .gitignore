@@ -13,3 +13,5 @@ reports/
 .DS_Store
 .tirion/
 .omega/
+runs/journal.db
+runs/journal.db-*

@@ -2,15 +2,15 @@
 
 Owned by the orchestrator (Claude Code). Updated after every verified Tirion report.
 
-Last update: Sat Dec 19, 2026, ~17:00 IST
+Last update: Sat Dec 19, 2026, ~17:30 IST
 
 ## Saturday Dec 19: skeleton
 
 - [x] 01 Scaffold: package.json, tsconfig, node:test + c8, `src/version.ts` + test (`d74b3f5`, verified: typecheck, 2/2 tests, 100% coverage, 0 prod vulns)
 - [x] 02 CI + SonarQube Cloud scan green, quality gate computed (PR #1: CI green, gate OK, 0 issues, 0 hotspots, coverage imported 100%)
 - [x] 03 SQLite store `src/store/db.ts`: schema, lifecycle transitions, stable mutant key (`0ed4a77`, 12 tests, 100% coverage; PR #2 merged: CI green, gate OK, new-code coverage 100%, 0 issues)
-- [ ] 04 Run log `src/log/runlog.ts` + `bin/verify-log.ts`: human log + hash-chained JSONL, tamper test (`876a6ed` verified: typecheck, 35/35 tests, 100% coverage; PR #3: CI green, gate FAILED on 1 CRITICAL S2871 bug at runlog.ts:33, fix prompt `prompts/04b-sonar-sort-fix.md` sent)
-- [ ] 05 Omega workflow `src/workflow/night.ts` + fake agents + `bin/night-shift.ts`: atomic checkpoints, durable tool journal
+- [x] 04 Run log `src/log/runlog.ts` + `bin/verify-log.ts`: human log + hash-chained JSONL, tamper test (`876a6ed` + Sonar fix `f20cb6d`, 35 tests, 100% coverage; PR #3 merged: CI green, gate OK, 0 issues)
+- [ ] 05 Omega workflow `src/workflow/night.ts` + fake agents + `bin/night-shift.ts`: atomic checkpoints, durable tool journal (prompt: `prompts/05-workflow.md`, sent; branch `feat/workflow`)
 - [ ] 06 Watchdog `bin/watchdog.ts` + crash-and-resume integration test (20 units, 2 SIGKILLs)
 
 ## Sunday Dec 20: real agents
@@ -45,6 +45,7 @@ Last update: Sat Dec 19, 2026, ~17:00 IST
 - From prompt 02 on, Tirion leaves changes uncommitted; the orchestrator verifies and commits (Aryaman's call, Dec 19). Tirion committed and pushed 01 itself.
 - Vortex: `tirion vortex setup --cloud eu --organization aryamanraj2 --project aryamanraj2_mutant-night` fails with "Vortex is not enabled for the organization". The token is valid. The hackathon page only requires SonarQube Cloud + a passing gate, not Vortex. Until an org admin can enable it, the SonarQube loop runs through CI: PR scan, then the orchestrator turns gate issues into Tirion fix prompts.
 - `bin` added to `sonar.sources` in task 04.
+- Omega 1.4 tool journal: a SIGKILL mid-tool-call makes the resume fail closed (indeterminate step). Our reconcile: tools are idempotent via SQLite status, so bump attempts and resume the same checkpoint under a new journal runId (task 05).
 - Later (Mon, with git helpers): push the log head hash to a `runs/<date>` branch every 15 min (Idea.md section 5, Logs). Not in task 04.
 - 4 moderate npm audit findings are dev-only (c8 deps); production deps have 0.
 - TypeScript pinned to 6.0.x in prompt 01 (7.x is the new native compiler; not worth the risk today).

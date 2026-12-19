@@ -12,8 +12,9 @@ Built for **Night Shift** by WeMakeDevs x Sonar x Future AGI. Built with [Tirion
 
 ## AI tools used
 
-- Tirion (main build tool, with SonarQube Vortex)
-- Others will be listed here if used.
+- **Tirion** (main build tool, with SonarQube Vortex). All product code is written by Tirion, mostly on Gemini models, with Claude and GitHub Copilot models as fallback profiles.
+- **Claude Code** (orchestration and review only). It plans tasks, writes the prompts we hand to Tirion, and verifies results. It writes no product code. Its rules are in [CLAUDE.md](CLAUDE.md) and every prompt it wrote is in [docs/prompts](docs/prompts).
+- **Omega** runs the agents. Its few model calls use GitHub Copilot; the overnight Tirion worker uses AWS Bedrock.
 
 ## License
 

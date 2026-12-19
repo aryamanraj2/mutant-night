@@ -17,13 +17,13 @@ Last update: Sat Dec 19, 2026, ~18:30 IST
 
 Pulled forward to Saturday evening. Prompts run in parallel waves, each in its own git worktree and Tirion session.
 
-- [ ] 07 Saboteur `src/agents/saboteur.ts` + `bin/saboteur.ts`: Stryker JSON report into the store, end positions, report cache (wave 1, `prompts/07-saboteur.md`)
-- [ ] 08 Git worktrees `src/git/worktree.ts`: per-mutant branch, idempotent create/reset/diff/commit (wave 1, `prompts/08-worktree.md`)
-- [ ] 09 Hunter: Tirion headless call, retries/backoff, session id, stuck after 3 (wave 2, needs 08)
-- [ ] 10 Auditor gates 1 to 5: test-only diff, cheat patterns, suite passes, mutant applied fails (wave 2, needs 07 + 08)
+- [ ] 07 Saboteur `src/agents/saboteur.ts` + `bin/saboteur.ts`: Stryker JSON report into the store, end positions, report cache (PR #6, gate OK; real run on the fork stored 489 of 514: key collisions, fix `prompts/07b-key-end-position.md` sent)
+- [ ] 08 Git worktrees `src/git/worktree.ts`: per-mutant branch, idempotent create/reset/diff/commit (`prompts/08-worktree.md`; PR #7: CI green, gate OK, coverage 95.6%, 0 issues, 0 hotspots; waiting for merge)
+- [ ] 09 Hunter: Tirion headless call, retries/backoff, deterministic session id (`--session-id` + `--resume-existing`), stuck after 3 (`prompts/09-hunter.md`, wave 2)
+- [ ] 10 Auditor gates 1 to 5: test-only diff, cheat patterns, suite passes, mutant applied fails, marker file for crash during gate 4 (`prompts/10-auditor-gates.md`, wave 2)
 - [ ] 11 Auditor gate 6: PR on the fork + SonarQube gate (wave 3)
 - [ ] 12 Wire real agents into the workflow, one picomatch mutant end to end (wave 3)
-- Hand step: fork picomatch to `aryamanraj2/picomatch`, clone, install `@stryker-mutator/core@8`, add `stryker.config.json`.
+- [x] Hand step: fork `aryamanraj2/picomatch` (default branch `master`), cloned to `~/nightshift-targets/picomatch`, Stryker 8 + config at `b99e160`. Stryker run: 514 mutants, 136 survived, 2m36s.
 
 ## Monday Dec 21: night prep
 

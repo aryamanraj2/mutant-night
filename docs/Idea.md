@@ -163,7 +163,7 @@ Delivery: `runs/morning-report.html` (one-page dashboard with a timeline of the 
   `LocalSandbox({ inheritEnv: false })` strips env vars: pass what Tirion needs explicitly, and if shell confinement is on, allow `~/.tirion` as writable.
 - **Models for Tirion:** while building, each person signs Tirion into their own plan (OpenAI ChatGPT sign-in for a GPT plan, "Anthropic · Claude plan" for Claude Pro). For the overnight run, the Hunter runs Tirion on an **AWS Bedrock** provider profile (Claude Sonnet or Haiku, paid from AWS credits), so subscription usage caps cannot stall the crew. Set an AWS Budgets alert before the run and check real cost with Tirion's `/cost` during the 1-hour test.
 - **Retries:** even on Bedrock, the Hunter must treat exit `75`, exit `1` with a rate-limit message, and timeouts as "wait and retry" with exponential backoff (cap ~15 min), never as "ask a human". Waiting is fine for the 6-hour rule. Prompting is not.
-- **Omega's own model:** needs an API key (subscriptions do not work in Omega). Use a Gemini API key from Google AI Studio (free tier; a Gemini app subscription does not include API access) only for the Reporter summary and stretch features. Set `providerDefaults: false` and a `spendBudget: { maxRunUsd }` cap on every agent that uses a model.
+- **Omega's own model:** connect with `omega login`, option 4 (OAuth / subscription), signed in with **GitHub Copilot**. Never option 1 (Claude Code as Omega's code worker): Tirion is our only code worker. Omega's model is used only for the Reporter summary and stretch features. Set `providerDefaults: false` and a `spendBudget: { maxRunUsd }` cap on every agent that uses a model.
 - **StrykerJS** runs inside the target fork, not in this repo. Pin versions per target:
   - Babel 7 repos (validator.js): `@stryker-mutator/core@8`. Stryker 9 ships Babel 8 and breaks them.
   - Vitest repos: use `@stryker-mutator/vitest-runner` with `coverageAnalysis: "perTest"`. The command runner failed on cookie.
@@ -216,7 +216,7 @@ nightshift.config.json  targets, time budget, chaos interval, model choice
    ```sh
    npm i -g @future-agi/omega && omega --version && omega doctor
    ```
-   `omega login` only if you need to run model-backed agents locally (needs an API key; ask Aryaman which one).
+   `omega login`: choose option 4 and sign in with GitHub Copilot (or your own subscription). Never option 1.
 5. **Clone and install:**
    ```sh
    gh repo clone aryamanraj2/mutant-night && cd mutant-night && npm install

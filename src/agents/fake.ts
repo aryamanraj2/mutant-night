@@ -1,0 +1,81 @@
+import { setTimeout as sleep } from "node:timers/promises";
+import type { MutantInput, Store } from "../store/db.ts";
+import type { RunLog } from "../log/runlog.ts";
+
+export interface FakeOptions {
+  stepMs: number;
+}
+
+export function fakeMutantInput(i: number): MutantInput {
+  return {
+    repo: "fake/repo",
+    commit: "fake",
+    file: "src/fake.js",
+    line: i,
+    column: 1,
+    mutatorName: "FakeMutator",
+    replacement: "x",
+  };
+}
+
+/** Fake Saboteur: leaves n mutants in `survived`, doing only the transitions still missing. */
+export function seedFakeMutants(store: Store, log: RunLog, n: number): void {
+  for (let i = 1; i <= n; i++) {
+    const key = store.enqueue(fakeMutantInput(i)).key;
+    if (store.get(key)?.status === "queued") {
+      store.transition(key, "tested");
+    }
+    if (store.get(key)?.status === "tested") {
+      store.transition(key, "survived");
+    }
+  }
+  log.append("saboteur", "scan.done", `fake scan: ${n} mutants, ${n} survived`, {
+    total: n,
+    survived: n,
+  });
+}
+
+function requireMutant(store: Store, key: string) {
+  const mutant = store.get(key);
+  if (mutant === undefined) {
+    throw new Error(`unknown mutant: ${key}`);
+  }
+  return mutant;
+}
+
+export async function fakeHunt(
+  store: Store,
+  log: RunLog,
+  key: string,
+  opts: FakeOptions,
+): Promise<{ key: string; sessionId: string }> {
+  const result = { key, sessionId: "fake-" + key.slice(0, 8) };
+  const mutant = requireMutant(store, key);
+  if (mutant.status === "survived") {
+    store.transition(key, "hunting");
+  } else if (mutant.status !== "hunting") {
+    return result;
+  }
+  await sleep(opts.stepMs);
+  log.append("hunter", "hunt.done", `mutant ${mutant.line}: fake test written`, { key });
+  return result;
+}
+
+export async function fakeAudit(
+  store: Store,
+  log: RunLog,
+  key: string,
+  opts: FakeOptions,
+): Promise<{ key: string; verdict: "accepted" }> {
+  const result = { key, verdict: "accepted" as const };
+  const mutant = requireMutant(store, key);
+  if (mutant.status === "hunting") {
+    store.transition(key, "auditing");
+  } else if (mutant.status !== "auditing") {
+    return result;
+  }
+  await sleep(opts.stepMs);
+  store.transition(key, "accepted");
+  log.append("auditor", "audit.accepted", `mutant ${mutant.line}: accepted (fake gates)`, { key });
+  return result;
+}

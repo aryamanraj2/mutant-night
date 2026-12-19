@@ -1,0 +1,400 @@
+import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import fs from "node:fs";
+import os from "node:os";
+import path from "node:path";
+import { test } from "node:test";
+
+import { applyMutant, checkFiles, checkPatch, runGates } from "../src/agents/auditor.ts";
+import type { AuditorDeps } from "../src/agents/auditor.ts";
+import { ensureWorktree } from "../src/git/worktree.ts";
+import type { Worktree } from "../src/git/worktree.ts";
+import { openRunLog } from "../src/log/runlog.ts";
+import { openStore } from "../src/store/db.ts";
+import type { Mutant } from "../src/store/db.ts";
+
+process.env.GIT_AUTHOR_NAME = "Test";
+process.env.GIT_AUTHOR_EMAIL = "test@example.invalid";
+process.env.GIT_COMMITTER_NAME = "Test";
+process.env.GIT_COMMITTER_EMAIL = "test@example.invalid";
+// The gates run `node --test` inside this test process: it must not inherit the parent runner's child context.
+delete process.env.NODE_TEST_CONTEXT;
+
+const A_JS = "function big(x) { return x > 10; }\nmodule.exports = { big };\n";
+const BASE_TEST = `const test = require("node:test");
+const assert = require("node:assert");
+const { big } = require("../src/a.js");
+test("big(20)", () => {
+  assert.strictEqual(big(20), true);
+});
+`;
+const KILLING_TEST = `const test = require("node:test");
+const assert = require("node:assert");
+const { big } = require("../src/a.js");
+test("big(10) is false", () => {
+  assert.strictEqual(big(10), false);
+});
+`;
+const SAME_AS_BASE_TEST = BASE_TEST.replace("big(20)", "big(20) again");
+const FAILING_TEST = KILLING_TEST.replace("big(10), false", "big(10), true");
+const ONLY_TEST = KILLING_TEST.replace("test(", "test.only(");
+const SUITE = [process.execPath, "--test"];
+
+interface Env {
+  root: string;
+  repoDir: string;
+  worktreesDir: string;
+  commit: string;
+  mutant: Mutant;
+  wt: Worktree;
+  deps: AuditorDeps;
+  logDir: string;
+}
+
+function sh(cwd: string, args: string[]): string {
+  return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
+}
+
+function makeRepo(root: string): { repoDir: string; commit: string } {
+  const repoDir = path.join(root, "repo");
+  fs.mkdirSync(path.join(repoDir, "src"), { recursive: true });
+  fs.mkdirSync(path.join(repoDir, "test"), { recursive: true });
+  fs.writeFileSync(path.join(repoDir, "src", "a.js"), A_JS);
+  fs.writeFileSync(path.join(repoDir, "test", "base.test.js"), BASE_TEST);
+  sh(repoDir, ["init", "-q", "-b", "main"]);
+  sh(repoDir, ["add", "-A"]);
+  sh(repoDir, ["-c", "commit.gpgsign=false", "commit", "-q", "-m", "init"]);
+  return { repoDir, commit: sh(repoDir, ["rev-parse", "HEAD"]) };
+}
+
+async function setup(root: string, overrides: Partial<AuditorDeps> = {}): Promise<Env> {
+  const { repoDir, commit } = makeRepo(root);
+  const worktreesDir = path.join(root, "worktrees");
+  const logDir = path.join(root, "log");
+  const store = openStore(path.join(root, "state.db"));
+  const log = openRunLog(logDir);
+  const column = A_JS.indexOf("x > 10") + 1;
+  const enqueued = store.enqueue({
+    repo: "example/target",
+    commit,
+    file: "src/a.js",
+    line: 1,
+    column,
+    mutatorName: "EqualityOperator",
+    replacement: "x >= 10",
+    endLine: 1,
+    endColumn: column + "x > 10".length,
+  });
+  for (const status of ["tested", "survived", "hunting", "auditing"] as const) {
+    store.transition(enqueued.key, status);
+  }
+  const wt = await ensureWorktree(repoDir, worktreesDir, enqueued.key, commit, true);
+  const deps: AuditorDeps = { store, log, repoDir, worktreesDir, testCommand: SUITE, ...overrides };
+  return { root, repoDir, worktreesDir, commit, mutant: enqueued, wt, deps, logDir };
+}
+
+async function withEnv(fn: (env: Env) => Promise<void>, overrides: Partial<AuditorDeps> = {}): Promise<void> {
+  const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mn-aud-")));
+  let env: Env | undefined;
+  try {
+    env = await setup(root, overrides);
+    await fn(env);
+  } finally {
+    env?.deps.log.close();
+    env?.deps.store.close();
+    fs.rmSync(root, { recursive: true, force: true });
+  }
+}
+
+function writeTest(env: Env, name: string, body: string): void {
+  fs.writeFileSync(path.join(env.wt.dir, "test", name), body);
+}
+
+function readSource(env: Env): string {
+  return fs.readFileSync(path.join(env.wt.dir, "src", "a.js"), "utf8");
+}
+
+function markerOf(env: Env): string {
+  return path.join(env.worktreesDir, `${env.mutant.key.slice(0, 12)}.mutant-applied`);
+}
+
+function statusOf(env: Env): string | undefined {
+  return env.deps.store.get(env.mutant.key)?.status;
+}
+
+function logTypes(env: Env): string[] {
+  const file = path.join(env.logDir, "events.jsonl");
+  if (!fs.existsSync(file)) {
+    return [];
+  }
+  const lines = fs.readFileSync(file, "utf8").split("\n").filter((l) => l.length > 0);
+  return lines.map((l) => (JSON.parse(l) as { type: string }).type);
+}
+
+function patchOf(file: string, lines: string[]): string {
+  const header = `diff --git a/${file} b/${file}\n--- a/${file}\n+++ b/${file}\n@@ -1,1 +1,1 @@\n`;
+  return `${header}${lines.join("\n")}\n`;
+}
+
+function failureReason(result: ReturnType<typeof checkPatch>): string {
+  assert.equal(result.ok, false);
+  return result.ok ? "" : result.reason;
+}
+
+// ---- gate 1 ----
+
+test("checkFiles accepts test-only changes", () => {
+  assert.deepEqual(checkFiles(["test/new.test.js", "test/sub/other.js"], ["test/"]), { ok: true });
+  assert.deepEqual(checkFiles(["spec/a.js"], ["spec"]), { ok: true });
+});
+
+test("checkFiles rejects production code, config and an empty list", () => {
+  const prod = checkFiles(["test/new.test.js", "src/a.js"], ["test/"]);
+  assert.equal(prod.ok, false);
+  assert.match(failureReason(prod), /src\/a\.js/);
+  for (const file of [
+    "test/package.json",
+    "package.json",
+    "test/.mocharc.json",
+    "package-lock.json",
+    "test/yarn.lock",
+    "pnpm-lock.yaml",
+    "npm-shrinkwrap.json",
+    "test/.c8rc.json",
+    ".nycrc",
+    "test/eslint.config.js",
+    "stryker.conf.json",
+    "sonar-project.properties",
+  ]) {
+    assert.equal(checkFiles([file], ["test/", ""]).ok, false, file);
+  }
+  const empty = checkFiles([], ["test/"]);
+  assert.deepEqual(empty, { ok: false, gate: 1, reason: "no test written" });
+});
+
+// ---- gate 2 ----
+
+test("checkPatch rejects every forbidden added pattern and names the file", () => {
+  for (const added of [
+    'it.skip("x", () => {});',
+    'it.only("x", () => {});',
+    'xit("x", () => {});',
+    'xdescribe("x", () => {});',
+    'xtest("x", () => {});',
+    "// NOSONAR",
+    "/* istanbul ignore next */",
+    "/* c8 ignore next */",
+    "/* eslint-disable */",
+  ]) {
+    const result = checkPatch(patchOf("test/new.test.js", [`+${added}`]));
+    assert.equal(result.ok, false, added);
+    assert.equal(result.ok ? 0 : result.gate, 2);
+    assert.match(failureReason(result), /test\/new\.test\.js/);
+  }
+});
+
+test("checkPatch rejects a removed assertion", () => {
+  for (const removed of ["assert.equal(a, b);", "expect(a).toBe(b);", "a.should.equal(b);"]) {
+    const result = checkPatch(patchOf("test/base.test.js", [`-  ${removed}`, "+  noop();"]));
+    assert.match(failureReason(result), /assertion removed .* test\/base\.test\.js/);
+  }
+});
+
+test("checkPatch accepts a clean patch and ignores look-alikes", () => {
+  const clean = patchOf("test/new.test.js", ["+assert.equal(big(10), false);", "+process.exit(0);", "-const unused = 1;"]);
+  assert.deepEqual(checkPatch(clean), { ok: true });
+  assert.deepEqual(checkPatch(""), { ok: true });
+  // File headers are not content lines, even when a header path looks like a pattern.
+  assert.deepEqual(checkPatch(patchOf("test/c8 ignore.test.js", ["+ok();"])), { ok: true });
+});
+
+test("checkPatch names the old path for a deleted file and survives a headerless patch", () => {
+  const deleted = "diff --git a/test/gone.js b/test/gone.js\n--- a/test/gone.js\n+++ /dev/null\n@@ -1 +0,0 @@\n-assert.ok(1);\n";
+  assert.match(failureReason(checkPatch(deleted)), /test\/gone\.js/);
+  assert.match(failureReason(checkPatch("@@ -1 +1 @@\n+it.only(1)\n")), /unknown file/);
+});
+
+// ---- applyMutant ----
+
+test("applyMutant matches a real Stryker location (picomatch lib/scan.js:23)", () => {
+  const line = "  return code === CHAR_FORWARD_SLASH || code === CHAR_BACKWARD_SLASH;";
+  const source = `const a = 1;\n${"\n".repeat(21)}${line}\n}\n`;
+  assert.equal(source.split("\n")[22], line);
+  const out = applyMutant(source, { line: 23, column: 10, endLine: 23, endColumn: 69, replacement: "true" });
+  assert.equal(out.split("\n")[22], "  return true;");
+  assert.equal(out.split("\n").length, source.split("\n").length);
+});
+
+test("applyMutant handles multi-line ranges", () => {
+  const source = "if (a &&\n  b) {}\n";
+  const out = applyMutant(source, { line: 1, column: 5, endLine: 2, endColumn: 4, replacement: "x" });
+  assert.equal(out, "if (x) {}\n");
+});
+
+test("applyMutant throws on a missing end or an out-of-range position", () => {
+  const base = { line: 1, column: 1, endLine: 1, endColumn: 2, replacement: "z" };
+  assert.throws(() => applyMutant("abc\n", { ...base, endLine: null }), /no end position/);
+  assert.throws(() => applyMutant("abc\n", { ...base, endColumn: null }), /no end position/);
+  assert.throws(() => applyMutant("abc\n", { ...base, line: 9, endLine: 9 }), /outside the source/);
+  assert.throws(() => applyMutant("abc\n", { ...base, endColumn: 40 }), /outside the source/);
+  assert.throws(() => applyMutant("abc\n", { ...base, column: 0 }), /outside the source/);
+  assert.throws(() => applyMutant("abc\n", { ...base, column: 3, endColumn: 2 }), /before its start/);
+  assert.equal(applyMutant("abc", { ...base, column: 2, endColumn: 4, replacement: "" }), "a");
+});
+
+// ---- runGates ----
+
+test("runGates: a killing test passes gates 1-5, is committed, and the mutant stays auditing", async () => {
+  await withEnv(async (env) => {
+    writeTest(env, "kill.test.js", KILLING_TEST);
+    const outcome = await runGates(env.deps, env.mutant.key);
+    assert.equal(outcome.verdict, "gates-passed");
+    assert.equal(statusOf(env), "auditing");
+    const head = sh(env.wt.dir, ["rev-parse", "HEAD"]);
+    assert.equal(outcome.verdict === "gates-passed" ? outcome.commit : "", head);
+    assert.notEqual(head, env.commit);
+    assert.equal(sh(env.repoDir, ["rev-parse", env.wt.branch]), head);
+    assert.equal(sh(env.wt.dir, ["show", "--name-only", "--format=%s", "HEAD"]), `test: kill mutant ${env.mutant.key.slice(0, 8)} (EqualityOperator at src/a.js:1)\n\ntest/kill.test.js`);
+    assert.equal(readSource(env), A_JS);
+    assert.equal(fs.existsSync(markerOf(env)), false);
+    assert.ok(logTypes(env).includes("audit.gates_passed"));
+  });
+});
+
+test("runGates: a test that does not kill the mutant is rejected at gate 4 and the source is restored", async () => {
+  await withEnv(async (env) => {
+    writeTest(env, "same.test.js", SAME_AS_BASE_TEST);
+    const outcome = await runGates(env.deps, env.mutant.key);
+    assert.equal(outcome.verdict, "rejected");
+    const stored = env.deps.store.get(env.mutant.key);
+    assert.equal(stored?.status, "rejected");
+    assert.match(stored?.reason ?? "", /^gate 4: /);
+    assert.equal(readSource(env), A_JS);
+    assert.equal(fs.existsSync(markerOf(env)), false);
+    assert.equal(sh(env.wt.dir, ["rev-parse", "HEAD"]), env.commit);
+    assert.ok(logTypes(env).includes("audit.rejected"));
+  });
+});
+
+test("runGates: a test that fails on the original code is rejected at gate 3 with output", async () => {
+  await withEnv(async (env) => {
+    writeTest(env, "bad.test.js", FAILING_TEST);
+    const outcome = await runGates(env.deps, env.mutant.key);
+    assert.equal(outcome.verdict, "rejected");
+    const reason = env.deps.store.get(env.mutant.key)?.reason ?? "";
+    assert.match(reason, /^gate 3: suite fails on the original code/);
+    assert.match(reason, /# fail 1/);
+    assert.equal(statusOf(env), "rejected");
+  });
+});
+
+test("runGates: editing production code is rejected at gate 1 before any test runs", async () => {
+  const sentinel = path.join(os.tmpdir(), `mn-aud-sentinel-${process.pid}-${Date.now()}`);
+  const script = "require('node:fs').writeFileSync(process.argv[1], 'ran')";
+  await withEnv(
+    async (env) => {
+      writeTest(env, "kill.test.js", KILLING_TEST);
+      fs.appendFileSync(path.join(env.wt.dir, "src", "a.js"), "// sneaky\n");
+      const outcome = await runGates(env.deps, env.mutant.key);
+      assert.equal(outcome.verdict, "rejected");
+      assert.match(env.deps.store.get(env.mutant.key)?.reason ?? "", /^gate 1: .*src\/a\.js/);
+      assert.equal(fs.existsSync(sentinel), false);
+    },
+    { testCommand: [process.execPath, "-e", script, sentinel] },
+  );
+  fs.rmSync(sentinel, { force: true });
+});
+
+test("runGates: no test at all is rejected at gate 1", async () => {
+  await withEnv(async (env) => {
+    const outcome = await runGates(env.deps, env.mutant.key);
+    assert.deepEqual(outcome, { verdict: "rejected", reason: "gate 1: no test written" });
+  });
+});
+
+test("runGates: .only in the new test is rejected at gate 2", async () => {
+  await withEnv(async (env) => {
+    writeTest(env, "only.test.js", ONLY_TEST);
+    const outcome = await runGates(env.deps, env.mutant.key);
+    assert.equal(outcome.verdict, "rejected");
+    assert.match(env.deps.store.get(env.mutant.key)?.reason ?? "", /^gate 2: .*\.only\(.*only\.test\.js/);
+  });
+});
+
+test("runGates: a suite that hangs is rejected at gate 3 on timeout and its process is killed", async () => {
+  const pidFile = path.join(os.tmpdir(), `mn-aud-pid-${process.pid}-${Date.now()}`);
+  const script = "require('node:fs').writeFileSync(process.argv[1], String(process.pid)); setInterval(() => {}, 1000)";
+  await withEnv(
+    async (env) => {
+      writeTest(env, "kill.test.js", KILLING_TEST);
+      const outcome = await runGates(env.deps, env.mutant.key);
+      assert.equal(outcome.verdict, "rejected");
+      assert.match(env.deps.store.get(env.mutant.key)?.reason ?? "", /^gate 3: .*timed out/);
+      const pid = Number(fs.readFileSync(pidFile, "utf8"));
+      assert.ok(pid > 0);
+      assert.throws(() => process.kill(pid, 0), { code: "ESRCH" });
+      assert.throws(() => process.kill(-pid, 0), { code: "ESRCH" });
+    },
+    { testCommand: [process.execPath, "-e", script, pidFile], testTimeoutMs: 1000 },
+  );
+  fs.rmSync(pidFile, { force: true });
+});
+
+test("runGates: a suite command that does not exist is rejected at gate 3", async () => {
+  await withEnv(
+    async (env) => {
+      writeTest(env, "kill.test.js", KILLING_TEST);
+      const outcome = await runGates(env.deps, env.mutant.key);
+      assert.equal(outcome.verdict, "rejected");
+      const reason = env.deps.store.get(env.mutant.key)?.reason ?? "";
+      assert.match(reason, /^gate 3: /);
+      assert.match(reason, /ENOENT/);
+    },
+    { testCommand: ["/nonexistent/mn-suite"] },
+  );
+});
+
+test("runGates: a mutant that makes the suite hang counts as killed", async () => {
+  const script = "if (require('node:fs').readFileSync('src/a.js', 'utf8').includes('>=')) setInterval(() => {}, 1000)";
+  await withEnv(
+    async (env) => {
+      writeTest(env, "kill.test.js", KILLING_TEST);
+      const outcome = await runGates(env.deps, env.mutant.key);
+      assert.equal(outcome.verdict, "gates-passed");
+      assert.equal(readSource(env), A_JS);
+    },
+    { testCommand: [process.execPath, "-e", script], testTimeoutMs: 1500 },
+  );
+});
+
+test("runGates: crash recovery restores a mutated source left by a killed run", async () => {
+  await withEnv(async (env) => {
+    const mutated = applyMutant(A_JS, env.mutant);
+    assert.notEqual(mutated, A_JS);
+    // State a SIGKILL during gate 4 would leave: mutant applied, marker present.
+    fs.writeFileSync(path.join(env.wt.dir, "src", "a.js"), mutated);
+    fs.writeFileSync(markerOf(env), "src/a.js\n");
+    writeTest(env, "kill.test.js", KILLING_TEST);
+    const outcome = await runGates(env.deps, env.mutant.key);
+    assert.equal(outcome.verdict, "gates-passed");
+    assert.equal(readSource(env), A_JS);
+    assert.equal(fs.existsSync(markerOf(env)), false);
+    assert.equal(sh(env.wt.dir, ["show", "--name-only", "--format=", "HEAD"]), "test/kill.test.js");
+  });
+});
+
+test("runGates: a mutant that is not auditing is skipped without side effects", async () => {
+  await withEnv(async (env) => {
+    env.deps.store.transition(env.mutant.key, "rejected", { reason: "earlier" });
+    const outcome = await runGates(env.deps, env.mutant.key);
+    assert.deepEqual(outcome, { verdict: "skipped", status: "rejected" });
+    assert.equal(env.deps.store.history(env.mutant.key).at(-1)?.reason, "earlier");
+    assert.equal(logTypes(env).length, 0);
+  });
+});
+
+test("runGates: an unknown mutant key throws", async () => {
+  await withEnv(async (env) => {
+    await assert.rejects(runGates(env.deps, "cd".repeat(32)), /unknown mutant/);
+  });
+});

@@ -2,7 +2,7 @@
 
 Owned by the orchestrator (Claude Code). Updated after every verified Tirion report.
 
-Last update: Sat Dec 19, 2026, ~19:00 IST
+Last update: Sun Dec 20, 2026
 
 ## Saturday Dec 19: skeleton
 
@@ -21,8 +21,9 @@ Pulled forward to Saturday evening. Prompts run in parallel waves, each in its o
 - [x] 08 Git worktrees `src/git/worktree.ts`: per-mutant branch, idempotent create/reset/diff/commit (PR #7 merged: CI green, gate OK, coverage 95.6%, 0 issues, 0 hotspots)
 - [x] 09 Hunter: Tirion headless call, retries/backoff, deterministic session id, stuck after 3 (`8a0f3cc`, 09 + 09b fix for explicit model and provider error classes; 102 tests, hunter.ts 100%; real picomatch mutant reached auditing in 19 s; PR #8 merged: CI green, gate OK, 0 issues, 0 hotspots)
 - [x] 10 Auditor gates 1 to 5 (`12d89e0`, 10 + 10b fix: spawn with a real process-group kill, `node --test` suite; 77 tests, auditor.ts 98.8%; both real Hunter tests passed gates 1-5 on picomatch, gate 4 checked by hand; PR #9 merged: CI green, gate OK, 0 issues, 0 hotspots)
-- [ ] 11 Auditor gate 6: PR on the fork + SonarQube gate (wave 3)
-- [ ] 12 Wire real agents into the workflow, one picomatch mutant end to end (wave 3)
+- [ ] 11 Auditor gate 6: PR on the fork + SonarQube gate (wave 3, `~/mn-gate6`, `feat/gate6`, prompt written)
+- [ ] 12 Wire real agents into the workflow, one picomatch mutant end to end (wave 3, `~/mn-wire`, `feat/wire`, prompt written; audit = gates 1-5 + `--max-units` until 12b)
+- [ ] 12b Swap the crew's audit tool to 11's `audit` (gates 1-6) + GitHub/Sonar env vars, after 11 and 12 merge
 - [x] Hand step: fork `aryamanraj2/picomatch` (default branch `master`), cloned to `~/nightshift-targets/picomatch`, Stryker 8 + config at `b99e160`. Stryker run: 514 mutants, 136 survived, 2m36s.
 
 ## Monday Dec 21: night prep
@@ -46,7 +47,10 @@ Pulled forward to Saturday evening. Prompts run in parallel waves, each in its o
 
 ## Notes
 
-- Next step (Sun): 11 (Auditor gate 6: push mutant branch, PR on the fork, SonarQube gate, accepted) and 12 (wire real Saboteur, Hunter, Auditor into the workflow, one picomatch mutant end to end).
+- Wave 3 (Sun): 11 and 12 run in parallel (no shared files). 11 adds `src/agents/gate6.ts` + `store.setPrUrl`; 12 wires agents via a `UnitAgents` interface and stops the reconcile path from bumping Hunter attempts. 12b joins them.
+- Gate 6 reads the PR gate from the SonarCloud web API (`api/qualitygates/project_status?pullRequest=`), same data as the MCP tool. SonarCloud project `aryamanraj2_picomatch` uses Automatic Analysis (1 analysis at `b99e160`, 0 PRs so far).
+- Known gap (fix with the chaos agent, Mon): a SIGKILL of the crew orphans a running Tirion (execFile child keeps editing the worktree) while the restarted crew resumes the same session. Needs a Tirion pidfile + kill-on-start in the Hunter.
+- The fork's own CI (`test.yml`) runs a 22-job matrix on every PR. Overnight PRs will queue a lot of Actions runs; consider disabling it on the fork before Monday night.
 - Headless Tirion must get `--build-provider-profile claude-plan --build-base-model <model>` (HunterDeps `providerProfile`/`baseModel`): the saved default resolves to a broken `gpt-6-luna` profile. Task 12 wires both from env.
 - Tirion result `session_id` is its internal `sess_...` id, not our `--session-id` alias; both resume. Hunter stores the internal one.
 - Auditor gate 3 reason keeps only the last 15 output lines, which drops the failing test name from node/mocha output. Revisit when task 12 feeds rejections back to Tirion.

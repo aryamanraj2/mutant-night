@@ -8,7 +8,7 @@ A chaos agent (Insomnia) kills the crew at random all night. The crew resumes fr
 
 Built for **Night Shift** by WeMakeDevs x Sonar x Future AGI. Built with [Tirion](https://www.tirioncode.com/), runs on [Omega](https://github.com/future-agi/omega), checked by SonarQube Cloud.
 
-> Work in progress during the hackathon (Dec 17 to 23, 2026). The full plan is in [docs/Idea.md](docs/Idea.md).
+> Work in progress during the hackathon (Dec 17 to 23, 2026). The full plan is in [docs/Idea.md](docs/Idea.md). Team setup steps are in [docs/SETUP.md](docs/SETUP.md).
 
 ## AI tools used
 

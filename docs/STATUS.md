@@ -15,10 +15,15 @@ Last update: Sat Dec 19, 2026, ~18:00 IST
 
 ## Sunday Dec 20: real agents
 
-- [ ] Saboteur: Stryker on the picomatch fork, survivors stored
-- [ ] Hunter: Tirion headless wrapper, worktrees, session ids
-- [ ] Auditor: deterministic gates + SonarQube PR gate
-- [ ] One mutant end to end
+Pulled forward to Saturday evening. Prompts run in parallel waves, each in its own git worktree and Tirion session.
+
+- [ ] 07 Saboteur `src/agents/saboteur.ts` + `bin/saboteur.ts`: Stryker JSON report into the store, end positions, report cache (wave 1, `prompts/07-saboteur.md`)
+- [ ] 08 Git worktrees `src/git/worktree.ts`: per-mutant branch, idempotent create/reset/diff/commit (wave 1, `prompts/08-worktree.md`)
+- [ ] 09 Hunter: Tirion headless call, retries/backoff, session id, stuck after 3 (wave 2, needs 08)
+- [ ] 10 Auditor gates 1 to 5: test-only diff, cheat patterns, suite passes, mutant applied fails (wave 2, needs 07 + 08)
+- [ ] 11 Auditor gate 6: PR on the fork + SonarQube gate (wave 3)
+- [ ] 12 Wire real agents into the workflow, one picomatch mutant end to end (wave 3)
+- Hand step: fork picomatch to `aryamanraj2/picomatch`, clone, install `@stryker-mutator/core@8`, add `stryker.config.json`.
 
 ## Monday Dec 21: night prep
 

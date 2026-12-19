@@ -39,15 +39,17 @@ Open a **new terminal**, run `tirion`, and walk through setup:
 
 | Screen | Choose |
 |---|---|
-| Provider | **GitHub Copilot** (sign in with your Copilot Pro account). Gives the strongest models you have access to. |
-| Model | The strongest coding model Copilot offers you. Use a smaller one only for quick edits. |
+| Provider | **OpenAI**, then **ChatGPT sign-in** with your **ChatGPT Pro** account. Pro unlocks the frontier GPT models with large limits. (A Go plan only shows the small "Luna" models; Pro should show the full ones.) |
+| Model | The strongest GPT model the list shows as "covered by your subscription". Use a smaller one only for quick edits. |
 | Reasoning effort | **high** |
 | Access level | **Workspace** (edits and commands inside the repo run freely; anything outside asks first) |
 
-Add a second provider as a fallback for when Copilot's monthly premium requests run low:
+Add fallbacks for when ChatGPT usage runs low. In Tirion run `/config provider-profiles` and add:
 
-- In Tirion run `/config provider-profiles`, add **Google Gemini API**.
-- Your Gemini Pro app subscription does **not** include API access. Get a free API key at https://aistudio.google.com/apikey and paste it into Tirion's prompt (it stores it locally).
+1. **GitHub Copilot** (sign in with your Copilot Pro account). Strong models, but a monthly premium-request limit.
+2. **Google Gemini API**. Your Gemini Pro app subscription does **not** include API access. Get a free key at https://aistudio.google.com/apikey and paste it into Tirion's prompt (it stores it locally).
+
+Switch provider in a session when one hits its limit; the work and the repo state carry over.
 
 Docs if anything looks different: https://www.tirioncode.com/docs/
 

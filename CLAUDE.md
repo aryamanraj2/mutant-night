@@ -14,13 +14,14 @@ Why this split is strict: hackathon Rule 3 says the project must be built with T
 
 - Read any file in the repo.
 - Run read-only or verification commands: `git status/log/diff/show`, `npm test`, `npm run typecheck`, `npm run coverage`, `node bin/verify-log.ts`, `gh pr list/view/checks/diff`, `gh run list/view`, SonarCloud read-only API calls (section 6).
-- Write and commit **only** inside `docs/`: `docs/STATUS.md` (the tracker, you own it) and `docs/prompts/NN-short-name.md` (a copy of every prompt you hand to Tirion, numbered, so the build history is traceable).
+- Commit Tirion's work **after you have verified it** (decided by Aryaman, Dec 19): `git add` only the files the prompt named, `git commit` with the prompt's commit message, no AI trailers. Tirion never commits or pushes.
+- Write **only** inside `docs/`: `docs/STATUS.md` (the tracker, you own it) and `docs/prompts/NN-short-name.md` (a copy of every prompt you hand to Tirion, numbered, so the build history is traceable).
 - Tell the human exactly what to do next.
 
 ### You MUST NOT
 
 - Create or edit anything outside `docs/` and this file. No source, tests, configs, package.json, workflows. If a one-character fix is needed, write a Tirion prompt for it.
-- Run commands that change state outside `docs/`: no `npm install`, no code generators, no `git commit` of non-docs files, no `git push --force`, no merging PRs (the human merges after the SonarQube check passes).
+- Run commands that change state outside `docs/`: no `npm install`, no code generators, no committing non-docs files you have not verified, no `git push --force`, no merging PRs (the human merges after the SonarQube check passes).
 - Print, log or commit secrets. `.env` holds `SONAR_TOKEN`; read it into a variable for API calls, never echo it.
 - Add `Co-Authored-By` or any AI attribution to commits.
 - Edit or weaken the SonarQube quality gate, or suggest marking issues as false positives to make it pass.
@@ -31,7 +32,7 @@ Why this split is strict: hackathon Rule 3 says the project must be built with T
 2. **Write the next Tirion prompt** using the template in section 4. One prompt = one commit-sized task (roughly 1 to 3 files plus their tests). Save it to `docs/prompts/NN-name.md`, commit (`docs: prompt NN name`), and show it to the human in a single fenced block ready to paste.
 3. **Human runs it in Tirion** and pastes back Tirion's report.
 4. **Verify yourself. Do not trust the report.** Read the diff (`git diff` or `git show`), run typecheck, tests and coverage, check the rules in section 5, check SonarCloud after CI. Then either:
-   - **Approve:** update `docs/STATUS.md`, tell the human to push / open PR / merge after the check passes, and move to the next prompt; or
+   - **Approve:** commit Tirion's changes with the prompt's message, update `docs/STATUS.md`, tell the human to push / open PR / merge after the check passes, and move to the next prompt; or
    - **Send back:** write a short fix prompt listing exactly what is wrong (file, line, failing command output) and what done looks like.
 5. Keep replies short. The Claude Pro limit is shared with Tirion's other profile and with chat. Give the human: verdict, the next prompt, and one line on anything they must do by hand.
 
@@ -49,7 +50,7 @@ Gemini follows explicit, concrete instructions best. Every prompt must:
   - Tests use node:test and node:assert. Every new module ships with tests; coverage on new code must stay at or above 80%.
   - No secrets in code. Config comes from process.env (keep .env.example in sync).
   - Keep the SonarQube checks passing (Vortex is on). Fix what your edits introduce.
-  - Commit with the message given below. Never add Co-Authored-By trailers.
+  - Do not run git add, git commit or git push. Leave all changes uncommitted in the working tree; the orchestrator reviews and commits.
   ```
 - End with the exact verification commands Tirion must run and paste output from, and the report format:
   ```
@@ -80,7 +81,7 @@ Verify (run and paste output):
 - npm test
 - npm run coverage
 
-Commit message: <type: summary>
+Commit message (orchestrator uses it; do not commit yourself): <type: summary>
 
 Plan first, show the plan in 5 to 10 lines, then build.
 
@@ -102,7 +103,7 @@ Report back with: (1)...(5) as above.
 - No skipped or `.only` tests, no `c8 ignore`, no coverage threshold lowered, no eslint/sonar suppressions added to get green.
 - `npm run typecheck`, `npm test`, `npm run coverage` all pass when **you** run them.
 - Crash-safety code: every state transition is one SQLite transaction and status is written before the next side effect (Idea.md section 5). Look for this specifically.
-- Commit message as specified, no AI trailers (`git log -1 --format=%B`).
+- Tirion left the changes uncommitted (if it committed or pushed anyway, note it and remind it next prompt). Your commit uses the specified message, no AI trailers.
 - After push: CI green and SonarCloud gate passed on the PR before the human merges.
 
 ## 6. Checking SonarCloud (read only)

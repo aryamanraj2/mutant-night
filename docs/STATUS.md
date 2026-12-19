@@ -7,7 +7,7 @@ Last update: Sat Dec 19, 2026, ~16:00 IST
 ## Saturday Dec 19: skeleton
 
 - [x] 01 Scaffold: package.json, tsconfig, node:test + c8, `src/version.ts` + test (`d74b3f5`, verified: typecheck, 2/2 tests, 100% coverage, 0 prod vulns)
-- [ ] 02 CI + SonarQube Cloud scan green, quality gate computed (prompt: `prompts/02-ci-sonar.md`, sent)
+- [ ] 02 CI + SonarQube Cloud scan green, quality gate computed (files verified, committed in `5fddb57` on `ci/sonar-scan`; waiting for PR CI run + gate)
 - [ ] 03 SQLite store `src/store/db.ts`: schema, lifecycle transitions, stable mutant key
 - [ ] 04 Run log `src/log/runlog.ts` + `bin/verify-log.ts`: human log + hash-chained JSONL, tamper test
 - [ ] 05 Omega workflow `src/workflow/night.ts` + fake agents + `bin/night-shift.ts`: atomic checkpoints, durable tool journal
@@ -41,6 +41,7 @@ Last update: Sat Dec 19, 2026, ~16:00 IST
 
 ## Notes
 
+- Tirion token budget (Gemini API key): one fresh Tirion session per prompt; the orchestrator says when to start a new one.
 - From prompt 02 on, Tirion leaves changes uncommitted; the orchestrator verifies and commits (Aryaman's call, Dec 19). Tirion committed and pushed 01 itself.
 - Vortex: `tirion vortex setup --cloud eu --organization aryamanraj2 --project aryamanraj2_mutant-night` fails with "Vortex is not enabled for the organization". The token is valid. The hackathon page only requires SonarQube Cloud + a passing gate, not Vortex. Until an org admin can enable it, the SonarQube loop runs through CI: PR scan, then the orchestrator turns gate issues into Tirion fix prompts.
 - `bin` must be added to `sonar.sources` once `bin/` exists (task 04).

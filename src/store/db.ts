@@ -109,6 +109,8 @@ export interface Store {
   /** Set pr_url (and updated_at) without changing status, in one transaction. Throws on an unknown key, and on a mutant whose status is not `auditing`. Returns the updated mutant. */
   setPrUrl(key: string, prUrl: string): Mutant;
   nextUnfinished(): Mutant | undefined;
+  /** Every mutant, ordered by file, line, column, key. Read only. */
+  all(): Mutant[];
   countByStatus(): Record<MutantStatus, number>;
   history(key: string): TransitionRecord[];
   close(): void;
@@ -199,6 +201,7 @@ export function openStore(path: string): Store {
       WHERE status NOT IN ('killed','accepted','rejected','stuck')
       ORDER BY rowid LIMIT 1`,
   );
+  const selectAll = db.prepare("SELECT * FROM mutants ORDER BY file, line, col, key");
   const selectCounts = db.prepare("SELECT status, COUNT(*) AS n FROM mutants GROUP BY status");
   const selectHistory = db.prepare(
     "SELECT mutant_key, from_status, to_status, reason, at FROM transitions WHERE mutant_key = ? ORDER BY id",
@@ -297,6 +300,10 @@ export function openStore(path: string): Store {
     nextUnfinished(): Mutant | undefined {
       const row = selectNext.get() as Row | undefined;
       return row === undefined ? undefined : toMutant(row);
+    },
+
+    all(): Mutant[] {
+      return (selectAll.all() as Row[]).map(toMutant);
     },
 
     countByStatus(): Record<MutantStatus, number> {

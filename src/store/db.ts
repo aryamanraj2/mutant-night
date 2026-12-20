@@ -106,6 +106,8 @@ export interface Store {
   get(key: string): Mutant | undefined;
   transition(key: string, to: MutantStatus, patch?: TransitionPatch): Mutant;
   bumpAttempts(key: string): number;
+  /** Set pr_url (and updated_at) without changing status, in one transaction. Throws on an unknown key, and on a mutant whose status is not `auditing`. Returns the updated mutant. */
+  setPrUrl(key: string, prUrl: string): Mutant;
   nextUnfinished(): Mutant | undefined;
   countByStatus(): Record<MutantStatus, number>;
   history(key: string): TransitionRecord[];
@@ -189,6 +191,7 @@ export function openStore(path: string): Store {
     "INSERT INTO transitions (mutant_key, from_status, to_status, reason, at) VALUES (?, ?, ?, ?, ?)",
   );
   const bumpStmt = db.prepare("UPDATE mutants SET attempts = attempts + 1, updated_at = ? WHERE key = ?");
+  const setPrUrlStmt = db.prepare("UPDATE mutants SET pr_url = ?, updated_at = ? WHERE key = ?");
   const selectAttempts = db.prepare("SELECT attempts FROM mutants WHERE key = ?");
   const selectNext = db.prepare(
     `SELECT * FROM mutants
@@ -273,6 +276,20 @@ export function openStore(path: string): Store {
           throw new Error(`unknown mutant: ${key}`);
         }
         return row.attempts as number;
+      });
+    },
+
+    setPrUrl(key: string, prUrl: string): Mutant {
+      return inTransaction(() => {
+        const current = get(key);
+        if (current === undefined) {
+          throw new Error(`unknown mutant: ${key}`);
+        }
+        if (current.status !== "auditing") {
+          throw new Error(`cannot set pr_url for mutant ${key}: status is ${current.status}, not auditing`);
+        }
+        setPrUrlStmt.run(prUrl, new Date().toISOString(), key);
+        return get(key) as Mutant;
       });
     },
 

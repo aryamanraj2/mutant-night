@@ -196,6 +196,32 @@ test("patch fields are stored and kept across later transitions", () => {
   store.close();
 });
 
+test("setPrUrl stores the URL, keeps the status and records no transition", () => {
+  const store = openStore(":memory:");
+  const { key } = store.enqueue(base);
+  for (const to of ["tested", "survived", "hunting", "auditing"] as const) {
+    store.transition(key, to);
+  }
+  const historyBefore = store.history(key);
+  const updated = store.setPrUrl(key, "https://github.com/aryamanraj2/picomatch/pull/7");
+  assert.equal(updated.prUrl, "https://github.com/aryamanraj2/picomatch/pull/7");
+  assert.equal(updated.status, "auditing");
+  assert.deepEqual(store.get(key), updated);
+  assert.deepEqual(store.history(key), historyBefore);
+  store.close();
+});
+
+test("setPrUrl throws for an unknown key and for a mutant that is not auditing", () => {
+  const store = openStore(":memory:");
+  assert.throws(() => store.setPrUrl("nope", "https://example.test/pr/1"), /unknown mutant: nope/);
+  const { key } = store.enqueue(base);
+  assert.throws(() => store.setPrUrl(key, "https://example.test/pr/1"), /not auditing/);
+  assert.equal(store.get(key)?.prUrl, null);
+  // The failed calls rolled back, so a new transaction can begin.
+  assert.equal(store.transition(key, "tested").status, "tested");
+  store.close();
+});
+
 test("bumpAttempts increments", () => {
   const store = openStore(":memory:");
   const { key } = store.enqueue(base);

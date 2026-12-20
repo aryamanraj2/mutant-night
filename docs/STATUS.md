@@ -2,7 +2,7 @@
 
 Owned by the orchestrator (Claude Code). Updated after every verified Tirion report.
 
-Last update: Sun Dec 20, 2026
+Last update: Sun Dec 20, 2026, ~11:20 IST
 
 ## Saturday Dec 19: skeleton
 
@@ -21,9 +21,9 @@ Pulled forward to Saturday evening. Prompts run in parallel waves, each in its o
 - [x] 08 Git worktrees `src/git/worktree.ts`: per-mutant branch, idempotent create/reset/diff/commit (PR #7 merged: CI green, gate OK, coverage 95.6%, 0 issues, 0 hotspots)
 - [x] 09 Hunter: Tirion headless call, retries/backoff, deterministic session id, stuck after 3 (`8a0f3cc`, 09 + 09b fix for explicit model and provider error classes; 102 tests, hunter.ts 100%; real picomatch mutant reached auditing in 19 s; PR #8 merged: CI green, gate OK, 0 issues, 0 hotspots)
 - [x] 10 Auditor gates 1 to 5 (`12d89e0`, 10 + 10b fix: spawn with a real process-group kill, `node --test` suite; 77 tests, auditor.ts 98.8%; both real Hunter tests passed gates 1-5 on picomatch, gate 4 checked by hand; PR #9 merged: CI green, gate OK, 0 issues, 0 hotspots)
-- [ ] 11 Auditor gate 6: PR on the fork + SonarQube gate (approved; real fork: mutant 30de62a2 accepted via aryamanraj2/picomatch#1, gate OK, 91 s; PR #10: CI green, gate OK, coverage 94.6%, 0 issues, 0 hotspots; waiting for merge)
-- [ ] 12 Wire real agents into the workflow (approved; real fork: `night-shift --real --max-units 1` ran Saboteur, Tirion (24 s), gates 1-5; SIGKILL right after `auditing` resumed at stage auditing with no second Tirion call, verify-log OK. PR #11: CI fails, real-crew test has no git identity on CI, fix prompt 12b on `feat/wire`)
-- [ ] 13 Swap the crew's audit tool to 11's `audit` (gates 1-6) + GitHub/Sonar env vars, after 11 and 12 merge
+- [x] 11 Auditor gate 6: PR on the fork + SonarQube gate (`b8dbc42`; real fork: mutant 30de62a2 accepted via aryamanraj2/picomatch#1, gate OK, 91 s; PR #10: CI green, gate OK, coverage 94.6%, 0 issues, 0 hotspots; merged)
+- [ ] 12 Wire real agents into the workflow (approved; real fork: `night-shift --real --max-units 1` ran Saboteur, Tirion (24 s), gates 1-5; SIGKILL right after `auditing` resumed at stage auditing with no second Tirion call, verify-log OK. + 12b git identity fix; PR #11: CI green, gate OK, coverage 99.7%, 0 issues, 0 hotspots; waiting for merge)
+- [ ] 13 Crew runs all six gates (`audit` from gate6), gate 6 env vars, Hunter logs retry reasons, `crew.done` wording (prompt written; `~/mn-crew6`, `feat/crew-gate6`, branch from main after PR #11 merges)
 - [x] Hand step: fork `aryamanraj2/picomatch` (default branch `master`), cloned to `~/nightshift-targets/picomatch`, Stryker 8 + config at `b99e160`. Stryker run: 514 mutants, 136 survived, 2m36s.
 
 ## Monday Dec 21: night prep

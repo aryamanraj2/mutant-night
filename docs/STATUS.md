@@ -29,7 +29,7 @@ Pulled forward to Saturday evening. Prompts run in parallel waves, each in its o
 ## Monday Dec 21: night prep (started Sunday)
 
 Wave 4 (parallel, no shared files):
-- [ ] 14 Hunter runs Tirion under Omega `SubagentSupervisor` (`bin/tirion-worker.ts`, `src/agents/tirion-runner.ts`) + orphaned-Tirion kill via pidfile (`~/mn-hunt14`, `feat/hunter-omega`)
+- [x] 14 Hunter runs Tirion under Omega `SubagentSupervisor` (`bin/tirion-worker.ts`, `src/agents/tirion-runner.ts`) + orphaned-Tirion kill via pidfile (`8450fc3`; 135 tests, tirion-runner 97%, hunter 99%; real fork: Tirion via runner wrote a test in 12 s, gates 1-6 passed; crew group SIGKILL mid-hunt + restart killed the old Tirion, logged `hunt.orphan_killed`, one Tirion, verify-log OK, no JOURNAL_ABSENT; opened fork PR picomatch#2 (mutant d9e43218, accepted); PR #13: CI green, gate OK, coverage 95.7%, 0 issues, 0 hotspots; merged)
 - [ ] 16 Insomnia chaos inside the watchdog (`src/chaos/insomnia.ts`), crew group kill, `NIGHT_HOURS` time limit (`~/mn-chaos16`, `feat/insomnia`)
 
 Wave 5 (after wave 4 merges):
@@ -78,4 +78,7 @@ Wave 5 (after wave 4 merges):
 - Omega so far is the workflow backbone only (defineWorkflow, AgentWorkflowRunner, checkpoints, durable tool journal). Agents are plain functions as tool steps; 14, 17, 18 move Tirion, the Reporter's summary and the stage roles onto Omega.
 - Omega's `sweepStaleSessions` only marks dead sessions failed; it does not kill the child, hence the pidfile in 14.
 - Each real run on mutant 30de62a2 force-pushes a new test to demo PR picomatch#1 (now 00a06a0, gate OK). Fresh runs dirs start from the same first survivor.
+- Tirion's process tree: worker, Tirion and Tirion's claude child each lead their own process group, so a crew group kill leaves Tirion alive until the next hunt's `killOrphan`. A Tirion whose worker died can also exit on its own when its stdout pipe breaks (seen once in the 14 real check).
+- `killOrphan` trusts the pidfile: if the pid was reused by a non-group-leader, `process.kill(-pid)` throws ESRCH and the hunt throws. Rare; revisit if it shows up overnight.
+- Task 16 detaches the crew, so Ctrl-C/SIGTERM to the watchdog orphaned the crew (checked by hand). 16b makes the watchdog stop the crew on those signals.
 - Known gap: Auditor suites run in their own process group, so a crew kill mid-suite leaves the suite running until its timeout; the restarted audit may run a second suite in the same worktree.

@@ -2,7 +2,7 @@
 
 Owned by the orchestrator (Claude Code). Updated after every verified Tirion report.
 
-Last update: Sun Dec 20, 2026, ~11:20 IST
+Last update: Sun Dec 20, 2026, ~12:30 IST
 
 ## Saturday Dec 19: skeleton
 
@@ -23,13 +23,19 @@ Pulled forward to Saturday evening. Prompts run in parallel waves, each in its o
 - [x] 10 Auditor gates 1 to 5 (`12d89e0`, 10 + 10b fix: spawn with a real process-group kill, `node --test` suite; 77 tests, auditor.ts 98.8%; both real Hunter tests passed gates 1-5 on picomatch, gate 4 checked by hand; PR #9 merged: CI green, gate OK, 0 issues, 0 hotspots)
 - [x] 11 Auditor gate 6: PR on the fork + SonarQube gate (`b8dbc42`; real fork: mutant 30de62a2 accepted via aryamanraj2/picomatch#1, gate OK, 91 s; PR #10: CI green, gate OK, coverage 94.6%, 0 issues, 0 hotspots; merged)
 - [x] 12 Wire real agents into the workflow (merged; real fork: `night-shift --real --max-units 1` ran Saboteur, Tirion (24 s), gates 1-5; SIGKILL right after `auditing` resumed at stage auditing with no second Tirion call, verify-log OK. + 12b git identity fix; PR #11: CI green, gate OK, coverage 99.7%, 0 issues, 0 hotspots)
-- [ ] 13 Crew runs all six gates (`audit` from gate6), gate 6 env vars, Hunter logs retry reasons, `crew.done` wording (running in Tirion, `~/mn-crew6`, `feat/crew-gate6`)
+- [x] 13 Crew runs all six gates (`audit` from gate6), gate 6 env vars, Hunter logs retry reasons, `crew.done` wording. + 13b gate 6 waits for SonarQube's analysis of the pushed commit (a reused PR was accepted on a stale analysis) + 13c store sets `busy_timeout` first (CI `database is locked`). Real fork: `--real --max-units 1` took 30de62a2 to accepted on reused PR #1, waited for the new commit's analysis. PR #12: CI green, gate OK, coverage 98.3%, 0 issues, 0 hotspots; merged
 - [x] Hand step: fork `aryamanraj2/picomatch` (default branch `master`), cloned to `~/nightshift-targets/picomatch`, Stryker 8 + config at `b99e160`. Stryker run: 514 mutants, 136 survived, 2m36s.
 
-## Monday Dec 21: night prep
+## Monday Dec 21: night prep (started Sunday)
 
-- [ ] Reporter (HTML, Discord, terminal)
-- [ ] Chaos agent (Insomnia)
+Wave 4 (parallel, no shared files):
+- [ ] 14 Hunter runs Tirion under Omega `SubagentSupervisor` (`bin/tirion-worker.ts`, `src/agents/tirion-runner.ts`) + orphaned-Tirion kill via pidfile (`~/mn-hunt14`, `feat/hunter-omega`)
+- [ ] 16 Insomnia chaos inside the watchdog (`src/chaos/insomnia.ts`), crew group kill, `NIGHT_HOURS` time limit (`~/mn-chaos16`, `feat/insomnia`)
+
+Wave 5 (after wave 4 merges):
+- [ ] 15 Reporter core: report data from store + events, `runs/morning-report.html`, terminal summary, `bin/report.ts`
+- [ ] 17 Reporter delivery: Discord webhook + summary voice from an Omega model agent (`providerDefaults: false`, `spendBudget`)
+- [ ] 18 Named Omega agents per stage (Saboteur, Hunter, Auditor, Reporter) with explicit tools and handoffs in the workflow; Auditor stays a deterministic gate
 - [ ] 1-hour daytime test run
 - [ ] First 6-hour unattended run (Monday night)
 
@@ -52,7 +58,7 @@ Pulled forward to Saturday evening. Prompts run in parallel waves, each in its o
 - Fork PR aryamanraj2/picomatch#1 (mutant 30de62a2) is real output of the 11 check; leave it open as a demo PR.
 - Wave 3 (Sun): 11 and 12 run in parallel (no shared files). 11 adds `src/agents/gate6.ts` + `store.setPrUrl`; 12 wires agents via a `UnitAgents` interface and stops the reconcile path from bumping Hunter attempts. 12b joins them.
 - Gate 6 reads the PR gate from the SonarCloud web API (`api/qualitygates/project_status?pullRequest=`), same data as the MCP tool. SonarCloud project `aryamanraj2_picomatch` uses Automatic Analysis (1 analysis at `b99e160`, 0 PRs so far).
-- Known gap (fix with the chaos agent, Mon): a SIGKILL of the crew orphans a running Tirion (execFile child keeps editing the worktree) while the restarted crew resumes the same session. Needs a Tirion pidfile + kill-on-start in the Hunter.
+- Known gap (task 14 fixes it): a SIGKILL of the crew orphans a running Tirion (execFile child keeps editing the worktree) while the restarted crew resumes the same session. Needs a Tirion pidfile + kill-on-start in the Hunter.
 - The fork's own CI (`test.yml`) runs a 22-job matrix on every PR. Overnight PRs will queue a lot of Actions runs; consider disabling it on the fork before Monday night.
 - Headless Tirion must get `--build-provider-profile claude-plan --build-base-model <model>` (HunterDeps `providerProfile`/`baseModel`): the saved default resolves to a broken `gpt-6-luna` profile. Task 12 wires both from env.
 - Tirion result `session_id` is its internal `sess_...` id, not our `--session-id` alias; both resume. Hunter stores the internal one.
@@ -69,3 +75,7 @@ Pulled forward to Saturday evening. Prompts run in parallel waves, each in its o
 - Known gap (task 05): a SIGKILL inside the hunt step, after `hunt.done` is logged but before the journal marks the step done, logs a second `hunt.done` on retry. Harmless with fakes; the real Hunter must be idempotent via the stored Tirion session id (Sunday).
 - 4 moderate npm audit findings are dev-only (c8 deps); production deps have 0.
 - TypeScript pinned to 6.0.x in prompt 01 (7.x is the new native compiler; not worth the risk today).
+- Omega so far is the workflow backbone only (defineWorkflow, AgentWorkflowRunner, checkpoints, durable tool journal). Agents are plain functions as tool steps; 14, 17, 18 move Tirion, the Reporter's summary and the stage roles onto Omega.
+- Omega's `sweepStaleSessions` only marks dead sessions failed; it does not kill the child, hence the pidfile in 14.
+- Each real run on mutant 30de62a2 force-pushes a new test to demo PR picomatch#1 (now 00a06a0, gate OK). Fresh runs dirs start from the same first survivor.
+- Known gap: Auditor suites run in their own process group, so a crew kill mid-suite leaves the suite running until its timeout; the restarted audit may run a second suite in the same worktree.

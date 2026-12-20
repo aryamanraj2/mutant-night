@@ -9,6 +9,17 @@ import type { RealConfig } from "../src/agents/real.ts";
 import { openRunLog } from "../src/log/runlog.ts";
 import { openStore } from "../src/store/db.ts";
 
+const TOKEN = "sq-test-token";
+const REQUIRED = [
+  "TARGET_DIR",
+  "TARGET_REPO",
+  "TARGET_FILE",
+  "TARGET_TEST_COMMAND",
+  "TARGET_BASE_BRANCH",
+  "TARGET_SONAR_PROJECT_KEY",
+  "SONAR_TOKEN",
+];
+
 function withDir(fn: (dir: string) => void | Promise<void>): Promise<void> {
   const dir = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mn-real-")));
   return Promise.resolve(fn(dir)).finally(() => fs.rmSync(dir, { recursive: true, force: true }));
@@ -20,6 +31,9 @@ function baseEnv(dir: string): NodeJS.ProcessEnv {
     TARGET_REPO: "aryamanraj2/picomatch",
     TARGET_FILE: "lib/scan.js",
     TARGET_TEST_COMMAND: "npx mocha --reporter dot",
+    TARGET_BASE_BRANCH: "master",
+    TARGET_SONAR_PROJECT_KEY: "aryamanraj2_picomatch",
+    SONAR_TOKEN: TOKEN,
   };
 }
 
@@ -47,6 +61,13 @@ test("realConfigFromEnv: happy path with defaults", () =>
       tirionTimeoutSec: 600,
       maxAttempts: 3,
       testTimeoutMs: 300000,
+      baseBranch: "master",
+      sonarProjectKey: "aryamanraj2_picomatch",
+      sonarToken: TOKEN,
+      sonarUrl: undefined,
+      gh: ["gh"],
+      pollIntervalMs: 20000,
+      pollTimeoutMs: 900000,
     });
   }));
 
@@ -63,6 +84,10 @@ test("realConfigFromEnv: every optional var is read", () =>
         TIRION_TIMEOUT_SEC: "30",
         HUNT_MAX_ATTEMPTS: "5",
         AUDIT_TEST_TIMEOUT_MS: "1000",
+        SONAR_URL: "http://127.0.0.1:9000",
+        GH_COMMAND: "  node   fake-gh.ts ",
+        GATE6_POLL_INTERVAL_MS: "100",
+        GATE6_TIMEOUT_MS: "5000",
       },
       "/runs",
     );
@@ -75,11 +100,15 @@ test("realConfigFromEnv: every optional var is read", () =>
     assert.equal(result.config.tirionTimeoutSec, 30);
     assert.equal(result.config.maxAttempts, 5);
     assert.equal(result.config.testTimeoutMs, 1000);
+    assert.equal(result.config.sonarUrl, "http://127.0.0.1:9000");
+    assert.deepEqual(result.config.gh, ["node", "fake-gh.ts"]);
+    assert.equal(result.config.pollIntervalMs, 100);
+    assert.equal(result.config.pollTimeoutMs, 5000);
   }));
 
 test("realConfigFromEnv: each required var is reported by name", () =>
   withDir((dir) => {
-    for (const name of ["TARGET_DIR", "TARGET_REPO", "TARGET_FILE", "TARGET_TEST_COMMAND"]) {
+    for (const name of REQUIRED) {
       const env = baseEnv(dir);
       delete env[name];
       const errors = expectErrors(env);
@@ -87,7 +116,7 @@ test("realConfigFromEnv: each required var is reported by name", () =>
       assert.ok(errors[0].startsWith(name), errors[0]);
     }
     const none = expectErrors({});
-    assert.equal(none.length, 4);
+    assert.equal(none.length, REQUIRED.length);
     assert.equal(expectErrors({ ...baseEnv(dir), TARGET_FILE: "   " }).length, 1);
   }));
 
@@ -113,12 +142,42 @@ test("realConfigFromEnv: TARGET_REPO must be owner/name", () =>
 
 test("realConfigFromEnv: numbers must be positive integers", () =>
   withDir((dir) => {
-    for (const name of ["TIRION_TIMEOUT_SEC", "HUNT_MAX_ATTEMPTS", "AUDIT_TEST_TIMEOUT_MS"]) {
+    const names = [
+      "TIRION_TIMEOUT_SEC",
+      "HUNT_MAX_ATTEMPTS",
+      "AUDIT_TEST_TIMEOUT_MS",
+      "GATE6_POLL_INTERVAL_MS",
+      "GATE6_TIMEOUT_MS",
+    ];
+    for (const name of names) {
       for (const bad of ["abc", "0", "-3", "1.5", "1e3", "99999999999999999999"]) {
         const errors = expectErrors({ ...baseEnv(dir), [name]: bad });
         assert.equal(errors.length, 1, `${name}=${bad}`);
         assert.ok(errors[0].startsWith(name), errors[0]);
       }
+    }
+  }));
+
+test("realConfigFromEnv: a missing SONAR_TOKEN is reported without anything else", () =>
+  withDir((dir) => {
+    const env = baseEnv(dir);
+    delete env.SONAR_TOKEN;
+    assert.deepEqual(expectErrors(env), ["SONAR_TOKEN is required"]);
+    assert.deepEqual(expectErrors({ ...env, SONAR_TOKEN: "   " }), ["SONAR_TOKEN is required"]);
+  }));
+
+test("realConfigFromEnv: no error message contains the token value", () =>
+  withDir((dir) => {
+    const broken = [
+      { TARGET_REPO: "nope" },
+      { GATE6_TIMEOUT_MS: "abc" },
+      { GATE6_POLL_INTERVAL_MS: "0" },
+      { TARGET_BASE_BRANCH: "" },
+      { TARGET_DIR: "relative/dir" },
+    ];
+    for (const extra of broken) {
+      const errors = expectErrors({ ...baseEnv(dir), ...extra });
+      assert.ok(errors.every((e) => !e.includes(TOKEN)), errors.join("\n"));
     }
   }));
 

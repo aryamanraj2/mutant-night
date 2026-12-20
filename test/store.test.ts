@@ -1,8 +1,10 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { setTimeout as sleep } from "node:timers/promises";
 
 import {
   IllegalTransitionError,
@@ -284,6 +286,56 @@ test("state persists across close and reopen on a file", () => {
     );
     assert.equal(second.nextUnfinished()?.key, key);
     second.close();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+// Takes the exclusive lock on a new database, writes, signals through a marker file, holds the lock for 500 ms, then commits.
+const LOCK_HOLDER = `const { DatabaseSync } = require("node:sqlite");
+const fs = require("node:fs");
+const [file, marker] = process.argv.slice(1);
+const db = new DatabaseSync(file);
+db.exec("BEGIN EXCLUSIVE");
+db.exec("CREATE TABLE lock_probe (x INTEGER)");
+db.exec("INSERT INTO lock_probe VALUES (1)");
+fs.writeFileSync(marker, "locked\\n");
+Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 500);
+db.exec("COMMIT");
+db.close();
+`;
+
+async function waitForFile(file: string, timeoutMs: number): Promise<void> {
+  const deadline = Date.now() + timeoutMs;
+  while (!fs.existsSync(file)) {
+    assert.ok(Date.now() < deadline, `timed out waiting for ${file}`);
+    await sleep(10);
+  }
+}
+
+test("openStore waits for a write lock held by another process instead of failing", async () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mn-store-lock-"));
+  try {
+    const file = path.join(dir, "state.db");
+    const marker = path.join(dir, "locked");
+    // The child creates the file and holds its exclusive lock, as the crew does while it first opens the
+    // store. openStore's first statement then meets a locked database and must wait, not fail.
+    const child = spawn(process.execPath, ["-e", LOCK_HOLDER, file, marker], { stdio: "ignore" });
+    const exited = new Promise<number | null>((resolve) => {
+      child.once("exit", (code) => resolve(code));
+    });
+    await waitForFile(marker, 10_000);
+
+    const startedAt = Date.now();
+    const store = openStore(file);
+    const waitedMs = Date.now() - startedAt;
+    try {
+      assert.equal(store.nextUnfinished(), undefined);
+    } finally {
+      store.close();
+    }
+    assert.equal(await exited, 0);
+    assert.ok(waitedMs >= 200, `openStore returned after ${waitedMs} ms: it did not wait for the lock`);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

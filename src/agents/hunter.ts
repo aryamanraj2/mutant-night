@@ -341,6 +341,11 @@ export async function hunt(deps: HunterDeps, key: string): Promise<HuntOutcome> 
       return outcome;
     }
     lastReason = outcome.reason;
+    deps.log.append("hunter", "hunt.retry_attempt", `mutant ${shortKey(key)}: attempt ${attempt} failed: ${outcome.reason}`, {
+      key,
+      attempt,
+      reason: outcome.reason,
+    });
     attempt = deps.store.bumpAttempts(key);
     fresh = true;
   }

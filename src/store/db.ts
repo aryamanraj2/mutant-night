@@ -170,10 +170,11 @@ function toMutant(row: Row): Mutant {
 
 export function openStore(path: string): Store {
   const db = new DatabaseSync(path);
+  // First, so every statement below waits for a lock held by another connection instead of failing.
+  db.exec("PRAGMA busy_timeout = 5000");
   db.exec("PRAGMA journal_mode = WAL");
   db.exec("PRAGMA synchronous = FULL");
   db.exec("PRAGMA foreign_keys = ON");
-  db.exec("PRAGMA busy_timeout = 5000");
   db.exec(SCHEMA);
 
   const insertMutant = db.prepare(

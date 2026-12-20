@@ -4,8 +4,8 @@ import path from "node:path";
 import type { RunLog } from "../log/runlog.ts";
 import type { Store } from "../store/db.ts";
 import type { UnitAgents } from "../workflow/night.ts";
-import { runGates } from "./auditor.ts";
-import type { AuditorDeps } from "./auditor.ts";
+import { audit } from "./gate6.ts";
+import type { Gate6Deps } from "./gate6.ts";
 import { hunt } from "./hunter.ts";
 import type { HunterDeps } from "./hunter.ts";
 
@@ -13,6 +13,8 @@ const HUNTER_BACKOFF = { baseMs: 30_000, capMs: 900_000, maxRetries: 10 };
 const DEFAULT_TIRION_TIMEOUT_SEC = 600;
 const DEFAULT_MAX_ATTEMPTS = 3;
 const DEFAULT_TEST_TIMEOUT_MS = 300_000;
+const DEFAULT_POLL_INTERVAL_MS = 20_000;
+const DEFAULT_POLL_TIMEOUT_MS = 900_000;
 
 export interface RealConfig {
   targetDir: string; // TARGET_DIR, required, absolute path to an existing directory
@@ -27,6 +29,13 @@ export interface RealConfig {
   tirionTimeoutSec: number; // TIRION_TIMEOUT_SEC, default 600
   maxAttempts: number; // HUNT_MAX_ATTEMPTS, default 3
   testTimeoutMs: number; // AUDIT_TEST_TIMEOUT_MS, default 300000
+  baseBranch: string; // TARGET_BASE_BRANCH, required, e.g. "master"
+  sonarProjectKey: string; // TARGET_SONAR_PROJECT_KEY, required, e.g. "aryamanraj2_picomatch"
+  sonarToken: string; // SONAR_TOKEN, required; never printed, logged or put in an error message
+  sonarUrl?: string; // SONAR_URL, optional (unset: gate6's default https://sonarcloud.io)
+  gh: string[]; // GH_COMMAND, default "gh", split on whitespace
+  pollIntervalMs: number; // GATE6_POLL_INTERVAL_MS, default 20000
+  pollTimeoutMs: number; // GATE6_TIMEOUT_MS, default 900000
 }
 
 function present(env: NodeJS.ProcessEnv, name: string): string | undefined {
@@ -94,6 +103,7 @@ export function realConfigFromEnv(
   const errors: string[] = [];
   const strykerValue = present(env, "STRYKER_COMMAND");
   const tirionValue = present(env, "TIRION_COMMAND");
+  const ghValue = present(env, "GH_COMMAND");
   const config: RealConfig = {
     targetDir: targetDirFrom(env, errors),
     repo: requiredString(env, "TARGET_REPO", errors),
@@ -107,6 +117,13 @@ export function realConfigFromEnv(
     tirionTimeoutSec: positiveInt(env, "TIRION_TIMEOUT_SEC", DEFAULT_TIRION_TIMEOUT_SEC, errors),
     maxAttempts: positiveInt(env, "HUNT_MAX_ATTEMPTS", DEFAULT_MAX_ATTEMPTS, errors),
     testTimeoutMs: positiveInt(env, "AUDIT_TEST_TIMEOUT_MS", DEFAULT_TEST_TIMEOUT_MS, errors),
+    baseBranch: requiredString(env, "TARGET_BASE_BRANCH", errors),
+    sonarProjectKey: requiredString(env, "TARGET_SONAR_PROJECT_KEY", errors),
+    sonarToken: requiredString(env, "SONAR_TOKEN", errors),
+    sonarUrl: present(env, "SONAR_URL"),
+    gh: ghValue === undefined ? ["gh"] : splitWords(ghValue),
+    pollIntervalMs: positiveInt(env, "GATE6_POLL_INTERVAL_MS", DEFAULT_POLL_INTERVAL_MS, errors),
+    pollTimeoutMs: positiveInt(env, "GATE6_TIMEOUT_MS", DEFAULT_POLL_TIMEOUT_MS, errors),
   };
   if (config.repo !== "" && !/^[^/\s]+\/[^/\s]+$/.test(config.repo)) {
     errors.push(`TARGET_REPO must look like owner/name, got "${config.repo}"`);
@@ -129,16 +146,21 @@ export function realAgents(store: Store, log: RunLog, config: RealConfig): UnitA
     providerProfile: config.providerProfile,
     baseModel: config.baseModel,
   };
-  const auditorDeps: AuditorDeps = {
+  const gate6Deps: Gate6Deps = {
     store,
     log,
     repoDir: config.targetDir,
     worktreesDir: config.worktreesDir,
     testCommand: config.testCommand,
     testTimeoutMs: config.testTimeoutMs,
+    githubRepo: config.repo,
+    baseBranch: config.baseBranch,
+    gh: config.gh,
+    sonar: { projectKey: config.sonarProjectKey, token: config.sonarToken, baseUrl: config.sonarUrl },
+    poll: { intervalMs: config.pollIntervalMs, timeoutMs: config.pollTimeoutMs },
   };
   return {
     hunt: (key) => hunt(hunterDeps, key),
-    audit: (key) => runGates(auditorDeps, key),
+    audit: (key) => audit(gate6Deps, key),
   };
 }

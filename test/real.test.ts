@@ -54,6 +54,7 @@ test("realConfigFromEnv: happy path with defaults", () =>
       file: "lib/scan.js",
       testCommand: ["npx", "mocha", "--reporter", "dot"],
       strykerCommand: undefined,
+      runsDir: "/runs",
       worktreesDir: path.join("/runs", "worktrees"),
       tirion: ["tirion"],
       providerProfile: undefined,

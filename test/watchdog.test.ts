@@ -1,13 +1,15 @@
 import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 
 import { main, runWatchdog } from "../bin/watchdog.ts";
-import { verifyFile } from "../src/log/runlog.ts";
+import { openRunLog, verifyFile } from "../src/log/runlog.ts";
 import type { LogEvent } from "../src/log/runlog.ts";
 import { openStore } from "../src/store/db.ts";
 
@@ -236,4 +238,326 @@ test("main rejects bad watchdog settings with 2", () =>
       printed[0],
       "usage: WATCHDOG_RESTART_MS and WATCHDOG_MAX_RESTARTS must be integers >= 0",
     );
+  }));
+
+// Importing Omega costs the crew about 1.2 s on every start, so kill intervals must be longer
+// than that or no crew would ever get far enough to log anything.
+const CHAOS_FAST = { minMs: 3500, maxMs: 4500, seed: 7 };
+
+function chaosCrew(dir: string, extra: Partial<Parameters<typeof runWatchdog>[0]>) {
+  return runWatchdog({
+    runsDir: dir,
+    crewArgs: ["--seed-fake", "20"],
+    env: { ...process.env, FAKE_STEP_MS: "150" },
+    restartMs: 100,
+    maxRestarts: 0, // chaos kills must not count against this
+    ...extra,
+  });
+}
+
+// After every chaos.kill the next crew run to get going logs crew.started or crew.resumed. A crew
+// killed again while it is still booting logs nothing, so look at the rest of the log, not only
+// at the gap before the next kill.
+function assertResumedAfterEachKill(events: LogEvent[]): void {
+  const kills = events.flatMap((e, i) => (e.type === "chaos.kill" ? [i] : []));
+  kills.forEach((start, n) => {
+    const after = events.slice(start + 1).map((e) => e.type);
+    assert.ok(
+      after.includes("crew.resumed") || after.includes("crew.started"),
+      `no crew.started or crew.resumed after kill ${n + 1}`,
+    );
+  });
+}
+
+// A random SIGKILL can land after the fake Hunter logged hunt.done but before Omega journaled the
+// tool result, so that one hunt re-runs on resume and logs again. That repeats a log line, never a
+// unit: the Auditor still accepts each key once. Allow at most one extra hunt.done per kill.
+function assertEachUnitFinishedOnce(events: LogEvent[], kills: number): void {
+  const keys = new Set(ofType(events, "audit.accepted").map((e) => e.data.key as string));
+  assert.equal(keys.size, 20);
+  let repeats = 0;
+  for (const key of keys) {
+    const mine = events.filter((e) => e.data.key === key);
+    assert.equal(ofType(mine, "audit.accepted").length, 1, `audit.accepted for ${key}`);
+    const hunts = ofType(mine, "hunt.done").length;
+    assert.ok(hunts >= 1, `hunt.done for ${key}`);
+    repeats += hunts - 1;
+  }
+  assert.ok(repeats <= kills, `${repeats} repeated hunt.done lines for ${kills} kills`);
+}
+
+function seedChaosKills(dir: string, count: number): void {
+  const log = openRunLog(dir);
+  try {
+    for (let kill = 1; kill <= count; kill++) {
+      log.append("chaos", "chaos.kill", `killed the crew (kill ${kill} of the night)`, { kill });
+    }
+  } finally {
+    log.close();
+  }
+}
+
+function groupIsGone(pid: number): boolean {
+  try {
+    process.kill(-pid, 0);
+    return false;
+  } catch (err) {
+    return err instanceof Error && "code" in err && err.code === "ESRCH";
+  }
+}
+
+async function captureErrors(fn: () => Promise<void>): Promise<string[]> {
+  const original = console.error;
+  const printed: string[] = [];
+  console.error = (...args: unknown[]) => {
+    printed.push(args.join(" "));
+  };
+  try {
+    await fn();
+  } finally {
+    console.error = original;
+  }
+  return printed;
+}
+
+test("chaos on a 20-unit run: kills are numbered, logged and every unit finishes once", { timeout: 120_000 }, () =>
+  withDir(async (dir) => {
+    const code = await chaosCrew(dir, { chaos: CHAOS_FAST });
+    assert.equal(code, 0);
+
+    assert.equal(acceptedRows(dir), 20);
+    const events = readEvents(dir);
+
+    const kills = ofType(events, "chaos.kill");
+    assert.ok(kills.length >= 2, `only ${kills.length} chaos kills`);
+    assertEachUnitFinishedOnce(events, kills.length);
+    kills.forEach((e, i) => {
+      assert.equal(e.agent, "chaos");
+      assert.equal(e.data.kill, i + 1);
+      assert.equal(e.message, `killed the crew (kill ${i + 1} of the night)`);
+      assert.equal(typeof e.data.pid, "number");
+      assert.ok((e.data.afterMs as number) >= CHAOS_FAST.minMs - 100);
+    });
+    assert.equal(ofType(events, "crew.restarted").length, 0);
+    assertResumedAfterEachKill(events);
+
+    const done = ofType(events, "watchdog.done");
+    assert.equal(done.length, 1);
+    assert.equal(done[0].data.chaosKills, kills.length);
+    assert.equal(done[0].data.restarts, 0);
+    assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
+  }));
+
+test("the kill counter continues from a runs dir that already has chaos kills", { timeout: 120_000 }, () =>
+  withDir(async (dir) => {
+    seedChaosKills(dir, 2);
+    const code = await chaosCrew(dir, { chaos: { minMs: 2500, maxMs: 2500, seed: 1 } });
+    assert.equal(code, 0);
+    const kills = ofType(readEvents(dir), "chaos.kill");
+    assert.ok(kills.length >= 3);
+    assert.deepEqual(
+      kills.map((e) => e.data.kill),
+      kills.map((_, i) => i + 1),
+    );
+    assert.equal(kills[2].message, "killed the crew (kill 3 of the night)");
+    assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
+  }));
+
+test("the deadline stops a crew that cannot finish, disarms chaos and leaves no process", { timeout: 60_000 }, () =>
+  withDir(async (dir) => {
+    const tracker: Tracker = { current: undefined, spawned: 0, aborted: false };
+    const deadlineMs = Date.now() + 1500;
+    const began = Date.now();
+    const code = await chaosCrew(dir, {
+      env: { ...process.env, FAKE_STEP_MS: "1000" },
+      chaos: { minMs: 20_000, maxMs: 20_000, seed: 1 },
+      deadlineMs,
+      onSpawn: onSpawnFor(tracker),
+    });
+    assert.equal(code, 0);
+    assert.ok(Date.now() - began < 35_000);
+
+    const events = readEvents(dir);
+    const started = ofType(events, "watchdog.started")[0];
+    assert.deepEqual(started.data.chaos, { minMs: 20_000, maxMs: 20_000, seed: 1 });
+    assert.equal(started.data.deadline, new Date(deadlineMs).toISOString());
+    const over = ofType(events, "watchdog.deadline");
+    assert.equal(over.length, 1);
+    assert.equal(over[0].message, "night over: stopped the crew at the time limit");
+    assert.deepEqual(over[0].data, { chaosKills: 0, restarts: 0 });
+    assert.equal(ofType(events, "chaos.kill").length, 0);
+    assert.equal(ofType(events, "watchdog.done").length, 0);
+    assert.equal(ofType(events, "crew.restarted").length, 0);
+    assert.equal(tracker.spawned, 1);
+
+    const child = tracker.current as ChildProcess;
+    assert.equal(child.signalCode, "SIGTERM");
+    assert.ok(groupIsGone(child.pid as number));
+    assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
+  }));
+
+test("a deadline that has already passed ends the night without starting a crew", () =>
+  withDir(async (dir) => {
+    const tracker: Tracker = { current: undefined, spawned: 0, aborted: false };
+    const code = await chaosCrew(dir, { deadlineMs: Date.now() - 1, onSpawn: onSpawnFor(tracker) });
+    assert.equal(code, 0);
+    assert.equal(tracker.spawned, 0);
+    assert.equal(ofType(readEvents(dir), "watchdog.deadline").length, 1);
+  }));
+
+test("a crew that is killed by itself is restarted, and the deadline is checked before the restart", () =>
+  withDir(async (dir) => {
+    let spawned = 0;
+    const code = await chaosCrew(dir, {
+      maxRestarts: 1000,
+      restartMs: 50,
+      deadlineMs: Date.now() + 400,
+      onSpawn: (child) => {
+        spawned++;
+        child.kill("SIGKILL");
+      },
+    });
+    assert.equal(code, 0);
+    const events = readEvents(dir);
+    assert.ok(spawned >= 1);
+    assert.equal(ofType(events, "crew.restarted").length, spawned);
+    assert.equal(ofType(events, "watchdog.deadline").length, 1);
+    assert.equal(ofType(events, "watchdog.gave_up").length, 0);
+  }));
+
+const WATCHDOG_PATH = fileURLToPath(new URL("../bin/watchdog.ts", import.meta.url));
+
+interface ChildExit {
+  code: number | null;
+  signal: NodeJS.Signals | null;
+}
+
+function exitOf(child: ChildProcess): Promise<ChildExit> {
+  return new Promise((resolve) => {
+    child.once("exit", (code, signal) => resolve({ code, signal }));
+  });
+}
+
+async function waitForEvent(dir: string, type: string): Promise<void> {
+  const deadline = Date.now() + 60_000;
+  while (ofType(readEvents(dir), type).length === 0) {
+    assert.ok(Date.now() < deadline, `no ${type} event within 60 s`);
+    await sleep(100);
+  }
+}
+
+// The crew is the only child of the watchdog process.
+function crewPidOf(watchdogPid: number): number | undefined {
+  const found = spawnSync("pgrep", ["-P", String(watchdogPid)], { encoding: "utf8" });
+  const first = found.stdout.split("\n")[0];
+  return first === "" ? undefined : Number(first);
+}
+
+async function waitForCrewPid(watchdogPid: number): Promise<number> {
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    const pid = crewPidOf(watchdogPid);
+    if (pid !== undefined) {
+      return pid;
+    }
+    assert.ok(Date.now() < deadline, "the watchdog has no crew child");
+    await sleep(100);
+  }
+}
+
+function killGroupIfAlive(pid: number): void {
+  if (!groupIsGone(pid)) {
+    process.kill(-pid, "SIGKILL");
+  }
+}
+
+async function stopWatchdogWith(dir: string, signal: NodeJS.Signals, code: number): Promise<void> {
+  const child = spawn(process.execPath, [WATCHDOG_PATH, "--seed-fake", "20"], {
+    env: { ...process.env, NIGHT_RUNS_DIR: dir, FAKE_STEP_MS: "2000" },
+    stdio: "inherit",
+  });
+  const exited = exitOf(child);
+  let crewPid: number | undefined;
+  try {
+    await waitForEvent(dir, "crew.started");
+    crewPid = await waitForCrewPid(child.pid as number);
+    const sentAt = Date.now();
+    child.kill(signal); // the watchdog only: the crew must be stopped by it, not by us
+    const result = await exited;
+    assert.ok(Date.now() - sentAt < 35_000);
+    assert.deepEqual(result, { code, signal: null });
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill("SIGKILL");
+    }
+    if (crewPid !== undefined) {
+      killGroupIfAlive(crewPid);
+    }
+  }
+  const events = readEvents(dir);
+  const stoppedEvents = ofType(events, "watchdog.stopped");
+  assert.equal(stoppedEvents.length, 1);
+  assert.equal(stoppedEvents[0].data.signal, signal);
+  assert.equal(stoppedEvents[0].message, `stopped by ${signal}: stopped the crew`);
+  assert.equal(ofType(events, "crew.restarted").length, 0);
+  assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
+  assert.ok(groupIsGone(crewPid as number), "the crew's process group is still alive");
+}
+
+test("SIGINT to the watchdog stops the crew and exits 130", { timeout: 90_000 }, () =>
+  withDir((dir) => stopWatchdogWith(dir, "SIGINT", 130)));
+
+test("SIGTERM to the watchdog stops the crew and exits 143", { timeout: 90_000 }, () =>
+  withDir((dir) => stopWatchdogWith(dir, "SIGTERM", 143)));
+
+test("main turns chaos and the time limit on from the environment", () =>
+  withDir(async (dir) => {
+    const code = await main(["--seed-fake", "2"], {
+      ...process.env,
+      NIGHT_RUNS_DIR: dir,
+      FAKE_STEP_MS: "0",
+      CHAOS: "1",
+      CHAOS_MIN_MINUTES: "10",
+      CHAOS_MAX_MINUTES: "20",
+      CHAOS_SEED: "5",
+      NIGHT_HOURS: "1",
+    });
+    assert.equal(code, 0);
+    const events = readEvents(dir);
+    const started = ofType(events, "watchdog.started")[0];
+    assert.deepEqual(started.data.chaos, { minMs: 600_000, maxMs: 1_200_000, seed: 5 });
+    assert.equal(typeof started.data.deadline, "string");
+    assert.equal(ofType(events, "watchdog.done")[0].data.chaosKills, 0);
+  }));
+
+test("main leaves chaos and the deadline off by default", () =>
+  withDir(async (dir) => {
+    const env = {
+      ...process.env,
+      NIGHT_RUNS_DIR: dir,
+      FAKE_STEP_MS: "0",
+      CHAOS: "0",
+      NIGHT_HOURS: undefined,
+    };
+    assert.equal(await main(["--seed-fake", "1"], env), 0);
+    const started = ofType(readEvents(dir), "watchdog.started")[0];
+    assert.equal(started.data.chaos, null);
+    assert.equal(started.data.deadline, null);
+  }));
+
+test("main rejects bad chaos or time limit settings with 2", () =>
+  withDir(async (dir) => {
+    const base = { ...process.env, NIGHT_RUNS_DIR: dir, FAKE_STEP_MS: "0" };
+    const printed = await captureErrors(async () => {
+      assert.equal(await main([], { ...base, CHAOS: "1", CHAOS_MIN_MINUTES: "x" }), 2);
+      for (const hours of ["x", "0", "-1", "", "601"]) {
+        assert.equal(await main([], { ...base, NIGHT_HOURS: hours }), 2);
+      }
+      assert.equal(await main([], { ...base, CHAOS: "1", CHAOS_SEED: "x", NIGHT_HOURS: "x" }), 2);
+    });
+    assert.match(printed[0], /^CHAOS_MIN_MINUTES /);
+    assert.ok(printed.slice(1, 6).every((line) => line.startsWith("NIGHT_HOURS ")));
+    assert.equal(printed.length, 8);
+    assert.match(printed[6], /^CHAOS_SEED /);
+    assert.equal(fs.existsSync(path.join(dir, "events.jsonl")), false);
   }));

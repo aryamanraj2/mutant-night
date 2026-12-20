@@ -10,7 +10,7 @@ import { fakeAgents, seedFakeMutants } from "../src/agents/fake.ts";
 import { openRunLog, verifyFile } from "../src/log/runlog.ts";
 import type { LogEvent } from "../src/log/runlog.ts";
 import { openStore } from "../src/store/db.ts";
-import { checkpointPath, checkpointSaver, runCrew } from "../src/workflow/night.ts";
+import { assertToolOwner, checkpointPath, checkpointSaver, handoffFor, runCrew } from "../src/workflow/night.ts";
 
 async function withDir(fn: (dir: string) => Promise<void> | void): Promise<void> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mn-"));
@@ -94,6 +94,87 @@ test("runCrew finishes every unit once without journal warnings", () =>
     assert.equal(events.filter((e) => e.type === "hunt.done").length, 3);
     assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
   }));
+
+test("a fake crew logs the roles once, then per unit hunt, handoff, audit, handoff", () =>
+  withDir(async (dir) => {
+    const store = openStore(path.join(dir, "state.db"));
+    const log = openRunLog(dir);
+    try {
+      seedFakeMutants(store, log, 3);
+      await runCrew({ store, log, runsDir: dir, agents: fakeAgents(store, log, { stepMs: 0 }) });
+    } finally {
+      log.close();
+      store.close();
+    }
+    const events = readEvents(dir);
+    const roles = events.filter((e) => e.type === "crew.roles");
+    assert.equal(roles.length, 1);
+    assert.equal(
+      roles[0].message,
+      "roles: saboteur (sabotage) → hunter (hunt) → auditor (audit) → reporter (report)",
+    );
+    assert.deepEqual(roles[0].data, {
+      roles: [
+        { id: "saboteur", tools: ["sabotage"] },
+        { id: "hunter", tools: ["hunt"] },
+        { id: "auditor", tools: ["audit"] },
+        { id: "reporter", tools: ["report"] },
+      ],
+    });
+    const started = events.findIndex((e) => e.type === "crew.started");
+    assert.equal(events[started + 1].type, "crew.roles");
+    const keys = events.filter((e) => e.type === "hunt.done").map((e) => e.data.key as string);
+    assert.equal(keys.length, 3);
+    for (const key of keys) {
+      const mine = events.filter((e) => e.data.key === key).map((e) => `${e.type}:${e.data.to ?? ""}`);
+      assert.deepEqual(
+        mine.filter((t) => t !== "unit.started:"),
+        ["hunt.done:", "handoff:auditor", "audit.accepted:", "handoff:reporter"],
+      );
+    }
+    const handoffs = events.filter((e) => e.type === "handoff");
+    assert.equal(handoffs.length, 6);
+    assert.equal(handoffs.filter((e) => e.data.from === "hunter" && e.data.to === "auditor").length, 3);
+    assert.equal(handoffs.filter((e) => e.data.from === "auditor" && e.data.to === "reporter").length, 3);
+    assert.ok(handoffs.every((e) => e.agent === e.data.from));
+    assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
+  }));
+
+test("handoffFor maps the real and fake agents' results and ignores unknown shapes", () => {
+  const key = "0123456789abcdef";
+  assert.deepEqual(handoffFor("hunt", key, { kind: "auditing", sessionId: "s1" }), {
+    from: "hunter",
+    to: "auditor",
+    message: "hunter → auditor: mutant 01234567: test ready for the gates",
+    data: { from: "hunter", to: "auditor", key },
+  });
+  assert.equal(handoffFor("hunt", key, { key, sessionId: "fake-01234567" })?.to, "auditor");
+  assert.deepEqual(handoffFor("hunt", key, { kind: "stuck", reason: "no test" }), {
+    from: "hunter",
+    to: "reporter",
+    message: "hunter → reporter: mutant 01234567: stuck, needs you",
+    data: { from: "hunter", to: "reporter", key },
+  });
+  assert.deepEqual(handoffFor("audit", key, { verdict: "accepted", prUrl: "https://example.test/pr/1" }), {
+    from: "auditor",
+    to: "reporter",
+    message: "auditor → reporter: mutant 01234567: accepted",
+    data: { from: "auditor", to: "reporter", key, verdict: "accepted" },
+  });
+  assert.equal(handoffFor("audit", key, { verdict: "rejected", reason: "gate 2" })?.message, "auditor → reporter: mutant 01234567: rejected");
+  assert.equal(handoffFor("audit", key, { verdict: "skipped", status: "accepted" }), undefined);
+  assert.equal(handoffFor("hunt", key, { kind: "weird" }), undefined);
+  assert.equal(handoffFor("hunt", key, null), undefined);
+  assert.equal(handoffFor("hunt", key, "text"), undefined);
+  assert.equal(handoffFor("report", key, { verdict: "accepted" }), undefined);
+});
+
+test("assertToolOwner checks the tool against its role", () => {
+  assertToolOwner("hunt", "hunter");
+  assertToolOwner("audit", "auditor");
+  assert.throws(() => assertToolOwner("hunt", "auditor"), /tool hunt does not belong to role auditor/);
+  assert.throws(() => assertToolOwner("nope", "hunter"), /no role owns the tool: nope/);
+});
 
 test("runCrew stops after maxUnits and leaves the rest unfinished", () =>
   withDir(async (dir) => {

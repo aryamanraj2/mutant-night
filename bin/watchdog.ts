@@ -1,8 +1,8 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import { constants } from "node:os";
 import path from "node:path";
-import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 import { chaosConfigFromEnv, nextDelayMs, rng } from "../src/chaos/insomnia.ts";
 import type { ChaosConfig } from "../src/chaos/insomnia.ts";
@@ -62,7 +62,10 @@ function logOnce(
   }
 }
 
-type Stop = "exited" | "chaos" | "deadline";
+type Stop = "exited" | "chaos" | "deadline" | "signal";
+
+// Signals that end the night: Ctrl-C and `kill <watchdog pid>`.
+const STOP_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM"];
 
 interface CrewRun {
   exit: CrewExit;
@@ -78,10 +81,19 @@ interface Supervision {
   otherTimers: NodeJS.Timeout[];
 }
 
+// The crew that is running right now, so a stop signal can reach it.
+interface LiveCrew {
+  pid: number;
+  sup: Supervision;
+}
+
 interface Night {
   restarts: number;
   chaosKills: number;
   random: (() => number) | undefined;
+  live: LiveCrew | undefined;
+  stopSignal: NodeJS.Signals | undefined; // set by the first SIGINT or SIGTERM
+  wake: (() => void) | undefined; // ends the pause before a restart early
 }
 
 function killGroup(pid: number, signal: NodeJS.Signals): void {
@@ -95,12 +107,14 @@ function killGroup(pid: number, signal: NodeJS.Signals): void {
   }
 }
 
-function stopAtDeadline(pid: number, sup: Supervision): void {
+// Ends the night for this crew: disarm chaos, SIGTERM its group, SIGKILL after the grace period.
+// Used by the deadline and by SIGINT/SIGTERM sent to the watchdog.
+function terminateCrew(pid: number, sup: Supervision, why: "deadline" | "signal"): void {
   clearTimeout(sup.chaosTimer);
   if (sup.stop !== "exited") {
     return; // a chaos kill is already on its way; the loop ends the night afterwards
   }
-  sup.stop = "deadline";
+  sup.stop = why;
   killGroup(pid, "SIGTERM");
   sup.otherTimers.push(setTimeout(() => killGroup(pid, "SIGKILL"), TERM_GRACE_MS));
 }
@@ -123,7 +137,7 @@ function armTimers(
   }
   if (opts.deadlineMs !== undefined) {
     const wait = Math.max(0, opts.deadlineMs - Date.now());
-    sup.otherTimers.push(setTimeout(() => stopAtDeadline(pid, sup), wait));
+    sup.otherTimers.push(setTimeout(() => terminateCrew(pid, sup, "deadline"), wait));
   }
 }
 
@@ -134,7 +148,11 @@ function clearTimers(sup: Supervision): void {
   }
 }
 
-function runCrewOnce(opts: WatchdogOptions, chaosDelayMs: number | undefined): Promise<CrewRun> {
+function runCrewOnce(
+  opts: WatchdogOptions,
+  night: Night,
+  chaosDelayMs: number | undefined,
+): Promise<CrewRun> {
   const crewPath = fileURLToPath(new URL("./night-shift.ts", import.meta.url));
   // detached: the crew leads its own process group, so one kill takes its children too.
   const child = spawn(process.execPath, [crewPath, ...opts.crewArgs], {
@@ -146,10 +164,12 @@ function runCrewOnce(opts: WatchdogOptions, chaosDelayMs: number | undefined): P
   const sup: Supervision = { stop: "exited", chaosTimer: undefined, otherTimers: [] };
   if (child.pid !== undefined) {
     armTimers(opts, child.pid, chaosDelayMs, sup);
+    night.live = { pid: child.pid, sup };
   }
   return new Promise((resolve) => {
     const finish = (exit: CrewExit): void => {
       clearTimers(sup);
+      night.live = undefined;
       resolve({ exit, stop: sup.stop, pid: child.pid, afterMs: Date.now() - startedAt });
     };
     child.once("error", () => finish({ code: 1, signal: null }));
@@ -179,6 +199,48 @@ function nightOver(opts: WatchdogOptions, night: Night): number {
   return 0;
 }
 
+function stopped(opts: WatchdogOptions, night: Night, signal: NodeJS.Signals): number {
+  logOnce(opts.runsDir, "watchdog", "watchdog.stopped", `stopped by ${signal}: stopped the crew`, {
+    signal,
+    chaosKills: night.chaosKills,
+    restarts: night.restarts,
+  });
+  return 128 + constants.signals[signal];
+}
+
+// The restart wait. A stop signal ends it at once.
+function pause(night: Night, ms: number): Promise<void> {
+  if (night.stopSignal !== undefined) {
+    return Promise.resolve();
+  }
+  return new Promise((resolve) => {
+    const timer = setTimeout(() => {
+      night.wake = undefined;
+      resolve();
+    }, ms);
+    night.wake = () => {
+      clearTimeout(timer);
+      night.wake = undefined;
+      resolve();
+    };
+  });
+}
+
+// First signal: stop restarting and stop the crew. A later one SIGKILLs the crew at once.
+function onStopSignal(night: Night, signal: NodeJS.Signals): void {
+  if (night.stopSignal !== undefined) {
+    if (night.live !== undefined) {
+      killGroup(night.live.pid, "SIGKILL");
+    }
+    return;
+  }
+  night.stopSignal = signal;
+  night.wake?.();
+  if (night.live !== undefined) {
+    terminateCrew(night.live.pid, night.live.sup, "signal");
+  }
+}
+
 function nextChaosDelay(opts: WatchdogOptions, night: Night): number | undefined {
   if (opts.chaos === undefined || night.random === undefined) {
     return undefined;
@@ -195,7 +257,7 @@ async function afterChaosKill(opts: WatchdogOptions, night: Night, run: CrewRun)
     `killed the crew (kill ${night.chaosKills} of the night)`,
     { kill: night.chaosKills, pid: run.pid, afterMs: run.afterMs },
   );
-  await sleep(opts.restartMs);
+  await pause(night, opts.restartMs);
 }
 
 // Returns an exit code when the night is over, undefined to run the crew again.
@@ -232,12 +294,15 @@ async function afterCrewExit(
     `crew died (${how}), restart ${night.restarts} of ${maxRestarts}`,
     { signal: exit.signal, code: exit.code, restarts: night.restarts },
   );
-  await sleep(opts.restartMs);
+  await pause(night, opts.restartMs);
   return undefined;
 }
 
 async function superviseOnce(opts: WatchdogOptions, night: Night): Promise<number | undefined> {
-  const run = await runCrewOnce(opts, nextChaosDelay(opts, night));
+  const run = await runCrewOnce(opts, night, nextChaosDelay(opts, night));
+  if (run.stop === "signal" && night.stopSignal !== undefined) {
+    return stopped(opts, night, night.stopSignal);
+  }
   if (run.stop === "chaos") {
     await afterChaosKill(opts, night, run);
     return undefined;
@@ -254,20 +319,39 @@ function startedData(opts: WatchdogOptions): Record<string, unknown> {
 }
 
 export async function runWatchdog(opts: WatchdogOptions): Promise<number> {
-  const { runsDir } = opts;
-  logOnce(
-    runsDir,
-    "watchdog",
-    "watchdog.started",
-    `watchdog started: crew ${opts.crewArgs.join(" ")}`,
-    startedData(opts),
-  );
   const night: Night = {
     restarts: 0,
-    chaosKills: countChaosKills(runsDir),
+    chaosKills: countChaosKills(opts.runsDir),
     random: opts.chaos === undefined ? undefined : rng(opts.chaos.seed),
+    live: undefined,
+    stopSignal: undefined,
+    wake: undefined,
   };
+  const handler = (signal: NodeJS.Signals): void => onStopSignal(night, signal);
+  for (const signal of STOP_SIGNALS) {
+    process.on(signal, handler);
+  }
+  try {
+    logOnce(
+      opts.runsDir,
+      "watchdog",
+      "watchdog.started",
+      `watchdog started: crew ${opts.crewArgs.join(" ")}`,
+      startedData(opts),
+    );
+    return await superviseNight(opts, night);
+  } finally {
+    for (const signal of STOP_SIGNALS) {
+      process.off(signal, handler);
+    }
+  }
+}
+
+async function superviseNight(opts: WatchdogOptions, night: Night): Promise<number> {
   for (;;) {
+    if (night.stopSignal !== undefined) {
+      return stopped(opts, night, night.stopSignal);
+    }
     if (pastDeadline(opts)) {
       return nightOver(opts, night);
     }

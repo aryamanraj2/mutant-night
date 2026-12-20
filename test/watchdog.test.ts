@@ -1,10 +1,12 @@
 import assert from "node:assert/strict";
+import { spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
+import { fileURLToPath } from "node:url";
 
 import { main, runWatchdog } from "../bin/watchdog.ts";
 import { openRunLog, verifyFile } from "../src/log/runlog.ts";
@@ -422,6 +424,91 @@ test("a crew that is killed by itself is restarted, and the deadline is checked 
     assert.equal(ofType(events, "watchdog.deadline").length, 1);
     assert.equal(ofType(events, "watchdog.gave_up").length, 0);
   }));
+
+const WATCHDOG_PATH = fileURLToPath(new URL("../bin/watchdog.ts", import.meta.url));
+
+interface ChildExit {
+  code: number | null;
+  signal: NodeJS.Signals | null;
+}
+
+function exitOf(child: ChildProcess): Promise<ChildExit> {
+  return new Promise((resolve) => {
+    child.once("exit", (code, signal) => resolve({ code, signal }));
+  });
+}
+
+async function waitForEvent(dir: string, type: string): Promise<void> {
+  const deadline = Date.now() + 60_000;
+  while (ofType(readEvents(dir), type).length === 0) {
+    assert.ok(Date.now() < deadline, `no ${type} event within 60 s`);
+    await sleep(100);
+  }
+}
+
+// The crew is the only child of the watchdog process.
+function crewPidOf(watchdogPid: number): number | undefined {
+  const found = spawnSync("pgrep", ["-P", String(watchdogPid)], { encoding: "utf8" });
+  const first = found.stdout.split("\n")[0];
+  return first === "" ? undefined : Number(first);
+}
+
+async function waitForCrewPid(watchdogPid: number): Promise<number> {
+  const deadline = Date.now() + 30_000;
+  for (;;) {
+    const pid = crewPidOf(watchdogPid);
+    if (pid !== undefined) {
+      return pid;
+    }
+    assert.ok(Date.now() < deadline, "the watchdog has no crew child");
+    await sleep(100);
+  }
+}
+
+function killGroupIfAlive(pid: number): void {
+  if (!groupIsGone(pid)) {
+    process.kill(-pid, "SIGKILL");
+  }
+}
+
+async function stopWatchdogWith(dir: string, signal: NodeJS.Signals, code: number): Promise<void> {
+  const child = spawn(process.execPath, [WATCHDOG_PATH, "--seed-fake", "20"], {
+    env: { ...process.env, NIGHT_RUNS_DIR: dir, FAKE_STEP_MS: "2000" },
+    stdio: "inherit",
+  });
+  const exited = exitOf(child);
+  let crewPid: number | undefined;
+  try {
+    await waitForEvent(dir, "crew.started");
+    crewPid = await waitForCrewPid(child.pid as number);
+    const sentAt = Date.now();
+    child.kill(signal); // the watchdog only: the crew must be stopped by it, not by us
+    const result = await exited;
+    assert.ok(Date.now() - sentAt < 35_000);
+    assert.deepEqual(result, { code, signal: null });
+  } finally {
+    if (child.exitCode === null && child.signalCode === null) {
+      child.kill("SIGKILL");
+    }
+    if (crewPid !== undefined) {
+      killGroupIfAlive(crewPid);
+    }
+  }
+  const events = readEvents(dir);
+  const stoppedEvents = ofType(events, "watchdog.stopped");
+  assert.equal(stoppedEvents.length, 1);
+  assert.equal(stoppedEvents[0].data.signal, signal);
+  assert.equal(stoppedEvents[0].message, `stopped by ${signal}: stopped the crew`);
+  assert.equal(ofType(events, "crew.restarted").length, 0);
+  assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
+  assert.ok(groupIsGone(crewPid as number), "the crew's process group is still alive");
+}
+
+test("SIGINT to the watchdog stops the crew and exits 130", { timeout: 90_000 }, () =>
+  withDir((dir) => stopWatchdogWith(dir, "SIGINT", 130)));
+
+test("SIGTERM to the watchdog stops the crew and exits 143", { timeout: 90_000 }, () =>
+  withDir((dir) => stopWatchdogWith(dir, "SIGTERM", 143)));
 
 test("main turns chaos and the time limit on from the environment", () =>
   withDir(async (dir) => {

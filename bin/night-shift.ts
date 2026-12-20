@@ -54,6 +54,14 @@ function parseOptions(argv: string[]): Options | undefined {
   return { seed, real, maxUnits };
 }
 
+function logSaboteurHandoff(log: RunLog, survived: number): void {
+  log.append("saboteur", "handoff", `saboteur → hunter: ${survived} surviving mutants queued`, {
+    from: "saboteur",
+    to: "hunter",
+    survived,
+  });
+}
+
 async function crewRun(
   store: Store,
   log: RunLog,
@@ -77,13 +85,16 @@ async function runReal(
   config: RealConfig,
   maxUnits: number | undefined,
 ): Promise<number> {
-  await runSaboteur(store, log, {
+  const scan = await runSaboteur(store, log, {
     targetDir: config.targetDir,
     repo: config.repo,
     file: config.file,
     command: config.strykerCommand,
     runsDir,
   });
+  if (scan.survived > 0) {
+    logSaboteurHandoff(log, scan.survived);
+  }
   return await crewRun(store, log, runsDir, realAgents(store, log, config), maxUnits);
 }
 
@@ -96,6 +107,7 @@ async function runFake(
 ): Promise<number> {
   if (options.seed !== undefined) {
     seedFakeMutants(store, log, options.seed);
+    logSaboteurHandoff(log, options.seed);
   }
   return await crewRun(store, log, runsDir, fakeAgents(store, log, { stepMs }), options.maxUnits);
 }

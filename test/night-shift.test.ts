@@ -122,6 +122,20 @@ test("main seeds, runs the crew and logs crew.done", () =>
     assert.equal(last.message, "queue empty: 2 finished in this run");
   }));
 
+test("the fake crew logs the saboteur to hunter handoff once with the seeded count", () =>
+  withDir(async (dir) => {
+    assert.equal(await main(["--seed-fake", "3"], { NIGHT_RUNS_DIR: dir }), 0);
+    const lines = fs.readFileSync(path.join(dir, "events.jsonl"), "utf8").trimEnd().split("\n");
+    const events = lines.map((l) => JSON.parse(l) as LogEvent);
+    const handoffs = events.filter((e) => e.agent === "saboteur" && e.type === "handoff");
+    assert.equal(handoffs.length, 1);
+    assert.equal(handoffs[0].message, "saboteur → hunter: 3 surviving mutants queued");
+    assert.deepEqual(handoffs[0].data, { from: "saboteur", to: "hunter", survived: 3 });
+    const types = events.map((e) => e.type);
+    assert.ok(types.indexOf("scan.done") < types.indexOf("handoff"));
+    assert.ok(types.indexOf("handoff") < types.indexOf("crew.started"));
+  }));
+
 test("main with nothing queued finishes zero units", () =>
   withDir(async (dir) => {
     assert.equal(await main([], { NIGHT_RUNS_DIR: dir }), 0);

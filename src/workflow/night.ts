@@ -25,6 +25,8 @@ import {
 import type { AgentWorkflowCheckpoint, AgentWorkflowRunOutput, JsonValue } from "@future-agi/omega-core";
 import type { RunLog } from "../log/runlog.ts";
 import type { Store } from "../store/db.ts";
+import { HANDOFFS, ROLES, ROLE_TOOLS, roleOfTool } from "./roles.ts";
+import type { RoleId } from "./roles.ts";
 
 export const WORKFLOW_ID = "night-unit";
 
@@ -46,8 +48,16 @@ export function unitWorkflow() {
     name: "Night unit",
     steps: [
       inputStep(),
-      toolStep("hunt", "hunt", { arguments: { key: "{{input.key}}" } }),
-      toolStep("audit", "audit", { arguments: { key: "{{input.key}}" } }),
+      toolStep("hunt", "hunt", {
+        label: ROLES.hunter.spec.name,
+        description: ROLES.hunter.spec.description,
+        arguments: { key: "{{input.key}}" },
+      }),
+      toolStep("audit", "audit", {
+        label: ROLES.auditor.spec.name,
+        description: ROLES.auditor.spec.description,
+        arguments: { key: "{{input.key}}" },
+      }),
       outputStep("final", { inputFrom: "nodes.audit.content" }),
     ],
   }).workflow;
@@ -92,6 +102,100 @@ function toJson(value: unknown): JsonValue {
   return JSON.parse(JSON.stringify(value) ?? "null");
 }
 
+export interface Handoff {
+  from: RoleId;
+  to: RoleId;
+  message: string;
+  data: Record<string, unknown>;
+}
+
+function asRecord(value: unknown): Record<string, unknown> | undefined {
+  return value !== null && typeof value === "object" ? (value as Record<string, unknown>) : undefined;
+}
+
+function huntHandoff(key: string, result: Record<string, unknown>): Handoff | undefined {
+  const short = key.slice(0, 8);
+  if (result.kind === "stuck") {
+    return {
+      from: "hunter",
+      to: "reporter",
+      message: `hunter → reporter: mutant ${short}: stuck, needs you`,
+      data: { from: "hunter", to: "reporter", key },
+    };
+  }
+  // The real Hunter says kind "auditing"; the fake one has no kind and just returns its session id.
+  const ready = result.kind === "auditing" || (result.kind === undefined && typeof result.sessionId === "string");
+  if (!ready) {
+    return undefined;
+  }
+  return {
+    from: "hunter",
+    to: "auditor",
+    message: `hunter → auditor: mutant ${short}: test ready for the gates`,
+    data: { from: "hunter", to: "auditor", key },
+  };
+}
+
+function auditHandoff(key: string, result: Record<string, unknown>): Handoff | undefined {
+  const verdict = result.verdict;
+  if (verdict !== "accepted" && verdict !== "rejected") {
+    return undefined;
+  }
+  return {
+    from: "auditor",
+    to: "reporter",
+    message: `auditor → reporter: mutant ${key.slice(0, 8)}: ${verdict}`,
+    data: { from: "auditor", to: "reporter", key, verdict },
+  };
+}
+
+/** Maps what a tool step returned to the handoff it implies; an unknown tool or shape gives no handoff. */
+export function handoffFor(tool: string, key: string, result: unknown): Handoff | undefined {
+  const record = asRecord(result);
+  if (record === undefined) {
+    return undefined;
+  }
+  if (tool === "hunt") {
+    return huntHandoff(key, record);
+  }
+  return tool === "audit" ? auditHandoff(key, record) : undefined;
+}
+
+/** A tool must be owned by the role that registers it, and that role must list it. */
+export function assertToolOwner(name: string, role: RoleId): void {
+  if (roleOfTool(name) !== role || !ROLE_TOOLS[role].includes(name)) {
+    throw new Error(`tool ${name} does not belong to role ${role}`);
+  }
+}
+
+function registerRoleTool(
+  tools: ToolRegistry,
+  log: RunLog,
+  role: RoleId,
+  name: string,
+  description: string,
+  run: (key: string) => Promise<unknown>,
+): void {
+  assertToolOwner(name, role);
+  tools.register(
+    tool({
+      name,
+      description,
+      inputSchema: { key: "string" },
+      execute: async (input) => {
+        const key = String(input.key);
+        const result = toJson(await run(key));
+        // Written after the agent's own events and before the tool result is journaled.
+        const handoff = handoffFor(name, key, result);
+        if (handoff !== undefined) {
+          log.append(handoff.from, "handoff", handoff.message, handoff.data);
+        }
+        return result;
+      },
+    }),
+  );
+}
+
 function buildRunner(
   deps: CrewDeps,
   key: string,
@@ -99,21 +203,11 @@ function buildRunner(
   journalStore: SqliteOmegaDurableTaskJournalStore,
 ): AgentWorkflowRunner {
   const tools = new ToolRegistry();
-  tools.register(
-    tool({
-      name: "hunt",
-      description: "Hunter: writes a test for a surviving mutant.",
-      inputSchema: { key: "string" },
-      execute: async (input) => toJson(await deps.agents.hunt(String(input.key))),
-    }),
+  registerRoleTool(tools, deps.log, "hunter", "hunt", "Hunter: writes a test for a surviving mutant.", (k) =>
+    deps.agents.hunt(k),
   );
-  tools.register(
-    tool({
-      name: "audit",
-      description: "Auditor: runs the gates on the Hunter's test.",
-      inputSchema: { key: "string" },
-      execute: async (input) => toJson(await deps.agents.audit(String(input.key))),
-    }),
+  registerRoleTool(tools, deps.log, "auditor", "audit", "Auditor: runs the gates on the Hunter's test.", (k) =>
+    deps.agents.audit(k),
   );
   const runtime = new OmegaRuntime({ tools, providers: new ProviderRegistry() });
   const runner = new AgentWorkflowRunner({
@@ -187,6 +281,13 @@ export async function runUnit(
   }
 }
 
+function logRoles(log: RunLog): void {
+  const ids = HANDOFFS.map((h) => h.from).concat(HANDOFFS[HANDOFFS.length - 1].to);
+  const roles = ids.map((id) => ({ id, tools: [...ROLE_TOOLS[id]] }));
+  const chain = roles.map((r) => `${r.id} (${r.tools.join(", ")})`).join(" → ");
+  log.append("system", "crew.roles", `roles: ${chain}`, { roles });
+}
+
 export async function runCrew(deps: CrewDeps, opts: { maxUnits?: number } = {}): Promise<{ finished: number }> {
   const { store, log, runsDir } = deps;
   mkdirSync(runsDir, { recursive: true });
@@ -208,6 +309,7 @@ export async function runCrew(deps: CrewDeps, opts: { maxUnits?: number } = {}):
           { done, total, key: first.key, stage: first.status },
         );
       }
+      logRoles(log);
     }
     let finished = 0;
     const limit = opts.maxUnits ?? Number.POSITIVE_INFINITY;

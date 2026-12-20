@@ -62,7 +62,11 @@ async function crewRun(
   maxUnits: number | undefined,
 ): Promise<number> {
   const { finished } = await runCrew({ store, log, runsDir, agents }, { maxUnits });
-  log.append("system", "crew.done", `queue empty: ${finished} finished in this run`);
+  const stoppedByLimit = store.nextUnfinished() !== undefined;
+  const message = stoppedByLimit
+    ? `stopped after ${finished} units (--max-units)`
+    : `queue empty: ${finished} finished in this run`;
+  log.append("system", "crew.done", message, { finished, stoppedByLimit });
   return 0;
 }
 

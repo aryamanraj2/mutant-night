@@ -313,6 +313,10 @@ test("nothing mode tries three times, then goes stuck with attempts at maxAttemp
     const sessions = argLines(env).map((a) => flagValue(a, "--session-id"));
     assert.deepEqual(sessions, [1, 2, 3].map((n) => sessionIdFor(m.key, n)));
     assert.equal(countType(env, "hunt.attempt"), 3);
+    const retried = events(env).filter((e) => e.type === "hunt.retry_attempt");
+    assert.equal(retried.length, 3);
+    assert.equal(retried[0].message, `mutant ${m.key.slice(0, 8)}: attempt 1 failed: Tirion made no changes`);
+    assert.deepEqual(retried[0].data, { key: m.key, attempt: 1, reason: "Tirion made no changes" });
   }));
 
 test("fail mode resets the worktree between attempts", () =>

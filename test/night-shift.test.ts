@@ -62,12 +62,26 @@ test("--real with missing env vars returns 2 and names them", () =>
       assert.equal(await main(["--real"], { NIGHT_RUNS_DIR: dir }), 2);
     });
     const text = printed.join("\n");
-    for (const name of ["TARGET_DIR", "TARGET_REPO", "TARGET_FILE", "TARGET_TEST_COMMAND"]) {
+    const names = [
+      "TARGET_DIR",
+      "TARGET_REPO",
+      "TARGET_FILE",
+      "TARGET_TEST_COMMAND",
+      "TARGET_BASE_BRANCH",
+      "TARGET_SONAR_PROJECT_KEY",
+      "SONAR_TOKEN",
+    ];
+    for (const name of names) {
       assert.ok(text.includes(name), name);
     }
   }));
 
-test("--max-units limits the fake crew", () =>
+function lastEvent(dir: string): LogEvent {
+  const lines = fs.readFileSync(path.join(dir, "events.jsonl"), "utf8").trimEnd().split("\n");
+  return JSON.parse(lines[lines.length - 1]) as LogEvent;
+}
+
+test("--max-units limits the fake crew and crew.done says it stopped", () =>
   withDir(async (dir) => {
     const env = { NIGHT_RUNS_DIR: dir };
     assert.equal(await main(["--seed-fake", "3", "--max-units", "1"], env), 0);
@@ -77,6 +91,19 @@ test("--max-units limits the fake crew", () =>
     } finally {
       store.close();
     }
+    const last = lastEvent(dir);
+    assert.equal(last.type, "crew.done");
+    assert.equal(last.message, "stopped after 1 units (--max-units)");
+    assert.deepEqual(last.data, { finished: 1, stoppedByLimit: true });
+  }));
+
+test("--max-units that covers the whole queue still says the queue is empty", () =>
+  withDir(async (dir) => {
+    const env = { NIGHT_RUNS_DIR: dir };
+    assert.equal(await main(["--seed-fake", "2", "--max-units", "2"], env), 0);
+    const last = lastEvent(dir);
+    assert.equal(last.message, "queue empty: 2 finished in this run");
+    assert.deepEqual(last.data, { finished: 2, stoppedByLimit: false });
   }));
 
 test("main seeds, runs the crew and logs crew.done", () =>

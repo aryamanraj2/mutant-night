@@ -31,6 +31,8 @@ const MIN_LINES = 80;
 const LINE_FILLER = `// ${"x".repeat(77)}`;
 const TOKEN = "sq-test-token";
 const SONAR_PROJECT = "fake_picomatch";
+const STATUS_PATH = "/api/qualitygates/project_status";
+const LIST_PATH = "/api/project_pull_requests/list";
 
 interface SonarRequest {
   url: string;
@@ -41,6 +43,8 @@ interface SonarRequest {
 interface Sonar {
   url: string;
   status: string;
+  remote: string; // the bare repo whose mutant branch head the PR list reports
+  staleSha: string | undefined; // when set, the PR list reports this commit instead
   requests: SonarRequest[];
   close: () => Promise<void>;
 }
@@ -59,6 +63,7 @@ interface Env {
 interface EnvOptions {
   suite?: string;
   sonarStatus?: string;
+  staleSha?: string;
 }
 
 // Exits 1 when lib/scan.js (in the worktree it runs in) differs from the committed original.
@@ -72,20 +77,39 @@ process.exit(current === original ? 0 : 1);
 `;
 }
 
+// What the PR list reports as analyzed: the stale commit if the test set one, else the pushed mutant branch head.
+function analyzedSha(sonar: Sonar): string | undefined {
+  if (sonar.staleSha !== undefined) {
+    return sonar.staleSha;
+  }
+  if (!fs.existsSync(sonar.remote)) {
+    return undefined;
+  }
+  const heads = gitOut(sonar.remote, ["for-each-ref", "--format=%(objectname)", "refs/heads/mutant/"]);
+  return heads === "" ? undefined : heads.split("\n")[0];
+}
+
+function replyJson(res: ServerResponse, body: unknown): void {
+  res.writeHead(200, { "content-type": "application/json" });
+  res.end(JSON.stringify(body));
+}
+
 function answerSonar(sonar: Sonar, req: IncomingMessage, res: ServerResponse): void {
   sonar.requests.push({ url: req.url ?? "", authorization: req.headers.authorization });
   const { pathname } = new URL(req.url ?? "/", "http://127.0.0.1");
-  if (req.method === "GET" && pathname === "/api/qualitygates/project_status") {
-    res.writeHead(200, { "content-type": "application/json" });
-    res.end(JSON.stringify({ projectStatus: { status: sonar.status } }));
+  if (req.method === "GET" && pathname === STATUS_PATH) {
+    replyJson(res, { projectStatus: { status: sonar.status } });
+  } else if (req.method === "GET" && pathname === LIST_PATH) {
+    const sha = analyzedSha(sonar);
+    replyJson(res, { pullRequests: sha === undefined ? [] : [{ key: "1", commit: { sha } }] });
   } else {
     res.writeHead(404);
     res.end();
   }
 }
 
-async function startSonar(status: string): Promise<Sonar> {
-  const sonar: Sonar = { url: "", status, requests: [], close: () => Promise.resolve() };
+async function startSonar(status: string, staleSha: string | undefined): Promise<Sonar> {
+  const sonar: Sonar = { url: "", status, remote: "", staleSha, requests: [], close: () => Promise.resolve() };
   const server = http.createServer((req, res) => answerSonar(sonar, req, res));
   await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
   const address = server.address();
@@ -162,6 +186,7 @@ function makeEnv(sonar: Sonar, suiteSource: string): Env {
   const ghState = path.join(root, "gh-state.json");
   const target = makeTarget(root);
   const remote = makeRemote(root, target);
+  sonar.remote = remote;
   const childEnv: NodeJS.ProcessEnv = {
     ...process.env,
     ...GIT_IDENTITY,
@@ -188,7 +213,7 @@ function makeEnv(sonar: Sonar, suiteSource: string): Env {
 }
 
 async function withEnv(fn: (env: Env) => Promise<void>, options: EnvOptions = {}): Promise<void> {
-  const sonar = await startSonar(options.sonarStatus ?? "NONE");
+  const sonar = await startSonar(options.sonarStatus ?? "NONE", options.staleSha);
   const env = makeEnv(sonar, options.suite ?? SUITE_SOURCE);
   try {
     await fn(env);
@@ -371,12 +396,16 @@ test("--real accepts a mutant after gate 6: branch pushed, PR opened, quality ga
       assert.match(branches[0], /^refs\/heads\/mutant\/[0-9a-f]{12}$/);
       assert.equal(ghPrCount(env), 1);
 
-      assert.ok(env.sonar.requests.length >= 1, "SonarQube was asked");
-      for (const request of env.sonar.requests) {
-        assert.equal(request.authorization, `Bearer ${TOKEN}`);
-        const params = new URL(request.url, env.sonar.url).searchParams;
-        assert.equal(params.get("pullRequest"), "1");
-        assert.equal(params.get("projectKey"), SONAR_PROJECT);
+      const requests = env.sonar.requests.map((r) => ({ ...r, parsed: new URL(r.url, env.sonar.url) }));
+      assert.ok(requests.every((r) => r.authorization === `Bearer ${TOKEN}`));
+      const lists = requests.filter((r) => r.parsed.pathname === LIST_PATH);
+      assert.ok(lists.length >= 1, "SonarQube was asked for the PR list");
+      assert.ok(lists.every((r) => r.parsed.searchParams.get("project") === SONAR_PROJECT));
+      const statuses = requests.filter((r) => r.parsed.pathname === STATUS_PATH);
+      assert.ok(statuses.length >= 1, "SonarQube was asked for the quality gate");
+      for (const request of statuses) {
+        assert.equal(request.parsed.searchParams.get("pullRequest"), "1");
+        assert.equal(request.parsed.searchParams.get("projectKey"), SONAR_PROJECT);
       }
 
       const types = readEvents(env.runsDir).map((e) => e.type);
@@ -395,7 +424,9 @@ test("--real survives a SIGKILL while polling the quality gate without a second 
       await waitForPrUrl(env, first);
       first.child.kill("SIGKILL");
       await first.exited;
-      env.sonar.status = "OK";
+      // The gate says OK all along, but the analysis is of an older commit: it must not have been accepted.
+      assert.equal(readEvents(env.runsDir).filter((e) => e.type === "audit.accepted").length, 0);
+      env.sonar.staleSha = undefined;
 
       const second = startCrew(env);
       assert.equal(await second.exited, 0, second.output());
@@ -413,5 +444,5 @@ test("--real survives a SIGKILL while polling the quality gate without a second 
       assert.equal(verifyFile(path.join(env.runsDir, "events.jsonl")).ok, true);
       assertNoToken(env, [first, second]);
     },
-    { suite: killingSuiteSource() },
+    { suite: killingSuiteSource(), sonarStatus: "OK", staleSha: "0".repeat(40) },
   ));

@@ -44,15 +44,31 @@ const SUITE = [process.execPath, "--test"];
 const FAILING_SUITE = [process.execPath, "-e", "process.exit(1)"];
 const PENDING: Reply = { status: 200, body: { projectStatus: { status: "NONE" } } };
 const OK: Reply = { status: 200, body: { projectStatus: { status: "OK" } } };
+const STATUS_PATH = "/api/qualitygates/project_status";
+const LIST_PATH = "/api/project_pull_requests/list";
+const STALE_SHA = "0".repeat(40);
+const PR_KEYS = ["1", "2", "3", "4", "5"];
 
 interface Reply {
   status: number;
   body?: unknown;
 }
 
+// "fresh" answers with the current head of the mutant branch for every PR key.
+type ListReply = Reply | "fresh";
+
 interface FetchCall {
   url: string;
+  pathname: string;
   authorization: string | null;
+}
+
+interface Routes {
+  statuses: Reply[];
+  statusFallback: Reply;
+  lists: ListReply[];
+  listFallback: ListReply;
+  head: () => string;
 }
 
 interface FakeFetch {
@@ -61,8 +77,11 @@ interface FakeFetch {
 }
 
 interface Options {
-  replies?: Reply[];
-  fallback?: Reply;
+  replies?: Reply[]; // project_status answers, in order
+  fallback?: Reply; // project_status answer once replies run out (default OK)
+  lists?: ListReply[]; // project_pull_requests/list answers, in order
+  listFallback?: ListReply; // default "fresh"
+  pollTimeoutMs?: number; // default 10000: generous, so a loaded machine cannot time a passing test out
   testCommand?: string[];
 }
 
@@ -102,16 +121,38 @@ function makeBare(root: string, owner: string): string {
   return dir;
 }
 
-function makeFetch(replies: Reply[], fallback: Reply): FakeFetch {
+function headOf(repoDir: string, branch: string): string {
+  return sh(repoDir, ["rev-parse", `refs/heads/${branch}`]);
+}
+
+function listReply(sha: string): Reply {
+  return { status: 200, body: { pullRequests: PR_KEYS.map((key) => ({ key, commit: { sha } })) } };
+}
+
+function respond(reply: Reply): Response {
+  return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), { status: reply.status });
+}
+
+function makeFetch(routes: Routes): FakeFetch {
   const calls: FetchCall[] = [];
-  const queue = [...replies];
+  const statuses = [...routes.statuses];
+  const lists = [...routes.lists];
   const fake = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
     const headers = new Headers(init?.headers);
-    calls.push({ url: String(input), authorization: headers.get("authorization") });
-    const reply = queue.shift() ?? fallback;
-    return new Response(reply.body === undefined ? null : JSON.stringify(reply.body), { status: reply.status });
+    const url = String(input);
+    const pathname = new URL(url).pathname;
+    calls.push({ url, pathname, authorization: headers.get("authorization") });
+    if (pathname === LIST_PATH) {
+      const next = lists.shift() ?? routes.listFallback;
+      return respond(next === "fresh" ? listReply(routes.head()) : next);
+    }
+    return respond(statuses.shift() ?? routes.statusFallback);
   };
   return { fetch: fake, calls };
+}
+
+function callsTo(env: Env, pathname: string): FetchCall[] {
+  return env.fx.calls.filter((c) => c.pathname === pathname);
 }
 
 async function setup(root: string, options: Options): Promise<Env> {
@@ -140,7 +181,18 @@ async function setup(root: string, options: Options): Promise<Env> {
     store.transition(mutant.key, status);
   }
   const wt = await ensureWorktree(repoDir, worktreesDir, mutant.key, commit, true);
-  const fx = makeFetch(options.replies ?? [], options.fallback ?? OK);
+  // Read once, on the first poll (after the push): a git spawn per list call would eat the short poll timeout.
+  let head: string | undefined;
+  const fx = makeFetch({
+    statuses: options.replies ?? [],
+    statusFallback: options.fallback ?? OK,
+    lists: options.lists ?? [],
+    listFallback: options.listFallback ?? "fresh",
+    head: () => {
+      head ??= headOf(repoDir, wt.branch);
+      return head;
+    },
+  });
   const deps: Gate6Deps = {
     store,
     log,
@@ -151,7 +203,7 @@ async function setup(root: string, options: Options): Promise<Env> {
     baseBranch: "master",
     gh: [process.execPath, FAKE_GH],
     sonar: { projectKey: "aryamanraj2_picomatch", token: TOKEN },
-    poll: { intervalMs: 1, timeoutMs: 50 },
+    poll: { intervalMs: 1, timeoutMs: options.pollTimeoutMs ?? 10_000 },
     fetch: fx.fetch,
     sleep: () => Promise.resolve(),
   };
@@ -264,15 +316,19 @@ test("happy path: push, open the PR, poll 404 / NONE / OK, accept", async () => 
       assert.match(flagValue(creates[0], "--title") ?? "", /^test: kill mutant [0-9a-f]{8} \(EqualityOperator at src\/a\.js:1\)$/);
       assert.ok(ghCalls(env).every((argv) => flagValue(argv, "--repo") === REPO));
 
-      assert.equal(env.fx.calls.length, 3);
-      const url = new URL(env.fx.calls[0].url);
-      assert.equal(url.pathname, "/api/qualitygates/project_status");
+      assert.equal(callsTo(env, STATUS_PATH).length, 3);
+      assert.equal(callsTo(env, LIST_PATH).length, 3);
+      assert.equal(env.fx.calls.length, 6);
+      const listUrl = new URL(callsTo(env, LIST_PATH)[0].url);
+      assert.equal(listUrl.searchParams.get("project"), "aryamanraj2_picomatch");
+      const url = new URL(callsTo(env, STATUS_PATH)[0].url);
       assert.equal(url.searchParams.get("projectKey"), "aryamanraj2_picomatch");
       assert.equal(url.searchParams.get("pullRequest"), "1");
       assert.ok(env.fx.calls.every((c) => c.authorization === `Bearer ${TOKEN}`));
 
       const opened = eventOf(env, "audit.pr_opened");
       assert.equal(opened?.data.reused, false);
+      assert.match(opened?.message ?? "", /PR #1 opened on aryamanraj2\/picomatch$/);
       assert.equal(opened?.data.prNumber, 1);
       assert.equal(eventOf(env, "audit.accepted")?.data.prUrl, prUrl);
     },
@@ -287,8 +343,10 @@ test("an existing PR for the branch is reused", async () => {
     const result = await audit(env.deps, env.mutant.key);
     assert.deepEqual(result, { verdict: "accepted", prUrl });
     assert.equal(ghCreates(env).length, 0);
-    assert.equal(eventOf(env, "audit.pr_opened")?.data.reused, true);
-    assert.equal(new URL(env.fx.calls[0].url).searchParams.get("pullRequest"), "4");
+    const opened = eventOf(env, "audit.pr_opened");
+    assert.equal(opened?.data.reused, true);
+    assert.match(opened?.message ?? "", /PR #4 reused on aryamanraj2\/picomatch$/);
+    assert.equal(new URL(callsTo(env, STATUS_PATH)[0].url).searchParams.get("pullRequest"), "4");
   });
 });
 
@@ -303,7 +361,7 @@ test("crash retry after the PR URL was stored skips gates, push and gh", async (
       assert.equal(ghCalls(env).length, 0);
       assert.equal(remoteHasBranch(env), false);
       assert.equal(eventOf(env, "audit.pr_opened"), undefined);
-      assert.equal(new URL(env.fx.calls[0].url).searchParams.get("pullRequest"), "5");
+      assert.equal(new URL(callsTo(env, STATUS_PATH)[0].url).searchParams.get("pullRequest"), "5");
     },
     // A suite that always fails: if gates 1 to 5 ran, the mutant would be rejected.
     { testCommand: FAILING_SUITE },
@@ -362,7 +420,80 @@ test("a quality gate that never reports rejects the mutant after the timeout", a
       assert.equal(statusOf(env).status, "rejected");
       assert.ok(env.fx.calls.length >= 2);
     },
-    { fallback: { status: 503 } },
+    { fallback: { status: 503 }, pollTimeoutMs: 50 },
+  );
+});
+
+test("a stale analysis is not read: pending until the list shows the pushed commit", async () => {
+  await withEnv(
+    async (env) => {
+      writeTest(env, KILLING_TEST);
+      const result = await audit(env.deps, env.mutant.key);
+      assert.equal(result.verdict, "accepted");
+      const pushed = sh(env.remoteDir, ["rev-parse", `refs/heads/${env.branch}`]);
+      assert.equal(pushed, headOf(env.repoDir, env.branch));
+      assert.notEqual(pushed, env.mutant.commit);
+      // project_status is read only once, after both stale lists.
+      assert.deepEqual(
+        env.fx.calls.map((c) => c.pathname),
+        [LIST_PATH, LIST_PATH, LIST_PATH, STATUS_PATH],
+      );
+    },
+    { lists: [listReply(STALE_SHA), listReply(STALE_SHA)] },
+  );
+});
+
+test("a PR missing from the list never reaches project_status and times out", async () => {
+  await withEnv(
+    async (env) => {
+      writeTest(env, KILLING_TEST);
+      const result = await audit(env.deps, env.mutant.key);
+      assert.ok(failureReason(result).startsWith("gate 6: quality gate not reported within"));
+      assert.equal(statusOf(env).status, "rejected");
+      assert.ok(callsTo(env, LIST_PATH).length >= 2);
+      assert.equal(callsTo(env, STATUS_PATH).length, 0);
+    },
+    {
+      listFallback: { status: 200, body: { pullRequests: [{ key: "9", commit: { sha: STALE_SHA } }, { key: "1" }] } },
+      pollTimeoutMs: 50,
+    },
+  );
+});
+
+test("HTTP 401 on the PR list throws without leaking the token", async () => {
+  await withEnv(
+    async (env) => {
+      writeTest(env, KILLING_TEST);
+      await assert.rejects(
+        () => audit(env.deps, env.mutant.key),
+        (err: unknown) => {
+          const message = String((err as Error).message);
+          assert.match(message, /SonarQube rejected the token \(HTTP 401\)/);
+          assert.ok(!message.includes(TOKEN));
+          return true;
+        },
+      );
+      assert.equal(callsTo(env, STATUS_PATH).length, 0);
+      assert.equal(statusOf(env).status, "auditing");
+      assert.ok(!allLogText(env).includes(TOKEN));
+    },
+    { listFallback: { status: 401 } },
+  );
+});
+
+test("resuming with a stored PR URL also waits for the pushed commit", async () => {
+  await withEnv(
+    async (env) => {
+      env.deps.store.setPrUrl(env.mutant.key, `https://github.com/${REPO}/pull/5`);
+      const result = await audit(env.deps, env.mutant.key);
+      assert.equal(result.verdict, "accepted");
+      assert.deepEqual(
+        env.fx.calls.map((c) => c.pathname),
+        [LIST_PATH, LIST_PATH, STATUS_PATH],
+      );
+      assert.equal(ghCalls(env).length, 0);
+    },
+    { lists: [listReply(STALE_SHA)], testCommand: FAILING_SUITE },
   );
 });
 
@@ -409,7 +540,13 @@ test("network errors and unreadable bodies count as pending", async () => {
       () => Promise.resolve(new Response(JSON.stringify(OK.body), { status: 200 })),
     ];
     let calls = 0;
-    env.deps.fetch = () => replies[Math.min(calls++, replies.length - 1)]();
+    const head = headOf(env.repoDir, env.branch);
+    env.deps.fetch = (input) => {
+      if (new URL(String(input)).pathname === LIST_PATH) {
+        return Promise.resolve(respond(listReply(head)));
+      }
+      return replies[Math.min(calls++, replies.length - 1)]();
+    };
     const result = await audit(env.deps, env.mutant.key);
     assert.equal(result.verdict, "accepted");
     assert.equal(calls, 4);

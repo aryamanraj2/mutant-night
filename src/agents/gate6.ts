@@ -1,7 +1,7 @@
 import { execFile } from "node:child_process";
 import { promisify } from "node:util";
 
-import { ensureWorktree, git } from "../git/worktree.ts";
+import { branchFor, ensureWorktree, git } from "../git/worktree.ts";
 import type { Worktree } from "../git/worktree.ts";
 import { runGates } from "./auditor.ts";
 import type { AuditorDeps, AuditOutcome } from "./auditor.ts";
@@ -157,31 +157,66 @@ function statusFromBody(body: ProjectStatusBody): GateStatus {
   return { state: "pending" };
 }
 
-/** One read of GET <baseUrl>/api/qualitygates/project_status?projectKey=<key>&pullRequest=<n> with header Authorization: Bearer <token>. */
-export async function readQualityGate(deps: Gate6Deps, prNumber: number): Promise<GateStatus> {
+interface PullRequestList {
+  pullRequests?: Array<{ key?: string; commit?: { sha?: string } }>;
+}
+
+/** GET <baseUrl>/<apiPath>?<params> with the bearer token. Returns the JSON body, or undefined when the answer says nothing yet (network error, non-2xx, bad JSON). Throws on 401 and 403. */
+async function sonarGet<T extends object>(
+  deps: Gate6Deps,
+  apiPath: string,
+  params: Record<string, string>,
+): Promise<T | undefined> {
   const base = deps.sonar.baseUrl ?? DEFAULT_SONAR_URL;
-  const url = new URL("api/qualitygates/project_status", base.endsWith("/") ? base : `${base}/`);
-  url.searchParams.set("projectKey", deps.sonar.projectKey);
-  url.searchParams.set("pullRequest", String(prNumber));
+  const url = new URL(apiPath, base.endsWith("/") ? base : `${base}/`);
+  for (const [name, value] of Object.entries(params)) {
+    url.searchParams.set(name, value);
+  }
   const doFetch = deps.fetch ?? globalThis.fetch;
   let response: Response;
   try {
     response = await doFetch(url.toString(), { headers: { Authorization: `Bearer ${deps.sonar.token}` } });
   } catch {
     // A network error says nothing about the mutant: keep polling.
-    return { state: "pending" };
+    return undefined;
   }
   if (response.status === 401 || response.status === 403) {
     throw new Error(`SonarQube rejected the token (HTTP ${response.status})`);
   }
   if (!response.ok) {
-    return { state: "pending" }; // 404: PR not analyzed yet; 5xx: SonarQube trouble
+    return undefined; // 404: PR not analyzed yet; 5xx: SonarQube trouble
   }
   try {
-    return statusFromBody((await response.json()) as ProjectStatusBody);
+    const body: unknown = await response.json();
+    return typeof body === "object" && body !== null ? (body as T) : undefined;
   } catch {
+    return undefined;
+  }
+}
+
+/** True when SonarQube's last analysis of the pull request was of headSha. */
+async function analysisIsOfCommit(deps: Gate6Deps, prNumber: number, headSha: string): Promise<boolean> {
+  const list = await sonarGet<PullRequestList>(deps, "api/project_pull_requests/list", {
+    project: deps.sonar.projectKey,
+  });
+  const entry = list?.pullRequests?.find((pr) => pr.key === String(prNumber));
+  return entry?.commit?.sha === headSha;
+}
+
+/**
+ * One read of the PR's quality gate. It first checks GET <baseUrl>/api/project_pull_requests/list?project=<key>:
+ * project_status answers for whatever commit was analyzed last, so it is read only once that is headSha.
+ * Both requests carry the header Authorization: Bearer <token>.
+ */
+export async function readQualityGate(deps: Gate6Deps, prNumber: number, headSha: string): Promise<GateStatus> {
+  if (!(await analysisIsOfCommit(deps, prNumber, headSha))) {
     return { state: "pending" };
   }
+  const body = await sonarGet<ProjectStatusBody>(deps, "api/qualitygates/project_status", {
+    projectKey: deps.sonar.projectKey,
+    pullRequest: String(prNumber),
+  });
+  return body === undefined ? { state: "pending" } : statusFromBody(body);
 }
 
 function defaultSleep(ms: number): Promise<void> {
@@ -189,12 +224,12 @@ function defaultSleep(ms: number): Promise<void> {
 }
 
 /** Poll until the gate is not pending; a still-pending result means the timeout passed. */
-async function pollQualityGate(deps: Gate6Deps, prNumber: number): Promise<GateStatus> {
+async function pollQualityGate(deps: Gate6Deps, prNumber: number, headSha: string): Promise<GateStatus> {
   const poll = deps.poll ?? DEFAULT_POLL;
   const sleep = deps.sleep ?? defaultSleep;
   const deadline = Date.now() + poll.timeoutMs;
   for (;;) {
-    const status = await readQualityGate(deps, prNumber);
+    const status = await readQualityGate(deps, prNumber, headSha);
     if (status.state !== "pending" || Date.now() >= deadline) {
       return status;
     }
@@ -221,7 +256,8 @@ async function publishPr(deps: Gate6Deps, m: Mutant): Promise<string> {
     throw new Error(`PR URL is not a pull request on ${deps.githubRepo}: ${pr.url}`);
   }
   deps.store.setPrUrl(m.key, pr.url);
-  deps.log.append("auditor", "audit.pr_opened", `mutant ${m.key.slice(0, 8)}: PR #${prNumber} opened on ${deps.githubRepo}`, {
+  const verb = pr.reused ? "reused" : "opened";
+  deps.log.append("auditor", "audit.pr_opened", `mutant ${m.key.slice(0, 8)}: PR #${prNumber} ${verb} on ${deps.githubRepo}`, {
     key: m.key,
     prUrl: pr.url,
     prNumber,
@@ -284,6 +320,8 @@ export async function audit(deps: Gate6Deps, key: string): Promise<FinalOutcome>
   if (prNumber === undefined) {
     throw new Error(`stored PR URL is not a pull request on ${deps.githubRepo}: ${prUrl}`);
   }
-  const status = await pollQualityGate(deps, prNumber);
+  // The pushed branch is this local branch: SonarQube must have analyzed its head.
+  const headSha = await git(deps.repoDir, ["rev-parse", `refs/heads/${branchFor(key)}`]);
+  const status = await pollQualityGate(deps, prNumber, headSha);
   return finishWithGate(deps, key, prUrl, status);
 }

@@ -33,9 +33,9 @@ Wave 4 (parallel, no shared files):
 - [x] 16 Insomnia chaos inside the watchdog (`src/chaos/insomnia.ts`), crew group kill, `NIGHT_HOURS` time limit (`46f499d`) + 16b watchdog stops the crew on SIGINT/SIGTERM (`b8d4e8d`; Ctrl-C used to orphan the detached crew). 145 tests, insomnia 100%, watchdog 95.5%; by hand: chaos kills 1, 2 with 20 units accepted once each, deadline exit 0, Ctrl-C exit 130, no crew left, verify-log OK. PR #14: CI green, gate OK, coverage 95.1%, 0 issues, 0 hotspots; merged
 
 Wave 5 (15 and 18 in parallel, no shared files; 17 after 15 merges):
-- [ ] 15 Reporter core: report data from store + events, `runs/morning-report.html`, terminal summary, `bin/report.ts`, `Store.all()` (`~/mn-report15`, `feat/reporter`)
+- [x] 15 Reporter core: report data from store + events, `runs/morning-report.html`, terminal summary, `bin/report.ts`, `Store.all()` (192 tests, src/report 99.6%; real r14 runs dir: headline quotes line 7 of lib/picomatch.js, score 71.0% -> 71.8%, both fork PRs linked, store untouched; PR #15: CI green, gate OK, coverage 99.1%, 0 issues, 0 hotspots)
 - [ ] 17 Reporter delivery: Discord webhook + summary voice from an Omega model agent (`providerDefaults: false`, `spendBudget`), fallback summary when `OMEGA_MODEL` is empty, watchdog runs the report at night end (`~/mn-deliver17`, `feat/reporter-delivery`)
-- [ ] 18 Named Omega agents per stage (Saboteur, Hunter, Auditor, Reporter) with explicit tools and handoffs in the workflow; Auditor stays a deterministic gate; no model call (`~/mn-roles18`, `feat/omega-roles`)
+- [x] 18 Named Omega agents per stage (Saboteur, Hunter, Auditor, Reporter) with explicit tools and handoffs in the workflow; Auditor stays a deterministic gate; no model call (165 tests, roles 100%, night 98%; watchdog CHAOS=1 on 20 fake units: 2 kills, 20 accepted, exactly 20 handoffs each way, verify-log OK; PR #16: CI green, gate OK, coverage 100%, 0 issues, 0 hotspots)
 - [ ] 1-hour daytime test run
 - [ ] First 6-hour unattended run (Monday night)
 
@@ -81,5 +81,5 @@ Wave 5 (15 and 18 in parallel, no shared files; 17 after 15 merges):
 - Tirion's process tree: worker, Tirion and Tirion's claude child each lead their own process group, so a crew group kill leaves Tirion alive until the next hunt's `killOrphan`. A Tirion whose worker died can also exit on its own when its stdout pipe breaks (seen once in the 14 real check).
 - `killOrphan` trusts the pidfile: if the pid was reused by a non-group-leader, `process.kill(-pid)` throws ESRCH and the hunt throws. Rare; revisit if it shows up overnight.
 - Task 16 detaches the crew, so Ctrl-C/SIGTERM to the watchdog orphaned the crew (checked by hand). 16b makes the watchdog stop the crew on those signals.
-- Reporter summary model: AWS Bedrock via Omega's built-in Bedrock provider (`OMEGA_MODEL=bedrock:<id>`, `AWS_PROFILE=nightshift`), same AWS account as the overnight Tirion profile. The `nightshift` AWS profile does not exist yet (hand step). Empty means a deterministic fallback summary, so the run does not depend on it.
+- Reporter summary model: Amazon Nova 2 Lite on AWS Bedrock via Omega's built-in Bedrock provider (`OMEGA_MODEL=bedrock:<id>`, `AWS_PROFILE=nightshift`). No Claude access on Bedrock (Aryaman, Dec 20), so the overnight Hunter keeps Tirion on the `claude-plan` subscription: plan rate limits become Hunter backoff (cap 15 min), which slows the night but does not stop it. The `nightshift` AWS profile does not exist yet (hand step). Empty means a deterministic fallback summary, so the run does not depend on it.
 - Known gap: Auditor suites run in their own process group, so a crew kill mid-suite leaves the suite running until its timeout; the restarted audit may run a second suite in the same worktree.

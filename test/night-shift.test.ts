@@ -17,25 +17,66 @@ async function withDir(fn: (dir: string) => Promise<void>): Promise<void> {
   }
 }
 
-test("bad --seed-fake arguments return 2", () =>
+const USAGE = "usage: night-shift [--seed-fake <n>] [--real] [--max-units <n>]";
+
+async function captureErrors(fn: () => Promise<void>): Promise<string[]> {
+  const original = console.error;
+  const printed: string[] = [];
+  console.error = (...args: unknown[]) => {
+    printed.push(args.join(" "));
+  };
+  try {
+    await fn();
+  } finally {
+    console.error = original;
+  }
+  return printed;
+}
+
+test("bad arguments return 2 and print the usage", () =>
   withDir(async (dir) => {
     const env = { NIGHT_RUNS_DIR: dir };
-    const original = console.error;
-    const printed: string[] = [];
-    console.error = (...args: unknown[]) => {
-      printed.push(args.join(" "));
-    };
-    try {
-      assert.equal(await main(["--seed-fake"], env), 2);
-      assert.equal(await main(["--seed-fake", "x"], env), 2);
-      assert.equal(await main(["--seed-fake", "0"], env), 2);
-      assert.equal(await main(["--bogus", "2"], env), 2);
-      assert.equal(await main(["--seed-fake", "2", "extra"], env), 2);
-    } finally {
-      console.error = original;
+    const bad = [
+      ["--seed-fake"],
+      ["--seed-fake", "x"],
+      ["--seed-fake", "0"],
+      ["--bogus", "2"],
+      ["--seed-fake", "2", "extra"],
+      ["--seed-fake", "2", "--real"],
+      ["--max-units", "0"],
+      ["--max-units", "1.5"],
+      ["--max-units"],
+    ];
+    const printed = await captureErrors(async () => {
+      for (const argv of bad) {
+        assert.equal(await main(argv, env), 2, argv.join(" "));
+      }
+    });
+    assert.equal(printed.length, bad.length);
+    assert.ok(printed.every((line) => line === USAGE));
+  }));
+
+test("--real with missing env vars returns 2 and names them", () =>
+  withDir(async (dir) => {
+    const printed = await captureErrors(async () => {
+      assert.equal(await main(["--real"], { NIGHT_RUNS_DIR: dir }), 2);
+    });
+    const text = printed.join("\n");
+    for (const name of ["TARGET_DIR", "TARGET_REPO", "TARGET_FILE", "TARGET_TEST_COMMAND"]) {
+      assert.ok(text.includes(name), name);
     }
-    assert.equal(printed.length, 5);
-    assert.equal(printed[0], "usage: night-shift [--seed-fake <n>]");
+  }));
+
+test("--max-units limits the fake crew", () =>
+  withDir(async (dir) => {
+    const env = { NIGHT_RUNS_DIR: dir };
+    assert.equal(await main(["--seed-fake", "3", "--max-units", "1"], env), 0);
+    const store = openStore(path.join(dir, "state.db"));
+    try {
+      assert.equal(store.countByStatus().accepted, 1);
+    } finally {
+      store.close();
+    }
   }));
 
 test("main seeds, runs the crew and logs crew.done", () =>

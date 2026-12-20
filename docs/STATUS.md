@@ -21,9 +21,9 @@ Pulled forward to Saturday evening. Prompts run in parallel waves, each in its o
 - [x] 08 Git worktrees `src/git/worktree.ts`: per-mutant branch, idempotent create/reset/diff/commit (PR #7 merged: CI green, gate OK, coverage 95.6%, 0 issues, 0 hotspots)
 - [x] 09 Hunter: Tirion headless call, retries/backoff, deterministic session id, stuck after 3 (`8a0f3cc`, 09 + 09b fix for explicit model and provider error classes; 102 tests, hunter.ts 100%; real picomatch mutant reached auditing in 19 s; PR #8 merged: CI green, gate OK, 0 issues, 0 hotspots)
 - [x] 10 Auditor gates 1 to 5 (`12d89e0`, 10 + 10b fix: spawn with a real process-group kill, `node --test` suite; 77 tests, auditor.ts 98.8%; both real Hunter tests passed gates 1-5 on picomatch, gate 4 checked by hand; PR #9 merged: CI green, gate OK, 0 issues, 0 hotspots)
-- [ ] 11 Auditor gate 6: PR on the fork + SonarQube gate (wave 3, `~/mn-gate6`, `feat/gate6`, prompt written)
-- [ ] 12 Wire real agents into the workflow, one picomatch mutant end to end (wave 3, `~/mn-wire`, `feat/wire`, prompt written; audit = gates 1-5 + `--max-units` until 12b)
-- [ ] 12b Swap the crew's audit tool to 11's `audit` (gates 1-6) + GitHub/Sonar env vars, after 11 and 12 merge
+- [ ] 11 Auditor gate 6: PR on the fork + SonarQube gate (approved; real fork: mutant 30de62a2 accepted via aryamanraj2/picomatch#1, gate OK, 91 s; PR #10: CI green, gate OK, coverage 94.6%, 0 issues, 0 hotspots; waiting for merge)
+- [ ] 12 Wire real agents into the workflow (approved; real fork: `night-shift --real --max-units 1` ran Saboteur, Tirion (24 s), gates 1-5; SIGKILL right after `auditing` resumed at stage auditing with no second Tirion call, verify-log OK. PR #11: CI fails, real-crew test has no git identity on CI, fix prompt 12b on `feat/wire`)
+- [ ] 13 Swap the crew's audit tool to 11's `audit` (gates 1-6) + GitHub/Sonar env vars, after 11 and 12 merge
 - [x] Hand step: fork `aryamanraj2/picomatch` (default branch `master`), cloned to `~/nightshift-targets/picomatch`, Stryker 8 + config at `b99e160`. Stryker run: 514 mutants, 136 survived, 2m36s.
 
 ## Monday Dec 21: night prep
@@ -47,6 +47,9 @@ Pulled forward to Saturday evening. Prompts run in parallel waves, each in its o
 
 ## Notes
 
+- Hunter does not log why an attempt was retried (real run wire1: attempt 1 retried with no reason in the log). Add the reason to `hunt.attempt`/a `hunt.retry_attempt` event in 13 or with the pidfile fix.
+- `crew.done` says "queue empty" even when `--max-units` stopped the loop. Cosmetic, fix in 13.
+- Fork PR aryamanraj2/picomatch#1 (mutant 30de62a2) is real output of the 11 check; leave it open as a demo PR.
 - Wave 3 (Sun): 11 and 12 run in parallel (no shared files). 11 adds `src/agents/gate6.ts` + `store.setPrUrl`; 12 wires agents via a `UnitAgents` interface and stops the reconcile path from bumping Hunter attempts. 12b joins them.
 - Gate 6 reads the PR gate from the SonarCloud web API (`api/qualitygates/project_status?pullRequest=`), same data as the MCP tool. SonarCloud project `aryamanraj2_picomatch` uses Automatic Analysis (1 analysis at `b99e160`, 0 PRs so far).
 - Known gap (fix with the chaos agent, Mon): a SIGKILL of the crew orphans a running Tirion (execFile child keeps editing the worktree) while the restarted crew resumes the same session. Needs a Tirion pidfile + kill-on-start in the Hunter.

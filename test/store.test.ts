@@ -340,3 +340,33 @@ test("openStore waits for a write lock held by another process instead of failin
     fs.rmSync(dir, { recursive: true, force: true });
   }
 });
+
+test("all returns every row ordered by file, line, column, key", () => {
+  const store = openStore(":memory:");
+  assert.deepEqual(store.all(), []);
+  const inputs: MutantInput[] = [
+    { ...base, file: "lib/z.js", line: 1 },
+    { ...base, line: 12, column: 2 },
+    { ...base, line: 10, column: 9 },
+    { ...base, line: 10, column: 4 },
+    { ...base, line: 10, column: 4, replacement: "false" },
+    { ...base, file: "lib/a.js", line: 99 },
+  ];
+  for (const input of inputs) {
+    store.enqueue(input);
+  }
+  const rows = store.all();
+  assert.equal(rows.length, inputs.length);
+  const places = rows.map((m) => `${m.file}:${m.line}:${m.column}`);
+  assert.deepEqual(places, [
+    "lib/a.js:99:4",
+    "lib/parse.js:10:4",
+    "lib/parse.js:10:4",
+    "lib/parse.js:10:9",
+    "lib/parse.js:12:2",
+    "lib/z.js:1:4",
+  ]);
+  const tied = rows.filter((m) => m.line === 10 && m.column === 4).map((m) => m.key);
+  assert.deepEqual(tied, [...tied].sort((a, b) => (a < b ? -1 : 1)));
+  store.close();
+});

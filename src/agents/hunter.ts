@@ -1,4 +1,3 @@
-import { execFile } from "node:child_process";
 import fs from "node:fs";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
@@ -8,9 +7,9 @@ import type { Worktree } from "../git/worktree.ts";
 import type { RunLog } from "../log/runlog.ts";
 import { TERMINAL_STATUSES } from "../store/db.ts";
 import type { Mutant, Store } from "../store/db.ts";
+import type { TirionRun, TirionRunner } from "./tirion-runner.ts";
 
 const CONTEXT_LINES = 3;
-const MAX_BUFFER = 256 * 1024 * 1024;
 const NODE_TIMEOUT_GRACE_SEC = 60;
 const KEY_PREFIX_LENGTH = 12;
 const REASON_MAX_LENGTH = 300;
@@ -24,6 +23,7 @@ export interface HunterDeps {
   repoDir: string;
   worktreesDir: string;
   tirion: string[];
+  runner: TirionRunner;
   testCommand: string;
   timeoutSec: number;
   maxAttempts: number;
@@ -41,12 +41,6 @@ export type Classification =
   | { kind: "failed"; reason: string }
   /** A bug in our call or in Tirion's config (bad flags, missing model): never retried. */
   | { kind: "bad-flags" };
-
-interface RunResult {
-  exitCode: number | null;
-  stdout: string;
-  stderr: string;
-}
 
 type AttemptOutcome = HuntOutcome | { kind: "retry"; reason: string };
 
@@ -163,26 +157,20 @@ export function classify(exitCode: number | null, stdout: string, stderr: string
   return { kind: "failed", reason: describeFailure(exitCode, stdout, stderr) };
 }
 
-function runTirion(deps: HunterDeps, args: string[]): Promise<RunResult> {
-  const [command, ...prefix] = deps.tirion;
+function runTirion(deps: HunterDeps, args: string[], cwd: string): Promise<TirionRun> {
   const timeoutMs = (deps.timeoutSec + NODE_TIMEOUT_GRACE_SEC) * 1000;
-  return new Promise((resolve) => {
-    execFile(
-      command,
-      [...prefix, ...args],
-      { maxBuffer: MAX_BUFFER, timeout: timeoutMs, encoding: "utf8" },
-      (err, stdout, stderr) => {
-        if (err === null) {
-          resolve({ exitCode: 0, stdout, stderr });
-        } else if (typeof err.code === "number") {
-          resolve({ exitCode: err.code, stdout, stderr });
-        } else {
-          const why = err.killed ? `killed (${err.signal ?? "signal"}) after the timeout` : err.message;
-          resolve({ exitCode: null, stdout, stderr: stderr.length > 0 ? stderr : why });
-        }
-      },
-    );
-  });
+  return deps.runner.run({ argv: [...deps.tirion, ...args], cwd, timeoutMs });
+}
+
+/** Kills a Tirion an earlier crew (or a timed-out worker) left running, and logs it. */
+async function killOrphanTirion(deps: HunterDeps, key: string): Promise<void> {
+  const pid = await deps.runner.killOrphan();
+  if (pid !== undefined) {
+    deps.log.append("hunter", "hunt.orphan_killed", `mutant ${shortKey(key)}: killed a Tirion left running by an earlier crew (pid ${pid})`, {
+      key,
+      pid,
+    });
+  }
 }
 
 function tirionArgs(deps: HunterDeps, prompt: string, cwd: string, sessionId: string): string[] {
@@ -221,12 +209,16 @@ async function runUntilSettled(
   deps: HunterDeps,
   key: string,
   args: string[],
+  cwd: string,
 ): Promise<Exclude<Classification, { kind: "transient" } | { kind: "bad-flags" }>> {
   const sleep = deps.sleep ?? ((ms: number) => delay(ms));
   const { baseMs, capMs, maxRetries } = deps.backoff;
   let transients = 0;
   for (;;) {
-    const run = await runTirion(deps, args);
+    const run = await runTirion(deps, args, cwd);
+    if (run.exitCode === null) {
+      await killOrphanTirion(deps, key);
+    }
     const result = classify(run.exitCode, run.stdout, run.stderr);
     if (result.kind === "bad-flags") {
       throw new Error(`Tirion rejected our flags: ${describeFailure(run.exitCode, run.stdout, run.stderr)}`);
@@ -295,7 +287,7 @@ async function runAttempt(deps: HunterDeps, m: Mutant, attempt: number, fresh: b
   });
   const startedAt = Date.now();
   const args = tirionArgs(deps, prompt, wt.dir, sessionIdFor(m.key, attempt));
-  const result = await runUntilSettled(deps, m.key, args);
+  const result = await runUntilSettled(deps, m.key, args, wt.dir);
   if (result.kind === "failed") {
     return { kind: "retry", reason: result.reason };
   }
@@ -328,6 +320,7 @@ export async function hunt(deps: HunterDeps, key: string): Promise<HuntOutcome> 
   if (m === undefined) {
     throw new Error(`unknown mutant: ${key}`);
   }
+  await killOrphanTirion(deps, key);
   const early = earlyOutcome(m);
   if (early !== undefined) {
     return early;

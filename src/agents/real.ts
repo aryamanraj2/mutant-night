@@ -8,6 +8,7 @@ import { audit } from "./gate6.ts";
 import type { Gate6Deps } from "./gate6.ts";
 import { hunt } from "./hunter.ts";
 import type { HunterDeps } from "./hunter.ts";
+import { createTirionRunner } from "./tirion-runner.ts";
 
 const HUNTER_BACKOFF = { baseMs: 30_000, capMs: 900_000, maxRetries: 10 };
 const DEFAULT_TIRION_TIMEOUT_SEC = 600;
@@ -22,6 +23,7 @@ export interface RealConfig {
   file: string; // TARGET_FILE, required, e.g. "lib/scan.js"
   testCommand: string[]; // TARGET_TEST_COMMAND, required, split on whitespace
   strykerCommand?: string[]; // STRYKER_COMMAND, optional, split on whitespace
+  runsDir: string; // the runsDir argument of realConfigFromEnv (NIGHT_RUNS_DIR); holds the Tirion pidfile and session store
   worktreesDir: string; // NIGHT_WORKTREES_DIR, default <runsDir>/worktrees
   tirion: string[]; // TIRION_COMMAND, default "tirion"
   providerProfile?: string; // TIRION_PROVIDER_PROFILE
@@ -110,6 +112,7 @@ export function realConfigFromEnv(
     file: requiredString(env, "TARGET_FILE", errors),
     testCommand: requiredWords(env, "TARGET_TEST_COMMAND", errors),
     strykerCommand: strykerValue === undefined ? undefined : splitWords(strykerValue),
+    runsDir,
     worktreesDir: present(env, "NIGHT_WORKTREES_DIR") ?? path.join(runsDir, "worktrees"),
     tirion: tirionValue === undefined ? ["tirion"] : splitWords(tirionValue),
     providerProfile: present(env, "TIRION_PROVIDER_PROFILE"),
@@ -139,6 +142,7 @@ export function realAgents(store: Store, log: RunLog, config: RealConfig): UnitA
     repoDir: config.targetDir,
     worktreesDir: config.worktreesDir,
     tirion: config.tirion,
+    runner: createTirionRunner({ runsDir: config.runsDir }),
     testCommand: config.testCommand.join(" "),
     timeoutSec: config.tirionTimeoutSec,
     maxAttempts: config.maxAttempts,

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -7,6 +7,8 @@ import { test } from "node:test";
 
 import { buildHuntPrompt, classify, hunt, sessionIdFor } from "../src/agents/hunter.ts";
 import type { HunterDeps } from "../src/agents/hunter.ts";
+import { createTirionRunner } from "../src/agents/tirion-runner.ts";
+import type { TirionRunner } from "../src/agents/tirion-runner.ts";
 import { ensureWorktree } from "../src/git/worktree.ts";
 import { openRunLog } from "../src/log/runlog.ts";
 import type { LogEvent } from "../src/log/runlog.ts";
@@ -23,6 +25,8 @@ const SOURCE = Array.from({ length: 10 }, (_, i) => `const l${i + 1} = ${i + 1};
 
 interface Env {
   root: string;
+  runsDir: string;
+  runner: TirionRunner;
   repoDir: string;
   worktreesDir: string;
   commit: string;
@@ -51,8 +55,11 @@ function makeRepo(root: string): string {
 function makeEnv(): Env {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mn-hunter-")));
   const repoDir = makeRepo(root);
+  const runsDir = path.join(root, "runs");
   return {
     root,
+    runsDir,
+    runner: createTirionRunner({ runsDir }),
     repoDir,
     worktreesDir: path.join(root, "worktrees"),
     commit: sh(repoDir, ["rev-parse", "HEAD"]),
@@ -73,6 +80,7 @@ async function withEnv(mode: string, fn: (env: Env) => Promise<void>): Promise<v
   } finally {
     restoreEnv("FAKE_TIRION_MODE", previous.mode);
     restoreEnv("FAKE_TIRION_STATE", previous.state);
+    env.runner.dispose();
     env.store.close();
     fs.rmSync(env.root, { recursive: true, force: true });
   }
@@ -98,6 +106,7 @@ function makeDeps(env: Env, extra: Partial<HunterDeps> = {}): HunterDeps {
     repoDir: env.repoDir,
     worktreesDir: env.worktreesDir,
     tirion: [process.execPath, FAKE],
+    runner: env.runner,
     testCommand: "npx mocha --reporter dot",
     timeoutSec: 30,
     maxAttempts: 3,
@@ -154,6 +163,30 @@ function argLines(env: Env): string[][] {
 function flagValue(argv: string[], name: string): string | undefined {
   const i = argv.indexOf(name);
   return i >= 0 ? argv[i + 1] : undefined;
+}
+
+function isAlive(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+/** A long-sleeping process in its own process group, detached from this test run. */
+function startSleeper(): number {
+  const child = spawn(process.execPath, ["-e", "setInterval(() => {}, 1000)"], { detached: true, stdio: "ignore" });
+  child.unref();
+  return child.pid as number;
+}
+
+function killGroup(pid: number): void {
+  try {
+    process.kill(-pid, "SIGKILL");
+  } catch {
+    // Already gone, which is what the test wants.
+  }
 }
 
 function worktreeDir(env: Env, key: string): string {
@@ -335,7 +368,7 @@ test("a Tirion that cannot be launched counts as failed attempts", () =>
     const m = survivedMutant(env);
     const outcome = await hunt(makeDeps(env, { tirion: [path.join(env.root, "no-such-tirion")], maxAttempts: 1 }), m.key);
     assert.equal(outcome.kind, "stuck");
-    assert.match((outcome as { reason: string }).reason, /^Tirion failed 1 times: Tirion did not exit normally: .*ENOENT/);
+    assert.match((outcome as { reason: string }).reason, /^Tirion failed 1 times: Tirion exited with 127: .*ENOENT/);
   }));
 
 for (const mode of ["ratelimit-then-write", "exit75-then-write"]) {
@@ -473,4 +506,27 @@ test("unknown and not-yet-tested mutants throw", () =>
     const queued = env.store.enqueue({ repo: "picomatch", commit: env.commit, file: "src/a.js", line: 7, column: 1, mutatorName: "M", replacement: "r" });
     await assert.rejects(() => hunt(makeDeps(env), queued.key), /not ready to hunt/);
     assert.equal(argLines(env).length, 0);
+  }));
+
+test("a Tirion left running by an earlier crew is killed before the first attempt", () =>
+  withEnv("write", async (env) => {
+    const m = survivedMutant(env);
+    const pid = startSleeper();
+    try {
+      fs.mkdirSync(env.runsDir, { recursive: true });
+      fs.writeFileSync(path.join(env.runsDir, "tirion.pid"), String(pid));
+      assert.ok(isAlive(pid));
+      const outcome = await hunt(makeDeps(env), m.key);
+      assert.equal(outcome.kind, "auditing");
+      assert.ok(!isAlive(pid));
+      assert.ok(!fs.existsSync(path.join(env.runsDir, "tirion.pid")));
+      const types = events(env).map((e) => e.type);
+      assert.ok(types.indexOf("hunt.orphan_killed") >= 0);
+      assert.ok(types.indexOf("hunt.orphan_killed") < types.indexOf("hunt.attempt"));
+      const killed = events(env).find((e) => e.type === "hunt.orphan_killed");
+      assert.deepEqual(killed?.data, { key: m.key, pid });
+      assert.equal(killed?.message, `mutant ${m.key.slice(0, 8)}: killed a Tirion left running by an earlier crew (pid ${pid})`);
+    } finally {
+      killGroup(pid);
+    }
   }));

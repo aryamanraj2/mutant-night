@@ -48,8 +48,20 @@ function targetSource(): string {
   return `${lines.join("\n")}\n`;
 }
 
+// Set explicitly so the test never depends on a global git identity (CI runners have none).
+const GIT_IDENTITY = {
+  GIT_AUTHOR_NAME: "Test",
+  GIT_AUTHOR_EMAIL: "test@example.invalid",
+  GIT_COMMITTER_NAME: "Test",
+  GIT_COMMITTER_EMAIL: "test@example.invalid",
+};
+
 function git(cwd: string, args: string[]): void {
-  execFileSync("git", ["-c", "commit.gpgsign=false", ...args], { cwd, stdio: "ignore" });
+  execFileSync("git", ["-c", "commit.gpgsign=false", ...args], {
+    cwd,
+    stdio: "ignore",
+    env: { ...process.env, ...GIT_IDENTITY },
+  });
 }
 
 function makeTarget(root: string): string {
@@ -70,10 +82,7 @@ function makeEnv(): Env {
   const tirionState = path.join(root, "tirion-state");
   const childEnv: NodeJS.ProcessEnv = {
     ...process.env,
-    GIT_AUTHOR_NAME: "Test",
-    GIT_AUTHOR_EMAIL: "test@example.invalid",
-    GIT_COMMITTER_NAME: "Test",
-    GIT_COMMITTER_EMAIL: "test@example.invalid",
+    ...GIT_IDENTITY,
     NIGHT_RUNS_DIR: runsDir,
     TARGET_DIR: makeTarget(root),
     TARGET_REPO: "fake/picomatch",

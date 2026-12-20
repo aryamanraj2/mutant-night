@@ -1,9 +1,13 @@
 import { spawn } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
-import { mkdirSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync } from "node:fs";
+import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
+import { chaosConfigFromEnv, nextDelayMs, rng } from "../src/chaos/insomnia.ts";
+import type { ChaosConfig } from "../src/chaos/insomnia.ts";
 import { openRunLog } from "../src/log/runlog.ts";
+import type { LogEvent } from "../src/log/runlog.ts";
 
 export interface WatchdogOptions {
   runsDir: string; // same dir the crew uses (NIGHT_RUNS_DIR)
@@ -12,6 +16,8 @@ export interface WatchdogOptions {
   restartMs: number; // wait before each restart
   maxRestarts: number; // give up after this many restarts
   onSpawn?: (child: ChildProcess) => void; // test hook, called right after each spawn
+  chaos?: ChaosConfig; // Insomnia: SIGKILL the crew at random intervals
+  deadlineMs?: number; // absolute epoch ms: stop the crew and end the night
 }
 
 interface CrewExit {
@@ -22,6 +28,12 @@ interface CrewExit {
 type Decision = "done" | "bad_args" | "give_up" | "restart";
 
 const USAGE = "usage: WATCHDOG_RESTART_MS and WATCHDOG_MAX_RESTARTS must be integers >= 0";
+
+// How long the crew gets to react to SIGTERM at the deadline before it is SIGKILLed.
+const TERM_GRACE_MS = 30_000;
+// setTimeout cannot wait longer than a signed 32-bit number of ms (about 24.8 days).
+const MAX_NIGHT_HOURS = 600;
+const MS_PER_HOUR = 3_600_000;
 
 function decide(exit: CrewExit, restarts: number, maxRestarts: number): Decision {
   if (exit.signal === null && exit.code === 0) {
@@ -37,68 +49,272 @@ function decide(exit: CrewExit, restarts: number, maxRestarts: number): Decision
 // the hash chain while a crew process may be writing to it.
 function logOnce(
   runsDir: string,
+  agent: string,
   type: string,
   message: string,
   data: Record<string, unknown> = {},
 ): void {
   const log = openRunLog(runsDir);
   try {
-    log.append("watchdog", type, message, data);
+    log.append(agent, type, message, data);
   } finally {
     log.close();
   }
 }
 
-function runCrewOnce(opts: WatchdogOptions): Promise<CrewExit> {
+type Stop = "exited" | "chaos" | "deadline";
+
+interface CrewRun {
+  exit: CrewExit;
+  stop: Stop; // why the crew was stopped by the watchdog, "exited" when it ended on its own
+  pid: number | undefined;
+  afterMs: number; // how long the crew had been running
+}
+
+// Mutable state of one crew run. The timers live here so the exit handler can clear them.
+interface Supervision {
+  stop: Stop;
+  chaosTimer: NodeJS.Timeout | undefined;
+  otherTimers: NodeJS.Timeout[];
+}
+
+interface Night {
+  restarts: number;
+  chaosKills: number;
+  random: (() => number) | undefined;
+}
+
+function killGroup(pid: number, signal: NodeJS.Signals): void {
+  try {
+    process.kill(-pid, signal);
+  } catch (err) {
+    // The group is already gone: nothing left to kill.
+    if (!(err instanceof Error && "code" in err && err.code === "ESRCH")) {
+      throw err;
+    }
+  }
+}
+
+function stopAtDeadline(pid: number, sup: Supervision): void {
+  clearTimeout(sup.chaosTimer);
+  if (sup.stop !== "exited") {
+    return; // a chaos kill is already on its way; the loop ends the night afterwards
+  }
+  sup.stop = "deadline";
+  killGroup(pid, "SIGTERM");
+  sup.otherTimers.push(setTimeout(() => killGroup(pid, "SIGKILL"), TERM_GRACE_MS));
+}
+
+function killForChaos(pid: number, sup: Supervision): void {
+  if (sup.stop === "exited") {
+    sup.stop = "chaos";
+    killGroup(pid, "SIGKILL");
+  }
+}
+
+function armTimers(
+  opts: WatchdogOptions,
+  pid: number,
+  chaosDelayMs: number | undefined,
+  sup: Supervision,
+): void {
+  if (chaosDelayMs !== undefined) {
+    sup.chaosTimer = setTimeout(() => killForChaos(pid, sup), chaosDelayMs);
+  }
+  if (opts.deadlineMs !== undefined) {
+    const wait = Math.max(0, opts.deadlineMs - Date.now());
+    sup.otherTimers.push(setTimeout(() => stopAtDeadline(pid, sup), wait));
+  }
+}
+
+function clearTimers(sup: Supervision): void {
+  clearTimeout(sup.chaosTimer);
+  for (const timer of sup.otherTimers) {
+    clearTimeout(timer);
+  }
+}
+
+function runCrewOnce(opts: WatchdogOptions, chaosDelayMs: number | undefined): Promise<CrewRun> {
   const crewPath = fileURLToPath(new URL("./night-shift.ts", import.meta.url));
+  // detached: the crew leads its own process group, so one kill takes its children too.
   const child = spawn(process.execPath, [crewPath, ...opts.crewArgs], {
     env: { ...opts.env, NIGHT_RUNS_DIR: opts.runsDir },
     stdio: "inherit",
+    detached: true,
   });
+  const startedAt = Date.now();
+  const sup: Supervision = { stop: "exited", chaosTimer: undefined, otherTimers: [] };
+  if (child.pid !== undefined) {
+    armTimers(opts, child.pid, chaosDelayMs, sup);
+  }
   return new Promise((resolve) => {
-    child.once("error", () => resolve({ code: 1, signal: null }));
-    child.once("exit", (code, signal) => resolve({ code, signal }));
+    const finish = (exit: CrewExit): void => {
+      clearTimers(sup);
+      resolve({ exit, stop: sup.stop, pid: child.pid, afterMs: Date.now() - startedAt });
+    };
+    child.once("error", () => finish({ code: 1, signal: null }));
+    child.once("exit", (code, signal) => finish({ code, signal }));
     opts.onSpawn?.(child);
   });
 }
 
-export async function runWatchdog(opts: WatchdogOptions): Promise<number> {
-  const { runsDir, maxRestarts } = opts;
-  logOnce(runsDir, "watchdog.started", `watchdog started: crew ${opts.crewArgs.join(" ")}`, {
-    crewArgs: opts.crewArgs,
+function countChaosKills(runsDir: string): number {
+  const file = path.join(runsDir, "events.jsonl");
+  if (!existsSync(file)) {
+    return 0;
+  }
+  const lines = readFileSync(file, "utf8").split("\n");
+  return lines.filter((l) => l.length > 0 && (JSON.parse(l) as LogEvent).type === "chaos.kill").length;
+}
+
+function pastDeadline(opts: WatchdogOptions): boolean {
+  return opts.deadlineMs !== undefined && Date.now() >= opts.deadlineMs;
+}
+
+function nightOver(opts: WatchdogOptions, night: Night): number {
+  logOnce(opts.runsDir, "watchdog", "watchdog.deadline", "night over: stopped the crew at the time limit", {
+    chaosKills: night.chaosKills,
+    restarts: night.restarts,
   });
-  let restarts = 0;
-  for (;;) {
-    const exit = await runCrewOnce(opts);
-    const decision = decide(exit, restarts, maxRestarts);
-    if (decision === "done") {
-      logOnce(runsDir, "watchdog.done", `crew finished after ${restarts} restarts`, { restarts });
-      return 0;
-    }
-    if (decision === "bad_args") {
-      logOnce(runsDir, "watchdog.bad_args", "crew rejected its arguments, not restarting");
-      return 2;
-    }
-    if (decision === "give_up") {
-      logOnce(runsDir, "watchdog.gave_up", `crew died ${restarts + 1} times, giving up`, {
-        restarts,
-      });
-      return 1;
-    }
-    restarts++;
-    const how = exit.signal ?? `exit ${exit.code}`;
-    logOnce(runsDir, "crew.restarted", `crew died (${how}), restart ${restarts} of ${maxRestarts}`, {
-      signal: exit.signal,
-      code: exit.code,
-      restarts,
+  return 0;
+}
+
+function nextChaosDelay(opts: WatchdogOptions, night: Night): number | undefined {
+  if (opts.chaos === undefined || night.random === undefined) {
+    return undefined;
+  }
+  return nextDelayMs(night.random, opts.chaos);
+}
+
+async function afterChaosKill(opts: WatchdogOptions, night: Night, run: CrewRun): Promise<void> {
+  night.chaosKills++;
+  logOnce(
+    opts.runsDir,
+    "chaos",
+    "chaos.kill",
+    `killed the crew (kill ${night.chaosKills} of the night)`,
+    { kill: night.chaosKills, pid: run.pid, afterMs: run.afterMs },
+  );
+  await sleep(opts.restartMs);
+}
+
+// Returns an exit code when the night is over, undefined to run the crew again.
+async function afterCrewExit(
+  opts: WatchdogOptions,
+  night: Night,
+  exit: CrewExit,
+): Promise<number | undefined> {
+  const { runsDir, maxRestarts } = opts;
+  const decision = decide(exit, night.restarts, maxRestarts);
+  if (decision === "done") {
+    logOnce(runsDir, "watchdog", "watchdog.done", `crew finished after ${night.restarts} restarts`, {
+      restarts: night.restarts,
+      chaosKills: night.chaosKills,
     });
-    await sleep(opts.restartMs);
+    return 0;
+  }
+  if (decision === "bad_args") {
+    logOnce(runsDir, "watchdog", "watchdog.bad_args", "crew rejected its arguments, not restarting");
+    return 2;
+  }
+  if (decision === "give_up") {
+    logOnce(runsDir, "watchdog", "watchdog.gave_up", `crew died ${night.restarts + 1} times, giving up`, {
+      restarts: night.restarts,
+    });
+    return 1;
+  }
+  night.restarts++;
+  const how = exit.signal ?? `exit ${exit.code}`;
+  logOnce(
+    runsDir,
+    "watchdog",
+    "crew.restarted",
+    `crew died (${how}), restart ${night.restarts} of ${maxRestarts}`,
+    { signal: exit.signal, code: exit.code, restarts: night.restarts },
+  );
+  await sleep(opts.restartMs);
+  return undefined;
+}
+
+async function superviseOnce(opts: WatchdogOptions, night: Night): Promise<number | undefined> {
+  const run = await runCrewOnce(opts, nextChaosDelay(opts, night));
+  if (run.stop === "chaos") {
+    await afterChaosKill(opts, night, run);
+    return undefined;
+  }
+  if (run.stop === "deadline") {
+    return nightOver(opts, night);
+  }
+  return afterCrewExit(opts, night, run.exit);
+}
+
+function startedData(opts: WatchdogOptions): Record<string, unknown> {
+  const deadline = opts.deadlineMs === undefined ? null : new Date(opts.deadlineMs).toISOString();
+  return { crewArgs: opts.crewArgs, chaos: opts.chaos ?? null, deadline };
+}
+
+export async function runWatchdog(opts: WatchdogOptions): Promise<number> {
+  const { runsDir } = opts;
+  logOnce(
+    runsDir,
+    "watchdog",
+    "watchdog.started",
+    `watchdog started: crew ${opts.crewArgs.join(" ")}`,
+    startedData(opts),
+  );
+  const night: Night = {
+    restarts: 0,
+    chaosKills: countChaosKills(runsDir),
+    random: opts.chaos === undefined ? undefined : rng(opts.chaos.seed),
+  };
+  for (;;) {
+    if (pastDeadline(opts)) {
+      return nightOver(opts, night);
+    }
+    const code = await superviseOnce(opts, night);
+    if (code !== undefined) {
+      return code;
+    }
   }
 }
 
 function parseCount(raw: string): number | undefined {
   const n = Number(raw);
   return Number.isInteger(n) && n >= 0 ? n : undefined;
+}
+
+function nightHoursFromEnv(env: NodeJS.ProcessEnv): { deadlineMs?: number } | { error: string } {
+  const raw = env.NIGHT_HOURS;
+  if (raw === undefined) {
+    return {};
+  }
+  const hours = Number(raw);
+  if (raw === "" || !Number.isFinite(hours) || hours <= 0 || hours > MAX_NIGHT_HOURS) {
+    return { error: `NIGHT_HOURS must be a number of hours greater than 0 and at most ${MAX_NIGHT_HOURS} (got "${raw}")` };
+  }
+  return { deadlineMs: Date.now() + hours * MS_PER_HOUR };
+}
+
+function nightSettingsFromEnv(
+  env: NodeJS.ProcessEnv,
+): { settings: { chaos?: ChaosConfig; deadlineMs?: number } } | { errors: string[] } {
+  const errors: string[] = [];
+  const settings: { chaos?: ChaosConfig; deadlineMs?: number } = {};
+  if (env.CHAOS === "1") {
+    const parsed = chaosConfigFromEnv(env);
+    if ("errors" in parsed) {
+      errors.push(...parsed.errors);
+    } else {
+      settings.chaos = parsed.config;
+    }
+  }
+  const hours = nightHoursFromEnv(env);
+  if ("error" in hours) {
+    errors.push(hours.error);
+  } else if (hours.deadlineMs !== undefined) {
+    settings.deadlineMs = hours.deadlineMs;
+  }
+  return errors.length > 0 ? { errors } : { settings };
 }
 
 export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<number> {
@@ -108,9 +324,16 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
     console.error(USAGE);
     return 2;
   }
+  const night = nightSettingsFromEnv(env);
+  if ("errors" in night) {
+    for (const error of night.errors) {
+      console.error(error);
+    }
+    return 2;
+  }
   const runsDir = env.NIGHT_RUNS_DIR ?? "runs";
   mkdirSync(runsDir, { recursive: true });
-  return runWatchdog({ runsDir, crewArgs: argv, env, restartMs, maxRestarts });
+  return runWatchdog({ runsDir, crewArgs: argv, env, restartMs, maxRestarts, ...night.settings });
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {

@@ -22,19 +22,22 @@ import {
   toolJournalSource,
   toolStep,
 } from "@future-agi/omega-core";
-import type { AgentWorkflowCheckpoint, AgentWorkflowRunOutput } from "@future-agi/omega-core";
-import { fakeAudit, fakeHunt } from "../agents/fake.ts";
-import type { FakeOptions } from "../agents/fake.ts";
+import type { AgentWorkflowCheckpoint, AgentWorkflowRunOutput, JsonValue } from "@future-agi/omega-core";
 import type { RunLog } from "../log/runlog.ts";
 import type { Store } from "../store/db.ts";
 
 export const WORKFLOW_ID = "night-unit";
 
+export interface UnitAgents {
+  hunt(key: string): Promise<unknown>; // result must be JSON-serializable
+  audit(key: string): Promise<unknown>;
+}
+
 export interface CrewDeps {
   store: Store;
   log: RunLog;
   runsDir: string;
-  fake: FakeOptions;
+  agents: UnitAgents;
 }
 
 export function unitWorkflow() {
@@ -84,6 +87,11 @@ function loadCheckpoint(file: string): AgentWorkflowCheckpoint | undefined {
   return saved.checkpoint;
 }
 
+/** Tool results are journaled as JSON: normalize what an agent returned (undefined becomes null). */
+function toJson(value: unknown): JsonValue {
+  return JSON.parse(JSON.stringify(value) ?? "null");
+}
+
 function buildRunner(
   deps: CrewDeps,
   key: string,
@@ -94,17 +102,17 @@ function buildRunner(
   tools.register(
     tool({
       name: "hunt",
-      description: "Fake Hunter: writes a test for a surviving mutant.",
+      description: "Hunter: writes a test for a surviving mutant.",
       inputSchema: { key: "string" },
-      execute: async (input) => await fakeHunt(deps.store, deps.log, String(input.key), deps.fake),
+      execute: async (input) => toJson(await deps.agents.hunt(String(input.key))),
     }),
   );
   tools.register(
     tool({
       name: "audit",
-      description: "Fake Auditor: runs the gates on the Hunter's test.",
+      description: "Auditor: runs the gates on the Hunter's test.",
       inputSchema: { key: "string" },
-      execute: async (input) => await fakeAudit(deps.store, deps.log, String(input.key), deps.fake),
+      execute: async (input) => toJson(await deps.agents.audit(String(input.key))),
     }),
   );
   const runtime = new OmegaRuntime({ tools, providers: new ProviderRegistry() });
@@ -137,12 +145,13 @@ async function runAttempt(
   deps: CrewDeps,
   key: string,
   journalStore: SqliteOmegaDurableTaskJournalStore,
+  runIdSuffix = "",
 ): Promise<void> {
   const mutant = deps.store.get(key);
   if (mutant === undefined) {
     throw new Error(`unknown mutant: ${key}`);
   }
-  const runner = buildRunner(deps, key, `${key}:${mutant.attempts}`, journalStore);
+  const runner = buildRunner(deps, key, `${key}:${mutant.attempts}${runIdSuffix}`, journalStore);
   const checkpoint = loadCheckpoint(checkpointPath(deps.runsDir, key));
   const workflow = unitWorkflow();
   const input = { input: { key } };
@@ -167,18 +176,18 @@ export async function runUnit(
       throw err;
     }
     const mutant = deps.store.get(key);
-    deps.store.bumpAttempts(key);
     deps.log.append(
       "system",
       "unit.indeterminate",
       `mutant ${mutant?.line}: tool step was in flight at the crash, retrying it`,
       { key },
     );
-    await runAttempt(deps, key, journalStore);
+    // `attempts` belongs to the Hunter (it names the Tirion session), so the retry gets its own journal run id.
+    await runAttempt(deps, key, journalStore, `:r${Date.now()}`);
   }
 }
 
-export async function runCrew(deps: CrewDeps): Promise<{ finished: number }> {
+export async function runCrew(deps: CrewDeps, opts: { maxUnits?: number } = {}): Promise<{ finished: number }> {
   const { store, log, runsDir } = deps;
   mkdirSync(runsDir, { recursive: true });
   const journalStore = await SqliteOmegaDurableTaskJournalStore.open(path.join(runsDir, "journal.db"));
@@ -201,7 +210,8 @@ export async function runCrew(deps: CrewDeps): Promise<{ finished: number }> {
       }
     }
     let finished = 0;
-    for (let next = store.nextUnfinished(); next !== undefined; next = store.nextUnfinished()) {
+    const limit = opts.maxUnits ?? Number.POSITIVE_INFINITY;
+    for (let next = store.nextUnfinished(); next !== undefined && finished < limit; next = store.nextUnfinished()) {
       log.append("system", "unit.started", `mutant ${next.line}: start (stage: ${next.status})`, {
         key: next.key,
       });

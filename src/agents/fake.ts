@@ -1,9 +1,17 @@
 import { setTimeout as sleep } from "node:timers/promises";
 import type { MutantInput, Store } from "../store/db.ts";
 import type { RunLog } from "../log/runlog.ts";
+import type { UnitAgents } from "../workflow/night.ts";
 
 export interface FakeOptions {
   stepMs: number;
+}
+
+export function fakeAgents(store: Store, log: RunLog, opts: FakeOptions): UnitAgents {
+  return {
+    hunt: (key) => fakeHunt(store, log, key, opts),
+    audit: (key) => fakeAudit(store, log, key, opts),
+  };
 }
 
 export function fakeMutantInput(i: number): MutantInput {

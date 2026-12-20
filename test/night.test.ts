@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { main } from "../bin/night-shift.ts";
-import { seedFakeMutants } from "../src/agents/fake.ts";
+import { fakeAgents, seedFakeMutants } from "../src/agents/fake.ts";
 import { openRunLog, verifyFile } from "../src/log/runlog.ts";
 import type { LogEvent } from "../src/log/runlog.ts";
 import { openStore } from "../src/store/db.ts";
@@ -77,7 +77,7 @@ test("runCrew finishes every unit once without journal warnings", () =>
     const log = openRunLog(dir);
     try {
       seedFakeMutants(store, log, 3);
-      const result = await runCrew({ store, log, runsDir: dir, fake: { stepMs: 0 } });
+      const result = await runCrew({ store, log, runsDir: dir, agents: fakeAgents(store, log, { stepMs: 0 }) });
       assert.equal(result.finished, 3);
       assert.equal(store.countByStatus().accepted, 3);
       await new Promise((resolve) => setImmediate(resolve));
@@ -93,6 +93,26 @@ test("runCrew finishes every unit once without journal warnings", () =>
     assertEachKeyOnce(events, events.filter((e) => e.type === "hunt.done").map((e) => e.data.key as string));
     assert.equal(events.filter((e) => e.type === "hunt.done").length, 3);
     assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
+  }));
+
+test("runCrew stops after maxUnits and leaves the rest unfinished", () =>
+  withDir(async (dir) => {
+    const store = openStore(path.join(dir, "state.db"));
+    const log = openRunLog(dir);
+    try {
+      seedFakeMutants(store, log, 5);
+      const deps = { store, log, runsDir: dir, agents: fakeAgents(store, log, { stepMs: 0 }) };
+      const result = await runCrew(deps, { maxUnits: 2 });
+      assert.equal(result.finished, 2);
+      const counts = store.countByStatus();
+      assert.equal(counts.accepted, 2);
+      assert.equal(counts.survived, 3);
+      assert.equal((await runCrew(deps)).finished, 3);
+      assert.equal(store.countByStatus().accepted, 5);
+    } finally {
+      log.close();
+      store.close();
+    }
   }));
 
 function waitForExit(child: ReturnType<typeof spawn>): Promise<void> {

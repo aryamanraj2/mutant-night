@@ -1,42 +1,127 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { seedFakeMutants } from "../src/agents/fake.ts";
+import { parseArgs } from "node:util";
+import { fakeAgents, seedFakeMutants } from "../src/agents/fake.ts";
+import { realAgents, realConfigFromEnv } from "../src/agents/real.ts";
+import type { RealConfig } from "../src/agents/real.ts";
+import { runSaboteur } from "../src/agents/saboteur.ts";
 import { openRunLog } from "../src/log/runlog.ts";
+import type { RunLog } from "../src/log/runlog.ts";
 import { openStore } from "../src/store/db.ts";
+import type { Store } from "../src/store/db.ts";
 import { runCrew } from "../src/workflow/night.ts";
+import type { UnitAgents } from "../src/workflow/night.ts";
 
-const USAGE = "usage: night-shift [--seed-fake <n>]";
+const USAGE = "usage: night-shift [--seed-fake <n>] [--real] [--max-units <n>]";
 
-function parseSeed(argv: string[]): { ok: true; seed: number | undefined } | { ok: false } {
-  if (argv.length === 0) {
-    return { ok: true, seed: undefined };
+interface Options {
+  seed: number | undefined;
+  real: boolean;
+  maxUnits: number | undefined;
+}
+
+function positive(value: string | undefined): number | undefined | "bad" {
+  if (value === undefined) {
+    return undefined;
   }
-  const n = Number(argv[1]);
-  if (argv[0] !== "--seed-fake" || argv.length !== 2 || !Number.isInteger(n) || n < 1) {
-    return { ok: false };
+  const n = Number(value);
+  return /^\d+$/.test(value) && Number.isSafeInteger(n) && n >= 1 ? n : "bad";
+}
+
+function parseOptions(argv: string[]): Options | undefined {
+  let values: { "seed-fake"?: string; real?: boolean; "max-units"?: string };
+  try {
+    ({ values } = parseArgs({
+      args: argv,
+      options: {
+        "seed-fake": { type: "string" },
+        real: { type: "boolean" },
+        "max-units": { type: "string" },
+      },
+      strict: true,
+      allowPositionals: false,
+    }));
+  } catch {
+    return undefined;
   }
-  return { ok: true, seed: n };
+  const seed = positive(values["seed-fake"]);
+  const maxUnits = positive(values["max-units"]);
+  const real = values.real === true;
+  if (seed === "bad" || maxUnits === "bad" || (real && seed !== undefined)) {
+    return undefined;
+  }
+  return { seed, real, maxUnits };
+}
+
+async function crewRun(
+  store: Store,
+  log: RunLog,
+  runsDir: string,
+  agents: UnitAgents,
+  maxUnits: number | undefined,
+): Promise<number> {
+  const { finished } = await runCrew({ store, log, runsDir, agents }, { maxUnits });
+  log.append("system", "crew.done", `queue empty: ${finished} finished in this run`);
+  return 0;
+}
+
+async function runReal(
+  store: Store,
+  log: RunLog,
+  runsDir: string,
+  config: RealConfig,
+  maxUnits: number | undefined,
+): Promise<number> {
+  await runSaboteur(store, log, {
+    targetDir: config.targetDir,
+    repo: config.repo,
+    file: config.file,
+    command: config.strykerCommand,
+    runsDir,
+  });
+  return await crewRun(store, log, runsDir, realAgents(store, log, config), maxUnits);
+}
+
+async function runFake(
+  store: Store,
+  log: RunLog,
+  runsDir: string,
+  options: Options,
+  stepMs: number,
+): Promise<number> {
+  if (options.seed !== undefined) {
+    seedFakeMutants(store, log, options.seed);
+  }
+  return await crewRun(store, log, runsDir, fakeAgents(store, log, { stepMs }), options.maxUnits);
 }
 
 export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<number> {
-  const parsed = parseSeed(argv);
-  if (!parsed.ok) {
+  const options = parseOptions(argv);
+  if (options === undefined) {
     console.error(USAGE);
     return 2;
   }
   const runsDir = env.NIGHT_RUNS_DIR ?? "runs";
-  const stepMs = Number(env.FAKE_STEP_MS ?? "0");
+  let config: RealConfig | undefined;
+  if (options.real) {
+    const parsed = realConfigFromEnv(env, runsDir);
+    if (!parsed.ok) {
+      for (const error of parsed.errors) {
+        console.error(error);
+      }
+      return 2;
+    }
+    config = parsed.config;
+  }
   mkdirSync(runsDir, { recursive: true });
   const store = openStore(path.join(runsDir, "state.db"));
   const log = openRunLog(runsDir);
   try {
-    if (parsed.seed !== undefined) {
-      seedFakeMutants(store, log, parsed.seed);
+    if (config !== undefined) {
+      return await runReal(store, log, runsDir, config, options.maxUnits);
     }
-    const { finished } = await runCrew({ store, log, runsDir, fake: { stepMs } });
-    log.append("system", "crew.done", `queue empty: ${finished} finished in this run`);
-    return 0;
+    return await runFake(store, log, runsDir, options, Number(env.FAKE_STEP_MS ?? "0"));
   } finally {
     log.close();
     store.close();

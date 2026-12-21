@@ -3,8 +3,8 @@
 Owned by the orchestrator. Commands run in your own terminal (no `!` prefix). Secrets stay in `.env` and `~/.aws`; never paste them into chat.
 
 Run files live outside the repo and outside any scratchpad (a reboot clears those):
-- `~/nightshift-runs/env.sh`: sources `.env` and sets the target variables (picomatch fork, claude-plan Tirion, `REPORT_AT_END=1`).
-- `~/nightshift-runs/cache/`: the cached Stryker report for picomatch `b99e160` (238 mutants, 69 survived), so Stryker does not run again.
+- `~/nightshift-runs/env.sh`: sources `.env` and sets the target variables (picomatch fork, `REPORT_AT_END=1`). The Hunter runs Tirion on `chatgpt` / `gpt-6-luna` (ChatGPT Go plan), so runs do not use the Claude plan.
+- `~/nightshift-runs/cache/`: cached Stryker reports for picomatch `b99e160`: `lib/picomatch.js` (238 mutants, 69 survived) and `lib/parse.js` (2023 mutants, 505 survived).
 
 ## A. Before every run
 
@@ -52,11 +52,13 @@ When it ends, tell the orchestrator "1h done". It reads `$R` directly and turns 
 
 ## C. First 6-hour night (Monday)
 
-Run A again with `R=~/nightshift-runs/night1`, then:
+Run A again with `R=~/nightshift-runs/night1` (step 8 copies both cached reports), then:
 ```sh
 cd ~/mutant-night && . ~/nightshift-runs/env.sh && export NIGHT_RUNS_DIR=$R
-caffeinate -dimsu env NIGHT_HOURS=6 CHAOS=1 node bin/watchdog.ts --real
+caffeinate -dimsu env TARGET_FILE=lib/parse.js NIGHT_HOURS=6 CHAOS=1 ANCHOR_MINUTES=15 node bin/watchdog.ts --real
 ```
+- Target is `lib/parse.js`: the 1-hour test cleared about 33 mutants an hour, so `lib/picomatch.js` (69 survivors) would run dry after about 2 hours and end the night early. `parse.js` has 505.
+- `ANCHOR_MINUTES=15` pushes the log head hash to `runs/<date>-night1` on GitHub (needs task 19 merged and pulled).
 - Chaos uses its defaults (a kill every 5 to 25 minutes). Write down the start time.
 - Do not touch the machine or answer anything until the deadline. A human answer breaks the unattended streak (Idea.md, rule 5).
 - In the morning: `node bin/verify-log.ts $R/events.jsonl`, open `$R/morning-report.html`, check Discord, then tell the orchestrator "night done". Keep `$R` as it is: it is the submission's evidence (the 6+ hour log and the hash chain).

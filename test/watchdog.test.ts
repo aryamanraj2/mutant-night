@@ -132,7 +132,7 @@ test("two SIGKILLs on a 20-unit run: every unit finishes exactly once", { timeou
     const watchdog = runWatchdog({
       runsDir: dir,
       crewArgs: ["--seed-fake", "20"],
-      env: { ...process.env, FAKE_STEP_MS: "150" },
+      env: { ...process.env, FAKE_STEP_MS: "150", REPORT_AT_END: "0" },
       restartMs: 200,
       maxRestarts: 5,
       onSpawn: onSpawnFor(tracker),
@@ -172,13 +172,14 @@ test("bad crew args return 2 and are not retried", () =>
     const code = await runWatchdog({
       runsDir: dir,
       crewArgs: ["--seed-fake", "x"],
-      env: { ...process.env, FAKE_STEP_MS: "0" },
+      env: { ...process.env, FAKE_STEP_MS: "0", REPORT_AT_END: "1" },
       restartMs: 0,
       maxRestarts: 3,
     });
     assert.equal(code, 2);
     const events = readEvents(dir);
     assert.equal(ofType(events, "watchdog.bad_args").length, 1);
+    assert.equal(ofType(events, "report.written").length, 0);
     assert.equal(ofType(events, "crew.restarted").length, 0);
     assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
   }));
@@ -188,7 +189,7 @@ test("the watchdog gives up after maxRestarts", () =>
     const code = await runWatchdog({
       runsDir: dir,
       crewArgs: ["--seed-fake", "1"],
-      env: { ...process.env, FAKE_STEP_MS: "0" },
+      env: { ...process.env, FAKE_STEP_MS: "0", REPORT_AT_END: "1" },
       restartMs: 0,
       maxRestarts: 1,
       onSpawn: (child) => {
@@ -201,6 +202,7 @@ test("the watchdog gives up after maxRestarts", () =>
     const gaveUp = ofType(events, "watchdog.gave_up");
     assert.equal(gaveUp.length, 1);
     assert.equal(gaveUp[0].message, "crew died 2 times, giving up");
+    assert.equal(ofType(events, "report.written").length, 0);
     assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
   }));
 
@@ -210,9 +212,12 @@ test("main runs the crew to completion", () =>
       ...process.env,
       NIGHT_RUNS_DIR: dir,
       FAKE_STEP_MS: "0",
+      REPORT_AT_END: "0",
     });
     assert.equal(code, 0);
     assert.equal(acceptedRows(dir), 2);
+    assert.equal(fs.existsSync(path.join(dir, "morning-report.html")), false);
+    assert.equal(ofType(readEvents(dir), "report.written").length, 0);
     const events = readEvents(dir);
     assert.equal(ofType(events, "watchdog.started")[0].message, "watchdog started: crew --seed-fake 2");
     assert.equal(ofType(events, "watchdog.done")[0].message, "crew finished after 0 restarts");
@@ -248,7 +253,7 @@ function chaosCrew(dir: string, extra: Partial<Parameters<typeof runWatchdog>[0]
   return runWatchdog({
     runsDir: dir,
     crewArgs: ["--seed-fake", "20"],
-    env: { ...process.env, FAKE_STEP_MS: "150" },
+    env: { ...process.env, FAKE_STEP_MS: "150", REPORT_AT_END: "0" },
     restartMs: 100,
     maxRestarts: 0, // chaos kills must not count against this
     ...extra,
@@ -369,7 +374,7 @@ test("the deadline stops a crew that cannot finish, disarms chaos and leaves no 
     const deadlineMs = Date.now() + 1500;
     const began = Date.now();
     const code = await chaosCrew(dir, {
-      env: { ...process.env, FAKE_STEP_MS: "1000" },
+      env: { ...process.env, FAKE_STEP_MS: "1000", REPORT_AT_END: "0" },
       chaos: { minMs: 20_000, maxMs: 20_000, seed: 1 },
       deadlineMs,
       onSpawn: onSpawnFor(tracker),
@@ -473,7 +478,7 @@ function killGroupIfAlive(pid: number): void {
 
 async function stopWatchdogWith(dir: string, signal: NodeJS.Signals, code: number): Promise<void> {
   const child = spawn(process.execPath, [WATCHDOG_PATH, "--seed-fake", "20"], {
-    env: { ...process.env, NIGHT_RUNS_DIR: dir, FAKE_STEP_MS: "2000" },
+    env: { ...process.env, NIGHT_RUNS_DIR: dir, FAKE_STEP_MS: "2000", REPORT_AT_END: "1" },
     stdio: "inherit",
   });
   const exited = exitOf(child);
@@ -500,6 +505,9 @@ async function stopWatchdogWith(dir: string, signal: NodeJS.Signals, code: numbe
   assert.equal(stoppedEvents[0].data.signal, signal);
   assert.equal(stoppedEvents[0].message, `stopped by ${signal}: stopped the crew`);
   assert.equal(ofType(events, "crew.restarted").length, 0);
+  // Stopping the night is not finishing it: no morning report.
+  assert.equal(ofType(events, "report.written").length, 0);
+  assert.equal(fs.existsSync(path.join(dir, "morning-report.html")), false);
   assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
   assert.ok(groupIsGone(crewPid as number), "the crew's process group is still alive");
 }
@@ -516,6 +524,7 @@ test("main turns chaos and the time limit on from the environment", () =>
       ...process.env,
       NIGHT_RUNS_DIR: dir,
       FAKE_STEP_MS: "0",
+      REPORT_AT_END: "0",
       CHAOS: "1",
       CHAOS_MIN_MINUTES: "10",
       CHAOS_MAX_MINUTES: "20",
@@ -536,6 +545,7 @@ test("main leaves chaos and the deadline off by default", () =>
       ...process.env,
       NIGHT_RUNS_DIR: dir,
       FAKE_STEP_MS: "0",
+      REPORT_AT_END: "0",
       CHAOS: "0",
       NIGHT_HOURS: undefined,
     };
@@ -543,6 +553,75 @@ test("main leaves chaos and the deadline off by default", () =>
     const started = ofType(readEvents(dir), "watchdog.started")[0];
     assert.equal(started.data.chaos, null);
     assert.equal(started.data.deadline, null);
+  }));
+
+// The report runs for real here, with no model and no webhook, so it needs no key and reaches no network.
+const REPORT_ON = { REPORT_AT_END: "1", OMEGA_MODEL: "", DISCORD_WEBHOOK_URL: "" };
+
+test("a night that finishes ends with watchdog.done and then one report.written, and the log verifies", { timeout: 60_000 }, () =>
+  withDir(async (dir) => {
+    const code = await runWatchdog({
+      runsDir: dir,
+      crewArgs: ["--seed-fake", "3"],
+      env: { ...process.env, FAKE_STEP_MS: "0", ...REPORT_ON },
+      restartMs: 0,
+      maxRestarts: 1,
+    });
+    assert.equal(code, 0);
+    const events = readEvents(dir);
+    assert.equal(ofType(events, "watchdog.done").length, 1);
+    const written = ofType(events, "report.written");
+    assert.equal(written.length, 1);
+    assert.equal(events[events.length - 1], written[0]);
+    assert.equal(events[events.length - 2].type, "watchdog.done");
+    assert.equal(written[0].message, "morning report written (3 accepted, 0 need you)");
+    assert.equal(written[0].data.discord, "off");
+    assert.equal(written[0].data.summarySource, "fallback");
+    assert.ok(fs.readFileSync(path.join(dir, "morning-report.html"), "utf8").includes("Run log verified:"));
+    assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
+  }));
+
+test("the watchdog keeps its own exit code when the report fails", { timeout: 60_000 }, () =>
+  withDir(async (dir) => {
+    const code = await runWatchdog({
+      runsDir: dir,
+      crewArgs: ["--seed-fake", "2"],
+      // A spend cap that is not a positive number makes bin/report.ts exit 2.
+      env: { ...process.env, FAKE_STEP_MS: "0", ...REPORT_ON, OMEGA_MAX_RUN_USD: "0" },
+      restartMs: 0,
+      maxRestarts: 1,
+    });
+    assert.equal(code, 0);
+    const events = readEvents(dir);
+    assert.equal(ofType(events, "watchdog.done").length, 1);
+    assert.equal(ofType(events, "report.written").length, 0);
+    assert.equal(fs.existsSync(path.join(dir, "morning-report.html")), false);
+  }));
+
+test("a night that ends at its deadline also ends with the report", { timeout: 60_000 }, () =>
+  withDir(async (dir) => {
+    const first = await runWatchdog({
+      runsDir: dir,
+      crewArgs: ["--seed-fake", "2"],
+      env: { ...process.env, FAKE_STEP_MS: "0", ...REPORT_ON, REPORT_AT_END: "0" },
+      restartMs: 0,
+      maxRestarts: 1,
+    });
+    assert.equal(first, 0);
+    const code = await runWatchdog({
+      runsDir: dir,
+      crewArgs: ["--seed-fake", "2"],
+      env: { ...process.env, FAKE_STEP_MS: "0", ...REPORT_ON },
+      restartMs: 0,
+      maxRestarts: 1,
+      deadlineMs: Date.now() - 1,
+    });
+    assert.equal(code, 0);
+    const events = readEvents(dir);
+    assert.equal(ofType(events, "watchdog.deadline").length, 1);
+    assert.equal(events[events.length - 2].type, "watchdog.deadline");
+    assert.equal(events[events.length - 1].type, "report.written");
+    assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
   }));
 
 test("main rejects bad chaos or time limit settings with 2", () =>

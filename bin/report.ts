@@ -4,8 +4,11 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { promisify } from "node:util";
 import { buildReport } from "../src/report/data.ts";
-import type { ReportMutant } from "../src/report/data.ts";
+import type { ReportData, ReportMutant } from "../src/report/data.ts";
+import { openRunLog } from "../src/log/runlog.ts";
+import { discordMessage, postDiscord } from "../src/report/discord.ts";
 import { renderHtml } from "../src/report/html.ts";
+import { writeSummary } from "../src/report/summary.ts";
 import { renderTerminal } from "../src/report/terminal.ts";
 import { openStore } from "../src/store/db.ts";
 import type { Mutant } from "../src/store/db.ts";
@@ -68,8 +71,80 @@ function writeAtomic(file: string, content: string): void {
   renameSync(tmp, file);
 }
 
+interface Flags {
+  discord: boolean;
+  log: boolean;
+}
+
+const USAGE = "usage: node bin/report.ts [--discord] [--log]";
+
+function parseFlags(argv: string[]): Flags | undefined {
+  const flags: Flags = { discord: false, log: false };
+  for (const arg of argv) {
+    if (arg === "--discord") {
+      flags.discord = true;
+    } else if (arg === "--log") {
+      flags.log = true;
+    } else {
+      return undefined;
+    }
+  }
+  return flags;
+}
+
+/** The model spend cap in USD from OMEGA_MAX_RUN_USD (default 2), or undefined when it is not a positive number. */
+function parseMaxRunUsd(env: NodeJS.ProcessEnv): number | undefined {
+  const value = Number(env.OMEGA_MAX_RUN_USD ?? "2");
+  return Number.isFinite(value) && value > 0 ? value : undefined;
+}
+
+type DiscordState = "sent" | "failed" | "off";
+
+/** Posts the message when asked. Prints one line that never holds the webhook URL. */
+async function deliverDiscord(
+  flags: Flags,
+  env: NodeJS.ProcessEnv,
+  message: { content: string },
+): Promise<DiscordState> {
+  if (!flags.discord) {
+    return "off";
+  }
+  const url = env.DISCORD_WEBHOOK_URL;
+  if (url === undefined || url === "") {
+    console.log("discord: DISCORD_WEBHOOK_URL is not set");
+    return "off";
+  }
+  const result = await postDiscord(url, message);
+  console.log(result.ok ? "discord: sent" : `discord: failed (${result.error})`);
+  return result.ok ? "sent" : "failed";
+}
+
+/** The log has one writer: the watchdog passes --log only after the crew has stopped. */
+function logWritten(runsDir: string, data: ReportData, extra: Record<string, unknown>): void {
+  const log = openRunLog(runsDir);
+  try {
+    log.append(
+      "reporter",
+      "report.written",
+      `morning report written (${data.counts.accepted} accepted, ${data.needsYou.length} need you)`,
+      extra,
+    );
+  } finally {
+    log.close();
+  }
+}
+
 export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<number> {
-  void argv;
+  const flags = parseFlags(argv);
+  if (flags === undefined) {
+    console.error(USAGE);
+    return 2;
+  }
+  const maxRunUsd = parseMaxRunUsd(env);
+  if (maxRunUsd === undefined) {
+    console.error(`OMEGA_MAX_RUN_USD must be a number greater than 0 (got "${env.OMEGA_MAX_RUN_USD}")`);
+    return 2;
+  }
   const runsDir = env.NIGHT_RUNS_DIR ?? "runs";
   const dbFile = path.join(runsDir, "state.db");
   if (!existsSync(dbFile)) {
@@ -84,11 +159,19 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
     const data = buildReport(store, path.join(runsDir, "events.jsonl"), {
       original: (m: ReportMutant) => originals.get(m.key),
     });
+    const summary = await writeSummary(data, { model: env.OMEGA_MODEL, maxRunUsd });
+    if (summary.error !== undefined) {
+      console.error(`summary: the model failed, using the fallback (${summary.error})`);
+    }
     mkdirSync(runsDir, { recursive: true });
     const out = path.join(runsDir, "morning-report.html");
-    writeAtomic(out, renderHtml(data));
-    console.log(renderTerminal(data));
+    writeAtomic(out, renderHtml(data, summary.text));
+    console.log(`${summary.text}\n\n${renderTerminal(data)}`);
     console.log(`open ${out}`);
+    const discord = await deliverDiscord(flags, env, discordMessage(data, summary.text, path.resolve(out)));
+    if (flags.log) {
+      logWritten(runsDir, data, { path: out, summarySource: summary.source, discord });
+    }
     return 0;
   } finally {
     store.close();

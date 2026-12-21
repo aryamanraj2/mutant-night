@@ -156,6 +156,23 @@ test("the page is self-contained, with no scripts or external resources, and sma
   assert.ok(html.includes("viewport"));
 });
 
+test("the summary sits under the headline, escaped, and is left out when absent or empty", () => {
+  const data = report({
+    target: { repo: "me/target", file: "lib/a.js", commit: "abc1234567890" },
+    scariest: { ...mutant(), sentence: "If anyone broke it, every test would still have passed.", fixedAt: null },
+  });
+  const html = renderHtml(data, "A good night <b>mostly</b>.");
+  const headlineAt = html.indexOf("</h1>");
+  const summaryAt = html.indexOf("A good night &lt;b&gt;mostly&lt;/b&gt;.");
+  assert.ok(summaryAt > headlineAt && headlineAt > 0);
+  assert.ok(html.indexOf("<h2>Mutation score</h2>") > summaryAt);
+  assert.ok(!html.includes("<b>mostly</b>"));
+  for (const none of [renderHtml(data), renderHtml(data, "")]) {
+    assert.ok(!none.includes('<div class="card">A good night'));
+    assert.ok(!none.includes('</p><div class="card"></div>'));
+  }
+});
+
 test("an unparseable timestamp is printed as it is", () => {
   const html = renderHtml(
     report({ timeline: [{ ts: "yesterday", agent: "a", type: "t", message: "m" }] }),

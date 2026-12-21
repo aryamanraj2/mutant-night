@@ -22,6 +22,8 @@ const MAX_ERROR_LENGTH = 200;
 const SHORT_HASH_LENGTH = 12;
 const HEAD_FILE = "head.json";
 // Fixed system directories, so a writable directory earlier in the caller's PATH cannot shadow git.
+// Absolute path, so the git command never depends on PATH (/usr/bin/git on macOS and the Ubuntu CI runner).
+const GIT_BIN = "/usr/bin/git";
 const GIT_PATH = "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin";
 const DEFAULT_NAME = "Mutant Night watchdog";
 const DEFAULT_EMAIL = "watchdog@mutant-night.invalid";
@@ -65,7 +67,7 @@ function gitEnv(base: NodeJS.ProcessEnv | undefined): NodeJS.ProcessEnv {
 function runGit(cwd: string, args: string[], env: NodeJS.ProcessEnv, input?: string): Promise<string> {
   return new Promise((resolve, reject) => {
     const child = execFile(
-      "git",
+      GIT_BIN,
       args,
       { cwd, env, timeout: GIT_TIMEOUT_MS, maxBuffer: MAX_BUFFER },
       (err, stdout, stderr) => {

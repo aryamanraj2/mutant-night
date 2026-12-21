@@ -21,6 +21,8 @@ const MAX_BUFFER = 16 * 1024 * 1024;
 const MAX_ERROR_LENGTH = 200;
 const SHORT_HASH_LENGTH = 12;
 const HEAD_FILE = "head.json";
+// Fixed system directories, so a writable directory earlier in the caller's PATH cannot shadow git.
+const GIT_PATH = "/usr/bin:/bin:/usr/local/bin:/opt/homebrew/bin";
 const DEFAULT_NAME = "Mutant Night watchdog";
 const DEFAULT_EMAIL = "watchdog@mutant-night.invalid";
 
@@ -51,7 +53,7 @@ export function anchorBranch(runsDir: string, startedAt: Date): string {
 }
 
 function gitEnv(base: NodeJS.ProcessEnv | undefined): NodeJS.ProcessEnv {
-  const env: NodeJS.ProcessEnv = { ...(base ?? process.env), GIT_TERMINAL_PROMPT: "0" };
+  const env: NodeJS.ProcessEnv = { ...(base ?? process.env), GIT_TERMINAL_PROMPT: "0", PATH: GIT_PATH };
   env.GIT_AUTHOR_NAME ??= DEFAULT_NAME;
   env.GIT_COMMITTER_NAME ??= DEFAULT_NAME;
   env.GIT_AUTHOR_EMAIL ??= DEFAULT_EMAIL;

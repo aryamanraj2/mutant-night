@@ -281,6 +281,18 @@ test("commits use the watchdog identity when the env has none", () =>
     );
   }));
 
+test("git is found through a fixed PATH, not the PATH of the caller's env", () =>
+  withRig(async (rig) => {
+    const fakeBin = path.join(rig.dir, "fakebin");
+    fs.mkdirSync(fakeBin);
+    fs.writeFileSync(path.join(fakeBin, "git"), "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+    appendEvents(rig, 2);
+    const env: NodeJS.ProcessEnv = { ...rig.env, PATH: fakeBin };
+    const result = okResult(await anchorOnce({ ...rig.opts, env }));
+    assert.equal(result.pushed, true);
+    assert.equal(remoteHead(rig).count, verified(rig).count);
+  }));
+
 test("a tip without a readable head.json is replaced by a fresh anchor", () =>
   withRig(async (rig) => {
     appendEvents(rig, 1);

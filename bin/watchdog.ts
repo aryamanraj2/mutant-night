@@ -6,8 +6,16 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { chaosConfigFromEnv, nextDelayMs, rng } from "../src/chaos/insomnia.ts";
 import type { ChaosConfig } from "../src/chaos/insomnia.ts";
+import { anchorBranch, startAnchoring } from "../src/log/anchor.ts";
+import type { AnchorResult } from "../src/log/anchor.ts";
 import { openRunLog } from "../src/log/runlog.ts";
 import type { LogEvent } from "../src/log/runlog.ts";
+
+export interface AnchorSettings {
+  repoDir: string; // the git checkout whose remote receives the runs/<date> branch
+  remote: string;
+  intervalMs: number;
+}
 
 export interface WatchdogOptions {
   runsDir: string; // same dir the crew uses (NIGHT_RUNS_DIR)
@@ -18,6 +26,7 @@ export interface WatchdogOptions {
   onSpawn?: (child: ChildProcess) => void; // test hook, called right after each spawn
   chaos?: ChaosConfig; // Insomnia: SIGKILL the crew at random intervals
   deadlineMs?: number; // absolute epoch ms: stop the crew and end the night
+  anchor?: AnchorSettings; // commit the run log's head hash to a runs/<date> branch and push it, on an interval
 }
 
 interface CrewExit {
@@ -34,6 +43,8 @@ const TERM_GRACE_MS = 30_000;
 // setTimeout cannot wait longer than a signed 32-bit number of ms (about 24.8 days).
 const MAX_NIGHT_HOURS = 600;
 const MS_PER_HOUR = 3_600_000;
+const MS_PER_MINUTE = 60_000;
+const MAX_ANCHOR_MINUTES = 120;
 
 function decide(exit: CrewExit, restarts: number, maxRestarts: number): Decision {
   if (exit.signal === null && exit.code === 0) {
@@ -341,6 +352,31 @@ function startedData(opts: WatchdogOptions): Record<string, unknown> {
   return { crewArgs: opts.crewArgs, chaos: opts.chaos ?? null, deadline };
 }
 
+function printAnchor(result: AnchorResult): void {
+  if (!result.ok) {
+    console.log(`anchor: failed (${result.error})`);
+  } else if (result.pushed) {
+    console.log(`anchor: pushed ${result.count} events, head ${result.headHash.slice(0, 12)}`);
+  } else {
+    console.log(`anchor: unchanged (${result.count} events)`);
+  }
+}
+
+function startAnchor(opts: WatchdogOptions): { stop: () => Promise<void> } | undefined {
+  if (opts.anchor === undefined) {
+    return undefined;
+  }
+  const { repoDir, remote, intervalMs } = opts.anchor;
+  const anchorOpts = {
+    repoDir,
+    remote,
+    branch: anchorBranch(opts.runsDir, new Date()),
+    eventsFile: path.join(opts.runsDir, "events.jsonl"),
+    env: opts.env,
+  };
+  return startAnchoring(anchorOpts, intervalMs, printAnchor);
+}
+
 export async function runWatchdog(opts: WatchdogOptions): Promise<number> {
   const night: Night = {
     restarts: 0,
@@ -354,6 +390,7 @@ export async function runWatchdog(opts: WatchdogOptions): Promise<number> {
   for (const signal of STOP_SIGNALS) {
     process.on(signal, handler);
   }
+  let anchoring: { stop: () => Promise<void> } | undefined;
   try {
     logOnce(
       opts.runsDir,
@@ -362,8 +399,11 @@ export async function runWatchdog(opts: WatchdogOptions): Promise<number> {
       `watchdog started: crew ${opts.crewArgs.join(" ")}`,
       startedData(opts),
     );
+    anchoring = startAnchor(opts);
     return await superviseNight(opts, night);
   } finally {
+    // The last anchor runs after the report is written, and also after a SIGINT/SIGTERM stop.
+    await anchoring?.stop();
     for (const signal of STOP_SIGNALS) {
       process.off(signal, handler);
     }
@@ -402,11 +442,38 @@ function nightHoursFromEnv(env: NodeJS.ProcessEnv): { deadlineMs?: number } | { 
   return { deadlineMs: Date.now() + hours * MS_PER_HOUR };
 }
 
-function nightSettingsFromEnv(
-  env: NodeJS.ProcessEnv,
-): { settings: { chaos?: ChaosConfig; deadlineMs?: number } } | { errors: string[] } {
+function nonEmpty(value: string | undefined, fallback: string): string {
+  return value === undefined || value === "" ? fallback : value;
+}
+
+// ANCHOR_MINUTES unset or empty: anchoring is off.
+function anchorFromEnv(env: NodeJS.ProcessEnv): { anchor?: AnchorSettings } | { error: string } {
+  const raw = env.ANCHOR_MINUTES;
+  if (raw === undefined || raw === "") {
+    return {};
+  }
+  const minutes = Number(raw);
+  if (!Number.isFinite(minutes) || minutes <= 0 || minutes > MAX_ANCHOR_MINUTES) {
+    return { error: `ANCHOR_MINUTES must be a number of minutes greater than 0 and at most ${MAX_ANCHOR_MINUTES} (got "${raw}")` };
+  }
+  return {
+    anchor: {
+      repoDir: nonEmpty(env.ANCHOR_REPO_DIR, path.resolve(import.meta.dirname, "..")),
+      remote: nonEmpty(env.ANCHOR_REMOTE, "origin"),
+      intervalMs: minutes * MS_PER_MINUTE,
+    },
+  };
+}
+
+interface NightSettings {
+  chaos?: ChaosConfig;
+  deadlineMs?: number;
+  anchor?: AnchorSettings;
+}
+
+function nightSettingsFromEnv(env: NodeJS.ProcessEnv): { settings: NightSettings } | { errors: string[] } {
   const errors: string[] = [];
-  const settings: { chaos?: ChaosConfig; deadlineMs?: number } = {};
+  const settings: NightSettings = {};
   if (env.CHAOS === "1") {
     const parsed = chaosConfigFromEnv(env);
     if ("errors" in parsed) {
@@ -420,6 +487,12 @@ function nightSettingsFromEnv(
     errors.push(hours.error);
   } else if (hours.deadlineMs !== undefined) {
     settings.deadlineMs = hours.deadlineMs;
+  }
+  const anchor = anchorFromEnv(env);
+  if ("error" in anchor) {
+    errors.push(anchor.error);
+  } else if (anchor.anchor !== undefined) {
+    settings.anchor = anchor.anchor;
   }
   return errors.length > 0 ? { errors } : { settings };
 }

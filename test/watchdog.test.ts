@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
+import { execFileSync, spawn, spawnSync } from "node:child_process";
 import type { ChildProcess } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
@@ -638,5 +638,97 @@ test("main rejects bad chaos or time limit settings with 2", () =>
     assert.ok(printed.slice(1, 6).every((line) => line.startsWith("NIGHT_HOURS ")));
     assert.equal(printed.length, 8);
     assert.match(printed[6], /^CHAOS_SEED /);
+    assert.equal(fs.existsSync(path.join(dir, "events.jsonl")), false);
+  }));
+
+// Anchoring runs against a bare repo in a temp dir, never the network and never this repo's own .git.
+interface AnchorRig {
+  bare: string;
+  work: string;
+  env: NodeJS.ProcessEnv;
+}
+
+function gitIn(cwd: string, env: NodeJS.ProcessEnv, args: string[]): string {
+  return execFileSync("git", args, { cwd, env, encoding: "utf8" }).trim();
+}
+
+async function withAnchorRig(fn: (rig: AnchorRig) => Promise<void>): Promise<void> {
+  await withDir(async (dir) => {
+    const env = {
+      ...process.env,
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_AUTHOR_NAME: "Test",
+      GIT_AUTHOR_EMAIL: "test@example.invalid",
+      GIT_COMMITTER_NAME: "Test",
+      GIT_COMMITTER_EMAIL: "test@example.invalid",
+    };
+    const bare = path.join(dir, "remote.git");
+    const work = path.join(dir, "work");
+    fs.mkdirSync(work);
+    gitIn(dir, env, ["init", "--bare", "-b", "main", bare]);
+    gitIn(work, env, ["init", "-b", "main"]);
+    fs.writeFileSync(path.join(work, "README.md"), "hello\n");
+    gitIn(work, env, ["add", "README.md"]);
+    gitIn(work, env, ["-c", "commit.gpgsign=false", "commit", "-m", "first"]);
+    gitIn(work, env, ["remote", "add", "origin", bare]);
+    await fn({ bare, work, env });
+  });
+}
+
+function anchoredHead(rig: AnchorRig): { count: number; headHash: string } {
+  const branches = gitIn(rig.bare, rig.env, ["for-each-ref", "--format=%(refname:short)", "refs/heads/runs"]);
+  assert.match(branches, /^runs\/\d{4}-\d\d-\d\d-mn-[A-Za-z0-9]+$/);
+  return JSON.parse(gitIn(rig.bare, rig.env, ["show", `${branches}:head.json`]));
+}
+
+test("a night with anchoring ends with an anchor that includes report.written", { timeout: 60_000 }, () =>
+  withAnchorRig(async (rig) => {
+    await withDir(async (dir) => {
+      const code = await runWatchdog({
+        runsDir: dir,
+        crewArgs: ["--seed-fake", "3"],
+        env: { ...rig.env, FAKE_STEP_MS: "0", ...REPORT_ON },
+        restartMs: 0,
+        maxRestarts: 1,
+        anchor: { repoDir: rig.work, remote: "origin", intervalMs: 3_600_000 },
+      });
+      assert.equal(code, 0);
+      const events = readEvents(dir);
+      assert.equal(events[events.length - 1].type, "report.written");
+      const head = anchoredHead(rig);
+      assert.equal(head.count, events.length);
+      assert.equal(head.headHash, events[events.length - 1].hash);
+      assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
+    });
+  }));
+
+test("main reads ANCHOR_MINUTES, ANCHOR_REMOTE and ANCHOR_REPO_DIR from the environment", { timeout: 60_000 }, () =>
+  withAnchorRig(async (rig) => {
+    await withDir(async (dir) => {
+      const code = await main(["--seed-fake", "2"], {
+        ...rig.env,
+        NIGHT_RUNS_DIR: dir,
+        FAKE_STEP_MS: "0",
+        REPORT_AT_END: "0",
+        ANCHOR_MINUTES: "15",
+        ANCHOR_REMOTE: "origin",
+        ANCHOR_REPO_DIR: rig.work,
+      });
+      assert.equal(code, 0);
+      assert.equal(anchoredHead(rig).count, readEvents(dir).length);
+    });
+  }));
+
+test("main rejects a bad ANCHOR_MINUTES with 2", () =>
+  withDir(async (dir) => {
+    const base = { ...process.env, NIGHT_RUNS_DIR: dir, FAKE_STEP_MS: "0" };
+    const printed = await captureErrors(async () => {
+      for (const minutes of ["x", "0", "500", "-1", "121"]) {
+        assert.equal(await main([], { ...base, ANCHOR_MINUTES: minutes }), 2);
+      }
+    });
+    assert.equal(printed.length, 5);
+    assert.ok(printed.every((line) => line.startsWith("ANCHOR_MINUTES must be a number of minutes")));
     assert.equal(fs.existsSync(path.join(dir, "events.jsonl")), false);
   }));

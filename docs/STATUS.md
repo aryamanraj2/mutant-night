@@ -2,7 +2,7 @@
 
 Owned by the orchestrator (Claude Code). Updated after every verified Tirion report.
 
-Last update: Sun Dec 20, 2026, ~12:30 IST
+Last update: Mon Dec 21, 2026, ~06:00 IST
 
 ## Saturday Dec 19: skeleton
 
@@ -34,10 +34,10 @@ Wave 4 (parallel, no shared files):
 
 Wave 5 (15 and 18 in parallel, no shared files; 17 after 15 merges):
 - [x] 15 Reporter core: report data from store + events, `runs/morning-report.html`, terminal summary, `bin/report.ts`, `Store.all()` (192 tests, src/report 99.6%; real r14 runs dir: headline quotes line 7 of lib/picomatch.js, score 71.0% -> 71.8%, both fork PRs linked, store untouched; PR #15: CI green, gate OK, coverage 99.1%, 0 issues, 0 hotspots; merged)
-- [ ] 17 Reporter delivery: Discord webhook + summary voice from an Omega model agent (`providerDefaults: false`, `spendBudget`), fallback summary when `OMEGA_MODEL` is empty, watchdog runs the report at night end (`~/mn-deliver17`, `feat/reporter-delivery`)
+- [x] 17 Reporter delivery: Reporter agent summary (Omega, `providerDefaults: false`, blocking `spendBudget`), numbers fallback, Discord webhook (URL never printed or logged), `bin/report.ts --discord --log`, watchdog runs the report after `watchdog.done`/`watchdog.deadline` (`1e95f29`; 244 tests, summary/discord/report.ts 100% lines; by hand: r14 copy with a local webhook, no URL leak, verify-log OK; fake night ends `watchdog.done` then `report.written`; SIGINT exit 130, no report. Real Nova call reached Bedrock but hit the daily token quota, so the fallback was used. PR #17: CI green, gate OK, coverage 99.1%, 0 issues, 0 hotspots; merged)
 - [x] 18 Named Omega agents per stage (Saboteur, Hunter, Auditor, Reporter) with explicit tools and handoffs in the workflow; Auditor stays a deterministic gate; no model call (165 tests, roles 100%, night 98%; watchdog CHAOS=1 on 20 fake units: 2 kills, 20 accepted, exactly 20 handoffs each way, verify-log OK; PR #16: CI green, gate OK, coverage 100%, 0 issues, 0 hotspots; merged)
-- [ ] 1-hour daytime test run
-- [ ] First 6-hour unattended run (Monday night)
+- [ ] 1-hour daytime test run (docs/RUN-CHECKLIST.md, section B)
+- [ ] First 6-hour unattended run (Monday night; docs/RUN-CHECKLIST.md, section C)
 
 ## Tuesday Dec 22
 
@@ -83,3 +83,6 @@ Wave 5 (15 and 18 in parallel, no shared files; 17 after 15 merges):
 - Task 16 detaches the crew, so Ctrl-C/SIGTERM to the watchdog orphaned the crew (checked by hand). 16b makes the watchdog stop the crew on those signals.
 - Reporter summary model: Amazon Nova 2 Lite on AWS Bedrock via Omega's built-in Bedrock provider (`OMEGA_MODEL=bedrock:us.amazon.nova-2-lite-v1:0`, `AWS_PROFILE=nightshift`, `AWS_REGION=us-east-2`). Checked Dec 20: us-east-2 answers; us-east-1, us-west-2 and ap-south-1 throw ThrottlingException "Too many tokens per day" on the first call (account daily token quota, not adjustable). Keep the region at us-east-2. No Claude access on Bedrock (Aryaman, Dec 20), so the overnight Hunter keeps Tirion on the `claude-plan` subscription: plan rate limits become Hunter backoff (cap 15 min), which slows the night but does not stop it. Empty means a deterministic fallback summary, so the run does not depend on it.
 - Known gap: Auditor suites run in their own process group, so a crew kill mid-suite leaves the suite running until its timeout; the restarted audit may run a second suite in the same worktree.
+- Dec 21: every Bedrock route for Nova 2 Lite (`us.` and `global.` profiles, from us-east-2, via Omega and the AWS CLI) throws "Too many tokens per day". The `us.` profile also routes to us-east-1 and us-west-2, so `AWS_REGION=us-east-2` does not pin it. The report falls back to the numbers summary; probe before each run (RUN-CHECKLIST A5).
+- `.env.example` still says `AWS_REGION=us-east-1`; fix it in the next small Tirion prompt.
+- Run files live in `~/nightshift-runs/` (`env.sh`, `cache/` with the picomatch Stryker report), not in a scratchpad.

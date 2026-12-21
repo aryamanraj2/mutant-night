@@ -52,11 +52,12 @@ function link(url: string): string {
   return url.startsWith(GITHUB_PREFIX) ? `<a href="${text}">${text}</a>` : text;
 }
 
-function headline(data: ReportData): string {
+function headline(data: ReportData, summary: string | undefined): string {
   const sentence =
     data.scariest === null ? "No mutant survived the test suite, so there is nothing to report." : data.scariest.sentence;
   const target = data.target === null ? "" : `${data.target.repo} @ ${data.target.commit.slice(0, 10)}`;
-  return `<h1>${escapeHtml(sentence)}</h1>\n<p class="mute">${escapeHtml(target)}</p>`;
+  const lead = summary === undefined || summary === "" ? "" : `\n<div class="card">${escapeHtml(summary)}</div>`;
+  return `<h1>${escapeHtml(sentence)}</h1>\n<p class="mute">${escapeHtml(target)}</p>${lead}`;
 }
 
 function scoreSection(data: ReportData): string {
@@ -132,9 +133,10 @@ function footer(data: ReportData): string {
   return `<footer class="mute"><p class="${log.ok ? "good" : "bad"}">${check}</p>\n<p>Generated ${escapeHtml(data.generatedAt)}</p></footer>`;
 }
 
-export function renderHtml(data: ReportData): string {
+/** The page. The optional summary (the Reporter's own words) goes under the headline. */
+export function renderHtml(data: ReportData, summary?: string): string {
   const body = [
-    headline(data),
+    headline(data, summary),
     scoreSection(data),
     countsSection(data),
     insomniaSection(data),

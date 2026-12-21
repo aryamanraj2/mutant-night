@@ -191,11 +191,33 @@ function pastDeadline(opts: WatchdogOptions): boolean {
   return opts.deadlineMs !== undefined && Date.now() >= opts.deadlineMs;
 }
 
-function nightOver(opts: WatchdogOptions, night: Night): number {
+// The morning report at the end of the night: bin/report.ts runs once as a child, after the crew has
+// stopped and the end event is logged, so the run log still has a single writer. Its exit code is
+// ignored: the night's own code stands. REPORT_AT_END=0 turns it off.
+function reportAtEnd(opts: WatchdogOptions): Promise<void> {
+  if (opts.env.REPORT_AT_END === "0") {
+    return Promise.resolve();
+  }
+  const reportPath = fileURLToPath(new URL("./report.ts", import.meta.url));
+  return new Promise((resolve) => {
+    const child = spawn(process.execPath, [reportPath, "--log", "--discord"], {
+      env: { ...opts.env, NIGHT_RUNS_DIR: opts.runsDir },
+      stdio: "inherit",
+    });
+    child.once("error", (err) => {
+      console.error(`could not run the morning report: ${err.message}`);
+      resolve();
+    });
+    child.once("exit", () => resolve());
+  });
+}
+
+async function nightOver(opts: WatchdogOptions, night: Night): Promise<number> {
   logOnce(opts.runsDir, "watchdog", "watchdog.deadline", "night over: stopped the crew at the time limit", {
     chaosKills: night.chaosKills,
     restarts: night.restarts,
   });
+  await reportAtEnd(opts);
   return 0;
 }
 
@@ -273,6 +295,7 @@ async function afterCrewExit(
       restarts: night.restarts,
       chaosKills: night.chaosKills,
     });
+    await reportAtEnd(opts);
     return 0;
   }
   if (decision === "bad_args") {
@@ -353,7 +376,7 @@ async function superviseNight(opts: WatchdogOptions, night: Night): Promise<numb
       return stopped(opts, night, night.stopSignal);
     }
     if (pastDeadline(opts)) {
-      return nightOver(opts, night);
+      return await nightOver(opts, night);
     }
     const code = await superviseOnce(opts, night);
     if (code !== undefined) {

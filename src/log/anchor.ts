@@ -103,8 +103,10 @@ async function findTip(repoDir: string, ref: string, env: NodeJS.ProcessEnv): Pr
 async function storedHeadHash(repoDir: string, tip: string, env: NodeJS.ProcessEnv): Promise<string | undefined> {
   try {
     const parsed: unknown = JSON.parse(await runGit(repoDir, ["show", `${tip}:${HEAD_FILE}`], env));
-    const hash = (parsed as { headHash?: unknown } | null)?.headHash;
-    return typeof hash === "string" ? hash : undefined;
+    if (typeof parsed === "object" && parsed !== null && "headHash" in parsed) {
+      return typeof parsed.headHash === "string" ? parsed.headHash : undefined;
+    }
+    return undefined;
   } catch {
     // The tip has no readable head.json: treat the head as changed and write a fresh anchor.
     return undefined;

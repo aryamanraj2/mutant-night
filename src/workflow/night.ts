@@ -310,6 +310,14 @@ export async function runCrew(deps: CrewDeps, opts: { maxUnits?: number } = {}):
         );
       }
       logRoles(log);
+    } else if (done > 0) {
+      // Killed after the last unit but before crew.done: the restart still has to show in the timeline.
+      log.append("system", "crew.resumed", `picked up again: all ${total} mutants already finished`, {
+        done,
+        total,
+        key: null,
+        stage: "finished",
+      });
     }
     let finished = 0;
     const limit = opts.maxUnits ?? Number.POSITIVE_INFINITY;

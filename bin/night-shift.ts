@@ -3,6 +3,7 @@ import path from "node:path";
 import { fileURLToPath } from "node:url";
 import { parseArgs } from "node:util";
 import { fakeAgents, seedFakeMutants } from "../src/agents/fake.ts";
+import type { FakeOptions } from "../src/agents/fake.ts";
 import { realAgents, realConfigFromEnv } from "../src/agents/real.ts";
 import type { RealConfig } from "../src/agents/real.ts";
 import { runSaboteur } from "../src/agents/saboteur.ts";
@@ -105,13 +106,13 @@ async function runFake(
   log: RunLog,
   runsDir: string,
   options: Options,
-  stepMs: number,
+  fake: FakeOptions,
 ): Promise<number> {
   if (options.seed !== undefined) {
     seedFakeMutants(store, log, options.seed);
     logSaboteurHandoff(log, options.seed);
   }
-  return await crewRun(store, log, runsDir, fakeAgents(store, log, { stepMs }), options.maxUnits);
+  return await crewRun(store, log, runsDir, fakeAgents(store, log, fake), options.maxUnits);
 }
 
 // Opens the store and the log, runs the crew and closes both. The caller holds crew.lock.
@@ -119,7 +120,7 @@ async function runInDir(
   runsDir: string,
   options: Options,
   config: RealConfig | undefined,
-  stepMs: number,
+  fake: FakeOptions,
 ): Promise<number> {
   const store = openStore(path.join(runsDir, "state.db"));
   const log = openRunLog(runsDir);
@@ -127,7 +128,7 @@ async function runInDir(
     if (config !== undefined) {
       return await runReal(store, log, runsDir, config, options.maxUnits);
     }
-    return await runFake(store, log, runsDir, options, stepMs);
+    return await runFake(store, log, runsDir, options, fake);
   } finally {
     log.close();
     store.close();
@@ -156,6 +157,11 @@ export async function main(
     }
     config = parsed.config;
   }
+  const sendBackEvery = positive(env.FAKE_SEND_BACK_EVERY);
+  if (sendBackEvery === "bad") {
+    console.error("FAKE_SEND_BACK_EVERY must be a positive integer");
+    return 2;
+  }
   mkdirSync(runsDir, { recursive: true });
   // Taken before the log is opened: opening it can already write.
   const lock = acquireLock(path.join(runsDir, "crew.lock"), lockWaitMs);
@@ -164,7 +170,7 @@ export async function main(
     return 1; // not 2: the watchdog treats 2 as bad arguments and ends the night
   }
   try {
-    return await runInDir(runsDir, options, config, Number(env.FAKE_STEP_MS ?? "0"));
+    return await runInDir(runsDir, options, config, { stepMs: Number(env.FAKE_STEP_MS ?? "0"), sendBackEvery });
   } finally {
     lock.release();
   }

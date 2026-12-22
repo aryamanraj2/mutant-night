@@ -13,6 +13,8 @@ import { createTirionRunner } from "./tirion-runner.ts";
 const HUNTER_BACKOFF = { baseMs: 30_000, capMs: 900_000, maxRetries: 10 };
 const DEFAULT_TIRION_TIMEOUT_SEC = 600;
 const DEFAULT_MAX_ATTEMPTS = 3;
+const DEFAULT_MAX_SEND_BACKS = 2;
+const LIMIT_MAX_SEND_BACKS = 5;
 const DEFAULT_TEST_TIMEOUT_MS = 300_000;
 const DEFAULT_POLL_INTERVAL_MS = 20_000;
 const DEFAULT_POLL_TIMEOUT_MS = 900_000;
@@ -30,6 +32,7 @@ export interface RealConfig {
   baseModel?: string; // TIRION_BASE_MODEL
   tirionTimeoutSec: number; // TIRION_TIMEOUT_SEC, default 600
   maxAttempts: number; // HUNT_MAX_ATTEMPTS, default 3
+  maxSendBacks: number; // HUNT_MAX_SEND_BACKS, 0 to 5, default 2
   testTimeoutMs: number; // AUDIT_TEST_TIMEOUT_MS, default 300000
   baseBranch: string; // TARGET_BASE_BRANCH, required, e.g. "master"
   sonarProjectKey: string; // TARGET_SONAR_PROJECT_KEY, required, e.g. "aryamanraj2_picomatch"
@@ -97,6 +100,18 @@ function positiveInt(env: NodeJS.ProcessEnv, name: string, fallback: number, err
   return n;
 }
 
+function sendBackLimit(env: NodeJS.ProcessEnv, errors: string[]): number {
+  const value = present(env, "HUNT_MAX_SEND_BACKS");
+  if (value === undefined) {
+    return DEFAULT_MAX_SEND_BACKS;
+  }
+  if (!/^\d+$/.test(value) || Number(value) > LIMIT_MAX_SEND_BACKS) {
+    errors.push(`HUNT_MAX_SEND_BACKS must be an integer from 0 to ${LIMIT_MAX_SEND_BACKS}, got "${value}"`);
+    return DEFAULT_MAX_SEND_BACKS;
+  }
+  return Number(value);
+}
+
 /** Returns the config, or a list of problems (each names the env var). Pure function. */
 export function realConfigFromEnv(
   env: NodeJS.ProcessEnv,
@@ -119,6 +134,7 @@ export function realConfigFromEnv(
     baseModel: present(env, "TIRION_BASE_MODEL"),
     tirionTimeoutSec: positiveInt(env, "TIRION_TIMEOUT_SEC", DEFAULT_TIRION_TIMEOUT_SEC, errors),
     maxAttempts: positiveInt(env, "HUNT_MAX_ATTEMPTS", DEFAULT_MAX_ATTEMPTS, errors),
+    maxSendBacks: sendBackLimit(env, errors),
     testTimeoutMs: positiveInt(env, "AUDIT_TEST_TIMEOUT_MS", DEFAULT_TEST_TIMEOUT_MS, errors),
     baseBranch: requiredString(env, "TARGET_BASE_BRANCH", errors),
     sonarProjectKey: requiredString(env, "TARGET_SONAR_PROJECT_KEY", errors),
@@ -157,6 +173,7 @@ export function realAgents(store: Store, log: RunLog, config: RealConfig): UnitA
     worktreesDir: config.worktreesDir,
     testCommand: config.testCommand,
     testTimeoutMs: config.testTimeoutMs,
+    maxSendBacks: config.maxSendBacks,
     githubRepo: config.repo,
     baseBranch: config.baseBranch,
     gh: config.gh,

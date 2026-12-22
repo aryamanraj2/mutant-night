@@ -261,11 +261,18 @@ function nextStatus(runsDir: string): string | undefined {
   if (!fs.existsSync(path.join(runsDir, "state.db"))) {
     return undefined;
   }
-  const store = openStore(path.join(runsDir, "state.db"));
+  let store: ReturnType<typeof openStore> | undefined;
   try {
+    store = openStore(path.join(runsDir, "state.db"));
     return store.nextUnfinished()?.status;
+  } catch (err) {
+    // The crew may be creating the database right now, and switching to WAL ignores busy_timeout.
+    if (err instanceof Error && err.message.includes("database is locked")) {
+      return undefined;
+    }
+    throw err;
   } finally {
-    store.close();
+    store?.close();
   }
 }
 
@@ -299,6 +306,7 @@ function assertRejectedAtGate4(env: Env): void {
 
 test("--real runs one mutant through the real Hunter and Auditor", { timeout: 120_000 }, () =>
   withEnv(async (env) => {
+    env.childEnv.HUNT_MAX_SEND_BACKS = "0";
     const crew = startCrew(env);
     assert.equal(await crew.exited, 0, crew.output());
     assertRejectedAtGate4(env);
@@ -311,6 +319,7 @@ test("--real runs one mutant through the real Hunter and Auditor", { timeout: 12
 
 test("--real survives a SIGKILL during the audit without repeating the Hunter", { timeout: 120_000 }, () =>
   withEnv(async (env) => {
+    env.childEnv.HUNT_MAX_SEND_BACKS = "0";
     const first = startCrew(env);
     await waitMidSuite(env, first);
     first.child.kill("SIGKILL");

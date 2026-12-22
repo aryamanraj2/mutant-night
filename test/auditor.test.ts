@@ -89,7 +89,7 @@ async function setup(root: string, overrides: Partial<AuditorDeps> = {}): Promis
     store.transition(enqueued.key, status);
   }
   const wt = await ensureWorktree(repoDir, worktreesDir, enqueued.key, commit, true);
-  const deps: AuditorDeps = { store, log, repoDir, worktreesDir, testCommand: SUITE, ...overrides };
+  const deps: AuditorDeps = { store, log, repoDir, worktreesDir, testCommand: SUITE, maxSendBacks: 0, ...overrides };
   return { root, repoDir, worktreesDir, commit, mutant: enqueued, wt, deps, logDir };
 }
 
@@ -414,6 +414,30 @@ test("runGates: a mutant that is not auditing is skipped without side effects", 
     assert.equal(env.deps.store.history(env.mutant.key).at(-1)?.reason, "earlier");
     assert.equal(logTypes(env).length, 0);
   });
+});
+
+test("runGates: a gate 4 failure is sent back twice and rejected the third time", async () => {
+  await withEnv(
+    async (env) => {
+      writeTest(env, "same.test.js", SAME_AS_BASE_TEST);
+      const { key } = env.mutant;
+      for (const round of [1, 2]) {
+        const outcome = await runGates(env.deps, key);
+        assert.equal(outcome.verdict, "sent-back");
+        assert.match((outcome as { reason: string }).reason, /^gate 4: /);
+        assert.equal(statusOf(env), "hunting");
+        assert.equal(env.deps.store.sendBacks(key), round);
+        env.deps.store.transition(key, "auditing");
+      }
+      assert.equal((await runGates(env.deps, key)).verdict, "rejected");
+      assert.equal(statusOf(env), "rejected");
+      assert.deepEqual(
+        logTypes(env).filter((t) => t === "audit.sent_back" || t === "audit.rejected"),
+        ["audit.sent_back", "audit.sent_back", "audit.rejected"],
+      );
+    },
+    { maxSendBacks: undefined }, // the default
+  );
 });
 
 test("runGates: an unknown mutant key throws", async () => {

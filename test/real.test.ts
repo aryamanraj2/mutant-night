@@ -61,6 +61,7 @@ test("realConfigFromEnv: happy path with defaults", () =>
       baseModel: undefined,
       tirionTimeoutSec: 600,
       maxAttempts: 3,
+      maxSendBacks: 2,
       testTimeoutMs: 300000,
       baseBranch: "master",
       sonarProjectKey: "aryamanraj2_picomatch",
@@ -179,6 +180,20 @@ test("realConfigFromEnv: no error message contains the token value", () =>
     for (const extra of broken) {
       const errors = expectErrors({ ...baseEnv(dir), ...extra });
       assert.ok(errors.every((e) => !e.includes(TOKEN)), errors.join("\n"));
+    }
+  }));
+
+test("realConfigFromEnv: HUNT_MAX_SEND_BACKS is an integer from 0 to 5", () =>
+  withDir((dir) => {
+    for (const good of ["0", "5"]) {
+      const result = realConfigFromEnv({ ...baseEnv(dir), HUNT_MAX_SEND_BACKS: good }, "/runs");
+      assert.ok(result.ok);
+      assert.equal(result.config.maxSendBacks, Number(good));
+    }
+    for (const bad of ["6", "-1", "1.5", "abc"]) {
+      const errors = expectErrors({ ...baseEnv(dir), HUNT_MAX_SEND_BACKS: bad });
+      assert.equal(errors.length, 1, bad);
+      assert.ok(errors[0].startsWith("HUNT_MAX_SEND_BACKS"), errors[0]);
     }
   }));
 

@@ -41,7 +41,7 @@ function report(over: Partial<ReportData> = {}): ReportData {
       { key: "j", short: "jjjjjjjj", gate: 2, reason: "r", at: "2026-12-20T01:00:00.000Z" },
     ],
     needsYou: [],
-    night: { chaosKills: 3, restarts: 3, resumes: 3, orphansKilled: 1, repeatedSteps: 0, ended: null },
+    night: { chaosKills: 3, restarts: 3, resumes: 3, orphansKilled: 1, repeatedSteps: 0, sentBack: 0, ended: null },
     timeline: Array.from({ length: 300 }, () => ({ ts: "t", agent: "a", type: "x", message: "m" })),
     log: { ok: true, events: 42, head: "0123456789abcdef", error: null },
     ...over,

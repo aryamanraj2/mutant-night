@@ -278,9 +278,13 @@ log.close();
 store.close();
 `;
 
-function runCrewProcess(dir: string, crashIn: string): Promise<{ code: number | null; signal: NodeJS.Signals | null }> {
+function runCrewProcess(
+  dir: string,
+  crashIn: string,
+  script = CREW_SCRIPT,
+): Promise<{ code: number | null; signal: NodeJS.Signals | null }> {
   const root = pathToFileURL(`${path.resolve(import.meta.dirname, "..")}/`).href;
-  const child = spawn(process.execPath, ["--input-type=module", "-e", CREW_SCRIPT], {
+  const child = spawn(process.execPath, ["--input-type=module", "-e", script], {
     env: { ...process.env, MN_ROOT: root, MN_DIR: dir, MN_CRASH: crashIn },
     stdio: ["ignore", "ignore", "inherit"],
   });
@@ -347,6 +351,148 @@ async function waitForFirstHunt(dir: string, deadline: number): Promise<void> {
     assert.ok(Date.now() < deadline, "timed out waiting for the first audit to start");
     await new Promise((resolve) => setTimeout(resolve, 25));
   }
+}
+
+test("a sent-back mutant goes hunt, audit, handoff, hunt, audit", () =>
+  withDir(async (dir) => {
+    const store = openStore(path.join(dir, "state.db"));
+    const log = openRunLog(dir);
+    try {
+      seedFakeMutants(store, log, 1);
+      await runCrew({ store, log, runsDir: dir, agents: fakeAgents(store, log, { stepMs: 0, sendBackEvery: 1 }) });
+      assert.equal(store.countByStatus().accepted, 1);
+    } finally {
+      log.close();
+      store.close();
+    }
+    const steps = readEvents(dir)
+      .filter((e) => ["hunt.done", "audit.sent_back", "audit.accepted", "handoff"].includes(e.type))
+      .map((e) => (e.type === "handoff" ? `${e.data.from}>${e.data.to}` : e.type));
+    assert.deepEqual(steps, [
+      "hunt.done",
+      "hunter>auditor",
+      "audit.sent_back",
+      "auditor>hunter",
+      "hunt.done",
+      "hunter>auditor",
+      "audit.accepted",
+      "auditor>reporter",
+    ]);
+  }));
+
+test("runCrew throws when a finished workflow leaves the mutant unfinished", () =>
+  withDir(async (dir) => {
+    const store = openStore(path.join(dir, "state.db"));
+    const log = openRunLog(dir);
+    try {
+      seedFakeMutants(store, log, 1);
+      const agents = {
+        hunt: async () => ({ kind: "auditing" }),
+        audit: async () => ({ verdict: "skipped" }),
+      };
+      await assert.rejects(runCrew({ store, log, runsDir: dir, agents }), /is not terminal/);
+    } finally {
+      log.close();
+      store.close();
+    }
+  }));
+
+test("main rejects a bad FAKE_SEND_BACK_EVERY with 2", () =>
+  withDir(async (dir) => {
+    for (const every of ["0", "-1", "x"]) {
+      const code = await main([], { ...process.env, NIGHT_RUNS_DIR: dir, FAKE_SEND_BACK_EVERY: every });
+      assert.equal(code, 2, every);
+    }
+    assert.equal(fs.existsSync(path.join(dir, "events.jsonl")), false);
+  }));
+
+test("main passes FAKE_SEND_BACK_EVERY to the fake crew", () =>
+  withDir(async (dir) => {
+    // The fake mutants are on consecutive lines: every one is a multiple of 1.
+    const code = await main(["--seed-fake", "2"], {
+      ...process.env,
+      NIGHT_RUNS_DIR: dir,
+      FAKE_STEP_MS: "0",
+      REPORT_AT_END: "0",
+      FAKE_SEND_BACK_EVERY: "1",
+    });
+    assert.equal(code, 0);
+    assert.equal(readEvents(dir).filter((e) => e.type === "audit.sent_back").length, 2);
+  }));
+
+// One fake mutant that is sent back once; MN_CRASH names the moment the process SIGKILLs itself.
+const SEND_BACK_SCRIPT = `
+import path from "node:path";
+const load = (file) => import(new URL(file, process.env.MN_ROOT).href);
+const { fakeAgents, seedFakeMutants } = await load("src/agents/fake.ts");
+const { openRunLog } = await load("src/log/runlog.ts");
+const { openStore } = await load("src/store/db.ts");
+const { runCrew } = await load("src/workflow/night.ts");
+const dir = process.env.MN_DIR;
+const store = openStore(path.join(dir, "state.db"));
+const log = openRunLog(dir);
+const crashAt = async (moment) => {
+  if (process.env.MN_CRASH === moment) {
+    process.kill(process.pid, "SIGKILL");
+    await new Promise(() => {});
+  }
+};
+const sendBack = store.sendBack.bind(store);
+store.sendBack = (key, reason) => {
+  const row = sendBack(key, reason);
+  if (process.env.MN_CRASH === "after sendBack") process.kill(process.pid, "SIGKILL");
+  return row;
+};
+const fake = fakeAgents(store, log, { stepMs: 0, sendBackEvery: 1 });
+const agents = {
+  async hunt(key) {
+    log.append("hunter", "hunt.called", "hunt called", { key });
+    if (store.sendBacks(key) > 0) await crashAt("second hunt");
+    return fake.hunt(key);
+  },
+  async audit(key) {
+    log.append("auditor", "audit.called", "audit called", { key });
+    if (store.sendBacks(key) > 0 && store.get(key).status === "auditing") await crashAt("second audit");
+    return fake.audit(key);
+  },
+};
+if (store.nextUnfinished() === undefined) seedFakeMutants(store, log, 1);
+await runCrew({ store, log, runsDir: dir, agents });
+log.close();
+store.close();
+`;
+
+// The call counts show that no finished step ran again: only the interrupted one is called twice.
+const SEND_BACK_CRASHES = [
+  { moment: "second hunt", hunts: 3, audits: 2 },
+  { moment: "second audit", hunts: 2, audits: 3 },
+  { moment: "after sendBack", hunts: 2, audits: 3 },
+];
+
+for (const { moment, hunts, audits } of SEND_BACK_CRASHES) {
+  test(`send-back loop: a SIGKILL at "${moment}" still accepts the unit once`, { timeout: 60_000 }, () =>
+    withDir(async (dir) => {
+      assert.equal((await runCrewProcess(dir, moment, SEND_BACK_SCRIPT)).signal, "SIGKILL");
+      assert.equal((await runCrewProcess(dir, "", SEND_BACK_SCRIPT)).code, 0);
+
+      const events = readEvents(dir);
+      const count = (type: string) => events.filter((e) => e.type === type).length;
+      assert.equal(count("audit.sent_back"), 1);
+      assert.equal(count("audit.accepted"), 1);
+      assert.equal(count("hunt.done"), 2);
+      assert.equal(count("hunt.called"), hunts);
+      assert.equal(count("audit.called"), audits);
+      const store = openStore(path.join(dir, "state.db"));
+      try {
+        const [row] = store.all();
+        assert.equal(row.status, "accepted");
+        assert.equal(row.attempts, 2);
+        assert.equal(store.sendBacks(row.key), 1);
+      } finally {
+        store.close();
+      }
+      assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
+    }));
 }
 
 test("a SIGKILL mid-run resumes without repeating finished work", { timeout: 60_000 }, () =>

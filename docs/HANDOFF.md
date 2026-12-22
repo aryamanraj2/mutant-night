@@ -1,33 +1,29 @@
-# Orchestrator handoff (Tue Dec 22, 17:03 IST)
+# Orchestrator handoff (Tue Dec 22, 18:30 IST)
 
 You are the orchestrator for Mutant Night (Night Shift hackathon). Read CLAUDE.md fully, then docs/STATUS.md, then this file. Tirion writes all product code; you write only in `docs/`. **Submission deadline: Wed Dec 23, 11:59 PM IST.** We do not have a 6-hour run or a video yet, and we cannot qualify without both.
 
 ## What Aryaman decided
-- Build the Omega changes one at a time, each by Tirion on Sonnet 5.6, before night2: second chances (done, see State), **auto-merge, Coach, memory**. Aryaman said not to worry about the time.
-- PR #21 to #23 were merged by the orchestrator once its own checks, CI and the SonarCloud gate were green (Aryaman asked for #21 directly; the plan to do the same for the rest was put to them and not objected to).
+- Build the Omega changes one at a time, each by Tirion on Sonnet 5.6, before night2: second chances, auto-merge, Coach, memory. All four are merged.
+- The orchestrator merges a PR itself once its own checks, CI and the SonarCloud gate are green on that exact commit (Aryaman asked for this).
 - Aryaman's friend designs the morning report. Do not build the report or the voice note. Tirion's half-finished work from prompts 23 and 24 is uncommitted in `~/mn-report` and `~/mn-voice`; leave it there.
 - Aryaman was annoyed once when a build was started from a question. If a message is a question or an idea, answer it; start new kinds of work only after a clear yes.
 - Replies: short, plain English, no jargon. Verdict, next step, what they must do by hand.
 
-## State
-- Main has PR #19 to #23. 304 tests, 98.7% coverage.
+## State (Tue Dec 22, 18:30)
+- Main has PR #19 to #27. 350 tests, 98.8% coverage. No run and no build is active.
 - #21: closing the terminal or killing the watchdog stops the old crew; one watchdog and one crew per runs dir (SQLite locks).
 - #22: Omega's tool journal is keyed by the mutant alone; Tirion, Stryker and the target's tests no longer see our tokens (`src/agents/child-env.ts`).
-- #23: the Auditor sends a failed test back to the Hunter with the reason (`HUNT_MAX_SEND_BACKS`, default 2), including failed SonarQube conditions and issues. It is an Omega loop edge, `audit` back to `hunt`. A SonarQube timeout still rejects.
-- All three were tested only with the fake crew and fakes of GitHub and SonarQube. **None has run with the real Tirion, fork and SonarQube.**
+- #23: second chances. The Auditor sends a failed test back to the Hunter with the reason (`HUNT_MAX_SEND_BACKS`, default 2), including failed SonarQube conditions and issues. A SonarQube timeout still rejects.
+- #24: auto-merge (`AUTO_MERGE=1`). Squash-merges into the fork's master after SonarQube passed that exact commit. Every test goes in its own new file. A PR that already conflicts cannot be analysed and is rejected; if only the merge fails, the mutant stays accepted.
+- #25: the Coach (`COACH=1`), an Omega agent whose model is Tirion on the Hunter's profile. Also fixed relative runs dirs, which had stopped Tirion from starting.
+- #26: the Coach's memory (`lessons.db` in the runs dir, Omega's `SqliteMemoryStore`).
+- #27: `.env.example` and README match the code. The README results table is still TBD.
+- **None of #21 to #26 has run in a full real run** (real Tirion, fork and SonarQube together). Only the Coach and its memory had live calls on real mutants. Auto-merge has never done a real merge.
 - night1 (Dec 22, 13:17 to 14:54) was stopped: 0 accepted. Cause: mostly the Hunter's model (`gpt-6-luna` 2 of 6, Sonnet 5.6 6 of 6 on the same mutants), plus a SonarCloud Automatic Analysis outage. The fork now scans from its own GitHub Actions workflow (`sonar.yml`), and Automatic Analysis is off.
-- No run and no build is active.
+- Scratch tests against the fork clone: the Coach's `input` makes a worktree, which resets an existing local `mutant/<key>` branch to the base commit. Use a mutant without a branch, or a copy of the clone.
 
 ## Do next, in order
-1. **Auto-merge (prompt 28).** After gate 6 passes, merge the fork PR. Plain code in `src/agents/gate6.ts`; Omega adds nothing here.
-   - Merge into the **fork's master**, not a `night/<date>` branch. SonarQube Cloud's free plan is reported to analyse only PRs into main (branch analysis on main only is confirmed in their docs; the PR part comes from the research agent).
-   - `gh pr merge <n> --repo <fork> --squash --match-head-commit <sha>`, only for `githubRepo`, only after gate OK on that exact commit. Never upstream.
-   - Crash safe: after a SIGKILL between the merge and the store write, find the PR already merged and carry on. Decide where "merged" is stored.
-   - Every mutant branch starts at `b99e160`, so tests added to the same file will conflict. A conflict is not a rejection: keep the mutant accepted, leave the PR open and log it. Consider telling the Hunter to put each test in its own new file.
-2. **Coach (prompt 29).** A real Omega agent with a model, as an `agentStep` inside the loop: it reads the rejection and writes a short brief for the next hunt. Advisory only; it never touches the verdict. If the model fails, use the raw reason (`onError`). Register it with `agents: [...]` on the runner. First find a working model: Bedrock Nova was out of daily tokens on Dec 21. A tested toy version is `/private/tmp/claude-501/s/227130656100/scratchpad/omega-research/coach.mjs` (scratch, may be gone).
-3. **Memory (prompt 30), the first to cut.** `SqliteMemoryStore` from omega-core: write a lesson when a mutant finishes, let the Coach read it. A second `put` with the same id returned two hits in a test, so check before writing.
-4. **Small Tirion task:** add `HUNT_MAX_SEND_BACKS`, `FAKE_SEND_BACK_EVERY`, `FI_API_KEY`, `FI_SECRET_KEY`, `FI_PROJECT_NAME` to `.env.example`, fix `AWS_REGION` there (us-east-2), and make the README match the code: second chances, prompts 01 to NN, the Hunter's model and profile.
-   - `roles.ts` lists the tools `sabotage` and `report`, which are never registered, and the agents' `instructions` are never used. An Omega judge could notice. Fix it with the Coach.
+Steps 1 to 4 (auto-merge, Coach, memory, settings and README) are done. **Aryaman asked to stop here: ask before step 5 and before step 6.**
 5. **Short real test** (30 to 60 minutes) on updated main, in its own runs dir, with `AUTO_MERGE=1 COACH=1` and `TARGET_FILE=lib/picomatch.js`: a mutant whose test is already merged conflicts in a later run, so night2 needs `lib/parse.js` untouched. Must show: accepted tests, gate 6 working on a mutant branch, at least one send-back, a merge, and the terminal closed once while Tirion is mid-task, then a restart that resumes.
 6. **night2, the 6-hour run.** Aryaman first uses their Claude usage reset, because the Hunter runs on the Claude plan. Mac on power, lid open. Section below.
 7. After night2: `node bin/verify-log.ts`, every kill resumed, each mutant accepted once, no leftover processes, anchor head matches. Commit `events.jsonl`, `night-shift.log`, `morning-report.html` to `runs/night2/`. README results table (still TBD). Demo video from `docs/DEMO.md` (update it: second chances, close the terminal instead of `kill -9`). Drafts for the feedback form and the X and LinkedIn posts. Then `gh workflow enable test.yml --repo aryamanraj2/picomatch`.

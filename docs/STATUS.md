@@ -53,7 +53,7 @@ Wave 5 (15 and 18 in parallel, no shared files; 17 after 15 merges):
 - [x] 28 Auto-merge (Tirion on Sonnet 5.6): with `AUTO_MERGE=1` the fork's PR is squash-merged into master after SonarQube passed that exact commit; each test goes in its own new file, checked by gate 1; merged or closed PRs are not reused (308 tests, crash test 3/3; PR #24 merged: CI green, gate OK, new-code coverage 99.3%, 0 issues, 0 hotspots). Not yet tried with a real merge
 - [x] 29 Coach (Tirion on Sonnet 5.6): with `COACH=1` an Omega agent turns each rejection into short advice for the next hunt; its model is Tirion on the Hunter's profile; advice only, raw reason if it fails. 29b gave it the source around the mutant, 29c fixed relative runs dirs, which had broken the Hunter too (337 tests, PR #25 merged: CI green, gate OK, 0 issues, 0 hotspots; live brief on a real mutant)
 - [x] 30 Memory for the Coach (Tirion on Sonnet 5.6): one lesson per finished, sent-back mutant in Omega's `SqliteMemoryStore` (`lessons.db`), the 3 closest go into the Coach's input; a memory failure costs nothing else (350 tests, crash tests 3/3, 19 chaos kills by hand; PR #26 merged: CI green, gate OK, new-code coverage 99.2%, 0 issues, 0 hotspots; live brief on two real mutants)
-- [ ] 31 Settings example and README match the code
+- [x] 31 Settings example and README match the code (Tirion on Sonnet 5.6; PR #27 merged: CI green, gate OK, 0 issues)
 - [ ] Short real test of 21 to 30 before night2
 - [ ] night2: 6 hours, Hunter on `claude-plan` / `claude-sonnet-5-6`
 - [ ] Backup 6-hour run if needed

@@ -3,7 +3,7 @@
 Owned by the orchestrator. Commands run in your own terminal (no `!` prefix). Secrets stay in `.env` and `~/.aws`; never paste them into chat.
 
 Run files live outside the repo and outside any scratchpad (a reboot clears those):
-- `~/nightshift-runs/env.sh`: sources `.env` and sets the target variables (picomatch fork, `REPORT_AT_END=1`). The Hunter runs Tirion on `chatgpt` / `gpt-6-luna` (ChatGPT Go plan), so runs do not use the Claude plan.
+- `~/nightshift-runs/env.sh`: sources `.env` and sets the target variables (picomatch fork, `REPORT_AT_END=1`). It still sets the Hunter to `chatgpt` / `gpt-6-luna`; the commands in HANDOFF.md override that with `claude-plan` / `claude-sonnet-5-6`, so runs now use the Claude plan.
 - `~/nightshift-runs/cache/`: cached Stryker reports for picomatch `b99e160`: `lib/picomatch.js` (238 mutants, 69 survived) and `lib/parse.js` (2023 mutants, 505 survived).
 
 ## A. Before every run

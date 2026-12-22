@@ -30,6 +30,7 @@ export function renderTerminal(data: ReportData): string {
     `Auditor rejections: ${data.rejections.length}`,
     `Sent back to the Hunter: ${n.sentBack}`,
     `Briefs from the Coach: ${n.coached}`,
+    `Lessons the Coach saved: ${n.lessons}`,
     `Merged after the quality gate passed: ${n.merged}`,
     logLine(data),
   ];

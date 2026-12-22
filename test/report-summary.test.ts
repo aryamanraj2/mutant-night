@@ -30,7 +30,7 @@ function report(over: Partial<ReportData> = {}): ReportData {
     accepted: [],
     rejections: [],
     needsYou: [],
-    night: { chaosKills: 0, restarts: 0, resumes: 0, orphansKilled: 0, repeatedSteps: 0, sentBack: 0, coached: 0, merged: 0, ended: null },
+    night: { chaosKills: 0, restarts: 0, resumes: 0, orphansKilled: 0, repeatedSteps: 0, sentBack: 0, coached: 0, lessons: 0, merged: 0, ended: null },
     timeline: [],
     log: { ok: true, events: 3, head: "0123456789abcdef0123", error: null },
     ...over,
@@ -75,7 +75,7 @@ function busyNight(): ReportData {
         attempts: 3,
       },
     ],
-    night: { chaosKills: 4, restarts: 0, resumes: 4, orphansKilled: 1, repeatedSteps: 1, sentBack: 0, coached: 0, merged: 0, ended: "watchdog.done" },
+    night: { chaosKills: 4, restarts: 0, resumes: 4, orphansKilled: 1, repeatedSteps: 1, sentBack: 0, coached: 0, lessons: 0, merged: 0, ended: "watchdog.done" },
   });
 }
 

@@ -1,8 +1,11 @@
+import path from "node:path";
 import { setTimeout as sleep } from "node:timers/promises";
 import type { MutantInput, Store } from "../store/db.ts";
 import type { RunLog } from "../log/runlog.ts";
 import type { UnitAgents } from "../workflow/night.ts";
 import { COACH_MODEL_ID, coachInput, logBrief } from "./coach.ts";
+import { lessonsFor } from "./lessons.ts";
+import type { LessonDeps } from "./lessons.ts";
 
 export const FAKE_BRIEF = "Call the function with an empty input and assert the exact result.";
 
@@ -11,7 +14,11 @@ export interface FakeOptions {
   /** Every mutant whose line is a multiple of this is sent back once by the fake Auditor. */
   sendBackEvery?: number;
   coach?: boolean;
+  /** Where the fake Coach keeps its lessons; without it, it works without memory. */
+  runsDir?: string;
 }
+
+const FAKE_ACCEPTED_DIFF = "@@ -0,0 +1 @@\n+assert.equal(fake(''), 0);\n";
 
 function sendsBack(line: number, opts: FakeOptions): boolean {
   return opts.sendBackEvery !== undefined && line % opts.sendBackEvery === 0;
@@ -21,12 +28,16 @@ export function fakeAgents(store: Store, log: RunLog, opts: FakeOptions): UnitAg
   return {
     hunt: (key, brief) => fakeHunt(store, log, key, opts, brief),
     audit: (key) => fakeAudit(store, log, key, opts),
-    ...(opts.coach === true ? { coach: fakeCoach(store, log) } : {}),
+    ...(opts.coach === true ? { coach: fakeCoach(store, log, opts.runsDir) } : {}),
   };
 }
 
 /** Answers with a fixed text and starts no process. */
-function fakeCoach(store: Store, log: RunLog): NonNullable<UnitAgents["coach"]> {
+function fakeCoach(store: Store, log: RunLog, runsDir?: string): NonNullable<UnitAgents["coach"]> {
+  const lessonDeps: LessonDeps | undefined =
+    runsDir === undefined
+      ? undefined
+      : { store, log, dbPath: path.join(runsDir, "lessons.db"), acceptedDiff: async () => FAKE_ACCEPTED_DIFF };
   return {
     provider: (key) => ({
       id: COACH_MODEL_ID,
@@ -38,7 +49,8 @@ function fakeCoach(store: Store, log: RunLog): NonNullable<UnitAgents["coach"]> 
     }),
     input: async (key) => {
       const mutant = requireMutant(store, key);
-      return coachInput(mutant, mutant.reason ?? "", "fake rejected test", "fake source line");
+      const lessons = lessonDeps === undefined ? [] : await lessonsFor(lessonDeps, mutant);
+      return coachInput(mutant, mutant.reason ?? "", "fake rejected test", "fake source line", lessons);
     },
   };
 }

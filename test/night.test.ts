@@ -7,6 +7,8 @@ import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 
+import { SqliteMemoryStore } from "@future-agi/omega-core";
+
 import { main } from "../bin/night-shift.ts";
 import { FAKE_BRIEF, fakeAgents, fakeMutantInput, seedFakeMutants } from "../src/agents/fake.ts";
 import { openRunLog, verifyFile } from "../src/log/runlog.ts";
@@ -595,6 +597,58 @@ for (const { moment, modelCalls } of COACH_CRASHES) {
       assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
     }));
 }
+
+// Two fake mutants, both sent back, with the Coach's memory on. MN_CRASH="lesson" kills between a lesson's put and its log line.
+const LESSON_SCRIPT = `
+import path from "node:path";
+const load = (file) => import(new URL(file, process.env.MN_ROOT).href);
+const { fakeAgents, seedFakeMutants } = await load("src/agents/fake.ts");
+const { openRunLog } = await load("src/log/runlog.ts");
+const { openStore } = await load("src/store/db.ts");
+const { runCrew } = await load("src/workflow/night.ts");
+const dir = process.env.MN_DIR;
+const store = openStore(path.join(dir, "state.db"));
+const real = openRunLog(dir);
+const log = {
+  ...real,
+  append(agent, type, message, data) {
+    if (type === "coach.lesson" && process.env.MN_CRASH === "lesson") {
+      process.kill(process.pid, "SIGKILL");
+      for (;;);
+    }
+    return real.append(agent, type, message, data);
+  },
+};
+const agents = fakeAgents(store, log, { stepMs: 0, sendBackEvery: 1, coach: true, runsDir: dir });
+if (store.nextUnfinished() === undefined) seedFakeMutants(store, log, 2);
+await runCrew({ store, log, runsDir: dir, agents });
+log.close();
+store.close();
+`;
+
+test("a SIGKILL between a lesson and its log line keeps one lesson per key", { timeout: 60_000 }, () =>
+  withDir(async (dir) => {
+    assert.equal((await runCrewProcess(dir, "lesson", LESSON_SCRIPT)).signal, "SIGKILL");
+    assert.equal((await runCrewProcess(dir, "", LESSON_SCRIPT)).code, 0);
+
+    const events = readEvents(dir);
+    const accepted = events.filter((e) => e.type === "audit.accepted").map((e) => e.data.key);
+    assert.equal(accepted.length, 2);
+    assert.equal(new Set(accepted).size, 2);
+    assert.equal(acceptedCount(dir), 2);
+    const memory = await SqliteMemoryStore.open(path.join(dir, "lessons.db"));
+    try {
+      // Only the first mutant's lesson: nothing recalls after the last one finishes.
+      const keys = (await memory.list("agent")).map((record) => record.metadata?.key);
+      assert.deepEqual(keys, [accepted[0]]);
+    } finally {
+      memory.close();
+    }
+    // The record was there after the restart, so it was not put, or logged, a second time.
+    assert.equal(events.filter((e) => e.type === "coach.lesson").length, 0);
+    assert.equal(events.filter((e) => e.type === "coach.lessons_skipped").length, 0);
+    assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
+  }));
 
 test("runCrew throws when a finished workflow leaves the mutant unfinished", () =>
   withDir(async (dir) => {

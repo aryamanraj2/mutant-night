@@ -5,6 +5,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
+import { SqliteMemoryStore } from "@future-agi/omega-core";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
@@ -383,6 +384,14 @@ test("chaos with send-backs and the Coach: every unit is accepted once and the l
   withDir(async (dir) => {
     const events = await chaosWithSendBacks(dir, { FAKE_COACH: "1" });
     assert.ok(ofType(events, "coach.brief").length > 0);
+    const memory = await SqliteMemoryStore.open(path.join(dir, "lessons.db"));
+    try {
+      const keys = (await memory.list("agent")).map((record) => record.metadata?.key);
+      assert.ok(keys.length > 0);
+      assert.equal(new Set(keys).size, keys.length, "one lesson per key");
+    } finally {
+      memory.close();
+    }
   }));
 
 test("the kill counter continues from a runs dir that already has chaos kills", { timeout: 120_000 }, () =>

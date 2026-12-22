@@ -10,10 +10,12 @@ import { openRunLog } from "../src/log/runlog.ts";
 import type { RunLog } from "../src/log/runlog.ts";
 import { openStore } from "../src/store/db.ts";
 import type { Store } from "../src/store/db.ts";
+import { acquireLock } from "../src/store/lock.ts";
 import { runCrew } from "../src/workflow/night.ts";
 import type { UnitAgents } from "../src/workflow/night.ts";
 
 const USAGE = "usage: night-shift [--seed-fake <n>] [--real] [--max-units <n>]";
+const CREW_LOCK_WAIT_MS = 15_000;
 
 interface Options {
   seed: number | undefined;
@@ -112,7 +114,31 @@ async function runFake(
   return await crewRun(store, log, runsDir, fakeAgents(store, log, { stepMs }), options.maxUnits);
 }
 
-export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<number> {
+// Opens the store and the log, runs the crew and closes both. The caller holds crew.lock.
+async function runInDir(
+  runsDir: string,
+  options: Options,
+  config: RealConfig | undefined,
+  stepMs: number,
+): Promise<number> {
+  const store = openStore(path.join(runsDir, "state.db"));
+  const log = openRunLog(runsDir);
+  try {
+    if (config !== undefined) {
+      return await runReal(store, log, runsDir, config, options.maxUnits);
+    }
+    return await runFake(store, log, runsDir, options, stepMs);
+  } finally {
+    log.close();
+    store.close();
+  }
+}
+
+export async function main(
+  argv: string[],
+  env: NodeJS.ProcessEnv,
+  lockWaitMs: number = CREW_LOCK_WAIT_MS,
+): Promise<number> {
   const options = parseOptions(argv);
   if (options === undefined) {
     console.error(USAGE);
@@ -131,19 +157,47 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
     config = parsed.config;
   }
   mkdirSync(runsDir, { recursive: true });
-  const store = openStore(path.join(runsDir, "state.db"));
-  const log = openRunLog(runsDir);
+  // Taken before the log is opened: opening it can already write.
+  const lock = acquireLock(path.join(runsDir, "crew.lock"), lockWaitMs);
+  if (lock === undefined) {
+    console.error(`another crew is running in ${runsDir}`);
+    return 1; // not 2: the watchdog treats 2 as bad arguments and ends the night
+  }
   try {
-    if (config !== undefined) {
-      return await runReal(store, log, runsDir, config, options.maxUnits);
-    }
-    return await runFake(store, log, runsDir, options, Number(env.FAKE_STEP_MS ?? "0"));
+    return await runInDir(runsDir, options, config, Number(env.FAKE_STEP_MS ?? "0"));
   } finally {
-    log.close();
-    store.close();
+    lock.release();
   }
 }
 
+// The watchdog leads this crew over an IPC channel. When it dies, however it dies, so does the crew:
+// resuming after a SIGKILL is what the run is built for, so nothing is cleaned up.
+function killOwnGroup(): void {
+  try {
+    process.kill(-process.pid, "SIGKILL");
+  } catch (err) {
+    // This process does not lead a group: kill only itself.
+    if (!(err instanceof Error && "code" in err && err.code === "ESRCH")) {
+      throw err;
+    }
+    process.kill(process.pid, "SIGKILL");
+  }
+}
+
+function dieWithParent(): void {
+  if (process.send === undefined) {
+    return; // started without an IPC channel
+  }
+  if (!process.connected) {
+    killOwnGroup(); // the parent died while this process was still loading
+    return;
+  }
+  process.on("disconnect", killOwnGroup);
+  // After the listener, which refs the channel: a finished crew must still exit by itself.
+  process.channel?.unref();
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  dieWithParent();
   process.exitCode = await main(process.argv.slice(2), process.env);
 }

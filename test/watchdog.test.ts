@@ -8,10 +8,12 @@ import { test } from "node:test";
 import { setTimeout as sleep } from "node:timers/promises";
 import { fileURLToPath } from "node:url";
 
+import { main as crewMain } from "../bin/night-shift.ts";
 import { main, runWatchdog } from "../bin/watchdog.ts";
 import { openRunLog, verifyFile } from "../src/log/runlog.ts";
 import type { LogEvent } from "../src/log/runlog.ts";
 import { openStore } from "../src/store/db.ts";
+import { acquireLock } from "../src/store/lock.ts";
 
 async function withDir(fn: (dir: string) => Promise<void>): Promise<void> {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mn-"));
@@ -517,6 +519,204 @@ test("SIGINT to the watchdog stops the crew and exits 130", { timeout: 90_000 },
 
 test("SIGTERM to the watchdog stops the crew and exits 143", { timeout: 90_000 }, () =>
   withDir((dir) => stopWatchdogWith(dir, "SIGTERM", 143)));
+
+async function waitFor(done: () => boolean, what: string, ms = 60_000): Promise<void> {
+  const deadline = Date.now() + ms;
+  while (!done()) {
+    assert.ok(Date.now() < deadline, `timed out waiting for ${what}`);
+    await sleep(25);
+  }
+}
+
+function hasExited(child: ChildProcess): boolean {
+  return child.exitCode !== null || child.signalCode !== null;
+}
+
+function spawnWatchdog(dir: string): ChildProcess {
+  return spawn(process.execPath, [WATCHDOG_PATH, "--seed-fake", "6"], {
+    env: { ...process.env, NIGHT_RUNS_DIR: dir, FAKE_STEP_MS: "700", REPORT_AT_END: "0" },
+    stdio: "ignore",
+  });
+}
+
+// Kills a watchdog a test started, and its crew first: a broken crew would outlive its watchdog.
+function cleanUp(child: ChildProcess | undefined): void {
+  if (child === undefined || hasExited(child)) {
+    return;
+  }
+  const crew = crewPidOf(child.pid as number);
+  child.kill("SIGKILL");
+  if (crew !== undefined) {
+    killGroupIfAlive(crew);
+  }
+}
+
+// Every unit is accepted once; only the one that was in flight at the signal may be hunted twice.
+function assertNothingRepeated(events: LogEvent[]): void {
+  const resumedAt = events.findIndex((e) => e.type === "crew.resumed");
+  const before = events.slice(0, resumedAt);
+  const finished = new Set(ofType(before, "audit.accepted").map((e) => e.data.key));
+  const inFlight = ofType(before, "unit.started").find((e) => !finished.has(e.data.key))?.data.key;
+  const keys = new Set(ofType(events, "audit.accepted").map((e) => e.data.key));
+  assert.equal(keys.size, 6);
+  for (const key of keys) {
+    const mine = events.filter((e) => e.data.key === key);
+    assert.equal(ofType(mine, "audit.accepted").length, 1, `audit.accepted for ${String(key)}`);
+    const hunts = ofType(mine, "hunt.done").length;
+    assert.ok(hunts === 1 || (hunts === 2 && key === inFlight), `${hunts} hunt.done for ${String(key)}`);
+  }
+}
+
+// Signals a watchdog mid-job and starts another on the same runs dir at once.
+async function signalAndRestart(dir: string, signal: NodeJS.Signals): Promise<ChildExit> {
+  const first = spawnWatchdog(dir);
+  const firstExit = exitOf(first);
+  let second: ChildProcess | undefined;
+  let oldCrew: number | undefined;
+  try {
+    await waitFor(() => ofType(readEvents(dir), "audit.accepted").length >= 2, "2 accepted units");
+    oldCrew = await waitForCrewPid(first.pid as number);
+    const oldPid = oldCrew;
+    const sentAt = readEvents(dir).length;
+    first.kill(signal);
+    second = spawnWatchdog(dir);
+    const secondExit = exitOf(second);
+    await waitFor(() => ofType(readEvents(dir), "watchdog.started").length === 2, "the second night");
+    await waitFor(() => groupIsGone(oldPid), "the first crew to be gone", 2000);
+    await waitFor(() => hasExited(second as ChildProcess), "the second night to end");
+    assert.deepEqual(await secondExit, { code: 0, signal: null });
+    const events = readEvents(dir);
+    assert.ok(ofType(events.slice(sentAt), "crew.resumed").length >= 1, "no crew.resumed after the signal");
+    assertNothingRepeated(events);
+    assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
+    await waitFor(() => hasExited(first), "the first watchdog to exit");
+    return await firstExit;
+  } finally {
+    cleanUp(first);
+    cleanUp(second);
+    if (oldCrew !== undefined) {
+      killGroupIfAlive(oldCrew);
+    }
+  }
+}
+
+test("SIGHUP to the watchdog, then a restart at once: one crew, nothing repeated", { timeout: 120_000 }, () =>
+  withDir(async (dir) => {
+    assert.deepEqual(await signalAndRestart(dir, "SIGHUP"), { code: 129, signal: null });
+    const stops = ofType(readEvents(dir), "watchdog.stopped");
+    assert.equal(stops.length, 1);
+    assert.equal(stops[0].data.signal, "SIGHUP");
+  }));
+
+test("SIGKILL of the watchdog, then a restart at once: one crew, nothing repeated", { timeout: 120_000 }, () =>
+  withDir(async (dir) => {
+    assert.deepEqual(await signalAndRestart(dir, "SIGKILL"), { code: null, signal: "SIGKILL" });
+  }));
+
+function quietOptions(dir: string): Parameters<typeof runWatchdog>[0] {
+  return {
+    runsDir: dir,
+    crewArgs: ["--seed-fake", "1"],
+    env: { ...process.env, FAKE_STEP_MS: "0", REPORT_AT_END: "0" },
+    restartMs: 0,
+    maxRestarts: 0,
+    lockWaitMs: 200,
+  };
+}
+
+test("a second watchdog beside a live one exits 2 and leaves the log as it was", { timeout: 90_000 }, () =>
+  withDir(async (dir) => {
+    const first = spawn(process.execPath, [WATCHDOG_PATH, "--seed-fake", "1"], {
+      env: { ...process.env, NIGHT_RUNS_DIR: dir, FAKE_STEP_MS: "60000", REPORT_AT_END: "0" },
+      stdio: "ignore",
+    });
+    try {
+      // The hunt now sleeps for a minute, so nothing else writes to the log.
+      await waitFor(() => ofType(readEvents(dir), "unit.started").length === 1, "the unit to start");
+      const file = path.join(dir, "events.jsonl");
+      const before = fs.readFileSync(file);
+      const printed = await captureErrors(async () => {
+        assert.equal(await runWatchdog(quietOptions(dir)), 2);
+      });
+      assert.deepEqual(printed, [`another night is running in ${dir}`]);
+      assert.deepEqual(fs.readFileSync(file), before);
+      first.kill("SIGTERM");
+      await waitFor(() => hasExited(first), "the first watchdog to exit");
+    } finally {
+      cleanUp(first);
+    }
+  }));
+
+test("a watchdog exits 2 while a crew still holds crew.lock, and writes no log", () =>
+  withDir(async (dir) => {
+    const held = acquireLock(path.join(dir, "crew.lock"), 0);
+    assert.ok(held);
+    try {
+      await captureErrors(async () => {
+        assert.equal(await runWatchdog(quietOptions(dir)), 2);
+      });
+      assert.equal(fs.existsSync(path.join(dir, "events.jsonl")), false);
+    } finally {
+      held.release();
+    }
+    // The refused night kept no lock behind.
+    assert.equal(await runWatchdog(quietOptions(dir)), 0);
+  }));
+
+test("a crew started while another holds crew.lock returns 1 and writes nothing", () =>
+  withDir(async (dir) => {
+    const file = path.join(dir, "events.jsonl");
+    // An unfinished line, as a live writer leaves it mid-append: opening the log would rewrite it.
+    fs.writeFileSync(file, "{\"half");
+    const held = acquireLock(path.join(dir, "crew.lock"), 0);
+    assert.ok(held);
+    try {
+      const printed = await captureErrors(async () => {
+        const env = { ...process.env, NIGHT_RUNS_DIR: dir, FAKE_STEP_MS: "0" };
+        assert.equal(await crewMain(["--seed-fake", "1"], env, 100), 1);
+      });
+      assert.deepEqual(printed, [`another crew is running in ${dir}`]);
+      assert.equal(fs.readFileSync(file, "utf8"), "{\"half");
+      assert.equal(fs.existsSync(path.join(dir, "state.db")), false);
+    } finally {
+      held.release();
+    }
+  }));
+
+const CREW_PATH = fileURLToPath(new URL("../bin/night-shift.ts", import.meta.url));
+
+function spawnCrewWithChannel(dir: string, args: string[], stepMs: string): ChildProcess {
+  return spawn(process.execPath, [CREW_PATH, ...args], {
+    env: { ...process.env, NIGHT_RUNS_DIR: dir, FAKE_STEP_MS: stepMs },
+    stdio: ["ignore", "ignore", "ignore", "ipc"],
+  });
+}
+
+test("a crew with an IPC channel still exits by itself when the queue is empty", { timeout: 60_000 }, () =>
+  withDir(async (dir) => {
+    const child = spawnCrewWithChannel(dir, [], "0");
+    const exited = exitOf(child);
+    try {
+      await waitFor(() => hasExited(child), "the crew to exit", 30_000);
+      assert.deepEqual(await exited, { code: 0, signal: null });
+    } finally {
+      child.kill("SIGKILL");
+    }
+  }));
+
+test("a crew that leads no group kills only itself when the channel closes", { timeout: 60_000 }, () =>
+  withDir(async (dir) => {
+    const child = spawnCrewWithChannel(dir, ["--seed-fake", "1"], "60000");
+    const exited = exitOf(child);
+    try {
+      await waitFor(() => ofType(readEvents(dir), "unit.started").length === 1, "the unit to start");
+      child.disconnect();
+      await waitFor(() => hasExited(child), "the crew to die", 30_000);
+      assert.deepEqual(await exited, { code: null, signal: "SIGKILL" });
+    } finally {
+      child.kill("SIGKILL");
+    }
+  }));
 
 test("main turns chaos and the time limit on from the environment", () =>
   withDir(async (dir) => {

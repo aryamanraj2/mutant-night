@@ -15,3 +15,4 @@ reports/
 .omega/
 runs/journal.db
 runs/journal.db-*
+runs/**/*.lock

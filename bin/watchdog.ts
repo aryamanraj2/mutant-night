@@ -10,6 +10,8 @@ import { anchorBranch, startAnchoring } from "../src/log/anchor.ts";
 import type { AnchorResult } from "../src/log/anchor.ts";
 import { openRunLog } from "../src/log/runlog.ts";
 import type { LogEvent } from "../src/log/runlog.ts";
+import { acquireLock } from "../src/store/lock.ts";
+import type { RunLock } from "../src/store/lock.ts";
 
 export interface AnchorSettings {
   repoDir: string; // the git checkout whose remote receives the runs/<date> branch
@@ -27,6 +29,7 @@ export interface WatchdogOptions {
   chaos?: ChaosConfig; // Insomnia: SIGKILL the crew at random intervals
   deadlineMs?: number; // absolute epoch ms: stop the crew and end the night
   anchor?: AnchorSettings; // commit the run log's head hash to a runs/<date> branch and push it, on an interval
+  lockWaitMs?: number; // how long to wait for an earlier watchdog or crew on runsDir to be gone
 }
 
 interface CrewExit {
@@ -45,6 +48,7 @@ const MAX_NIGHT_HOURS = 600;
 const MS_PER_HOUR = 3_600_000;
 const MS_PER_MINUTE = 60_000;
 const MAX_ANCHOR_MINUTES = 120;
+const LOCK_WAIT_MS = 15_000;
 
 function decide(exit: CrewExit, restarts: number, maxRestarts: number): Decision {
   if (exit.signal === null && exit.code === 0) {
@@ -75,8 +79,8 @@ function logOnce(
 
 type Stop = "exited" | "chaos" | "deadline" | "signal";
 
-// Signals that end the night: Ctrl-C and `kill <watchdog pid>`.
-const STOP_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM"];
+// Signals that end the night: Ctrl-C, `kill <watchdog pid>` and a closed terminal.
+const STOP_SIGNALS: NodeJS.Signals[] = ["SIGINT", "SIGTERM", "SIGHUP"];
 
 interface CrewRun {
   exit: CrewExit;
@@ -103,7 +107,7 @@ interface Night {
   chaosKills: number;
   random: (() => number) | undefined;
   live: LiveCrew | undefined;
-  stopSignal: NodeJS.Signals | undefined; // set by the first SIGINT or SIGTERM
+  stopSignal: NodeJS.Signals | undefined; // set by the first stop signal
   wake: (() => void) | undefined; // ends the pause before a restart early
 }
 
@@ -119,7 +123,7 @@ function killGroup(pid: number, signal: NodeJS.Signals): void {
 }
 
 // Ends the night for this crew: disarm chaos, SIGTERM its group, SIGKILL after the grace period.
-// Used by the deadline and by SIGINT/SIGTERM sent to the watchdog.
+// Used by the deadline and by stop signals sent to the watchdog.
 function terminateCrew(pid: number, sup: Supervision, why: "deadline" | "signal"): void {
   clearTimeout(sup.chaosTimer);
   if (sup.stop !== "exited") {
@@ -166,9 +170,10 @@ function runCrewOnce(
 ): Promise<CrewRun> {
   const crewPath = fileURLToPath(new URL("./night-shift.ts", import.meta.url));
   // detached: the crew leads its own process group, so one kill takes its children too.
+  // ipc: the channel closes when the watchdog dies, and the crew kills itself then.
   const child = spawn(process.execPath, [crewPath, ...opts.crewArgs], {
     env: { ...opts.env, NIGHT_RUNS_DIR: opts.runsDir },
-    stdio: "inherit",
+    stdio: ["inherit", "inherit", "inherit", "ipc"],
     detached: true,
   });
   const startedAt = Date.now();
@@ -377,7 +382,37 @@ function startAnchor(opts: WatchdogOptions): { stop: () => Promise<void> } | und
   return startAnchoring(anchorOpts, intervalMs, printAnchor);
 }
 
+// Makes this the only night on runsDir: holds watchdog.lock, and waits for crew.lock to be free so a
+// crew that is still dying is gone. Undefined when either stays held.
+function lockNight(runsDir: string, waitMs: number): RunLock | undefined {
+  mkdirSync(runsDir, { recursive: true });
+  const lock = acquireLock(path.join(runsDir, "watchdog.lock"), waitMs);
+  if (lock === undefined) {
+    return undefined;
+  }
+  const crew = acquireLock(path.join(runsDir, "crew.lock"), waitMs);
+  if (crew === undefined) {
+    lock.release();
+    return undefined;
+  }
+  crew.release();
+  return lock;
+}
+
 export async function runWatchdog(opts: WatchdogOptions): Promise<number> {
+  const lock = lockNight(opts.runsDir, opts.lockWaitMs ?? LOCK_WAIT_MS);
+  if (lock === undefined) {
+    console.error(`another night is running in ${opts.runsDir}`);
+    return 2;
+  }
+  try {
+    return await runLockedNight(opts);
+  } finally {
+    lock.release();
+  }
+}
+
+async function runLockedNight(opts: WatchdogOptions): Promise<number> {
   const night: Night = {
     restarts: 0,
     chaosKills: countChaosKills(opts.runsDir),
@@ -402,7 +437,7 @@ export async function runWatchdog(opts: WatchdogOptions): Promise<number> {
     anchoring = startAnchor(opts);
     return await superviseNight(opts, night);
   } finally {
-    // The last anchor runs after the report is written, and also after a SIGINT/SIGTERM stop.
+    // The last anchor runs after the report is written, and also after a stop signal.
     await anchoring?.stop();
     for (const signal of STOP_SIGNALS) {
       process.off(signal, handler);
@@ -516,6 +551,17 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
   return runWatchdog({ runsDir, crewArgs: argv, env, restartMs, maxRestarts, ...night.settings });
 }
 
+// A closed terminal makes writes fail; the watchdog must live on to stop the crew and log it.
+function ignoreClosedTerminal(stream: NodeJS.WriteStream): void {
+  stream.on("error", (err: NodeJS.ErrnoException) => {
+    if (err.code !== "EIO" && err.code !== "EPIPE") {
+      throw err;
+    }
+  });
+}
+
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
+  ignoreClosedTerminal(process.stdout);
+  ignoreClosedTerminal(process.stderr);
   process.exitCode = await main(process.argv.slice(2), process.env);
 }

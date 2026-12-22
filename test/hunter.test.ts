@@ -589,6 +589,19 @@ test("unknown and not-yet-tested mutants throw", () =>
     assert.equal(argLines(env).length, 0);
   }));
 
+test("buildHuntPrompt with ownFile asks for one new file named after the mutant", () => {
+  const m = { key: "0123abcd".padEnd(64, "f"), file: "src/a.js", line: 3, column: 1, endLine: 3, endColumn: 2, mutatorName: "M", replacement: "x" } as Mutant;
+  const plain = buildHuntPrompt(m, SOURCE, "npm test");
+  const own = buildHuntPrompt(m, SOURCE, "npm test", undefined, true);
+  const oldRule = "- Add or change files only under the target's test directory (test/).";
+  assert.ok(plain.includes(oldRule));
+  assert.equal(buildHuntPrompt(m, SOURCE, "npm test", undefined, false), plain);
+  assert.ok(!own.includes(oldRule));
+  assert.match(own, /one new file directly in test\/, whose name contains `0123abcd`.*Do not change or delete any existing file\./);
+  const differing = own.split("\n").filter((line) => !plain.split("\n").includes(line));
+  assert.equal(differing.length, 1);
+});
+
 test("buildHuntPrompt adds the Auditor's reason only when given, truncated between markers", () => {
   const m = {
     file: "src/a.js",

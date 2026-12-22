@@ -279,9 +279,20 @@ test("chaos, restarts, resumes, orphans and the end of the night are counted", (
       orphansKilled: 1,
       repeatedSteps: 0,
       sentBack: 0,
+      merged: 0,
       ended: "watchdog.deadline",
     });
     assert.deepEqual(data.window, { start: "2026-12-20T01:00:00.000Z", end: "2026-12-20T01:10:00.000Z" });
+  });
+});
+
+test("night.merged counts only accepted mutants whose PR was merged", () => {
+  withNight(({ store, log, eventsFile }) => {
+    log.append("auditor", "audit.accepted", "merged", { key: "a", merged: true });
+    log.append("auditor", "audit.accepted", "left open", { key: "b", merged: false });
+    log.append("auditor", "audit.accepted", "auto-merge off", { key: "c" });
+    log.append("auditor", "other", "not an acceptance", { key: "d", merged: true });
+    assert.equal(buildReport(store, eventsFile).night.merged, 1);
   });
 });
 

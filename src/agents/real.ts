@@ -41,6 +41,7 @@ export interface RealConfig {
   gh: string[]; // GH_COMMAND, default "gh", split on whitespace
   pollIntervalMs: number; // GATE6_POLL_INTERVAL_MS, default 20000
   pollTimeoutMs: number; // GATE6_TIMEOUT_MS, default 900000
+  autoMerge: boolean; // AUTO_MERGE, "1" is on; unset or "0" is off
 }
 
 function present(env: NodeJS.ProcessEnv, name: string): string | undefined {
@@ -112,6 +113,14 @@ function sendBackLimit(env: NodeJS.ProcessEnv, errors: string[]): number {
   return Number(value);
 }
 
+function autoMergeFlag(env: NodeJS.ProcessEnv, errors: string[]): boolean {
+  const value = present(env, "AUTO_MERGE");
+  if (value !== undefined && value !== "0" && value !== "1") {
+    errors.push(`AUTO_MERGE must be 1 or 0, got "${value}"`);
+  }
+  return value === "1";
+}
+
 /** Returns the config, or a list of problems (each names the env var). Pure function. */
 export function realConfigFromEnv(
   env: NodeJS.ProcessEnv,
@@ -143,6 +152,7 @@ export function realConfigFromEnv(
     gh: ghValue === undefined ? ["gh"] : splitWords(ghValue),
     pollIntervalMs: positiveInt(env, "GATE6_POLL_INTERVAL_MS", DEFAULT_POLL_INTERVAL_MS, errors),
     pollTimeoutMs: positiveInt(env, "GATE6_TIMEOUT_MS", DEFAULT_POLL_TIMEOUT_MS, errors),
+    autoMerge: autoMergeFlag(env, errors),
   };
   if (config.repo !== "" && !/^[^/\s]+\/[^/\s]+$/.test(config.repo)) {
     errors.push(`TARGET_REPO must look like owner/name, got "${config.repo}"`);
@@ -165,6 +175,7 @@ export function realAgents(store: Store, log: RunLog, config: RealConfig): UnitA
     backoff: HUNTER_BACKOFF,
     providerProfile: config.providerProfile,
     baseModel: config.baseModel,
+    ownFile: config.autoMerge,
   };
   const gate6Deps: Gate6Deps = {
     store,
@@ -179,6 +190,8 @@ export function realAgents(store: Store, log: RunLog, config: RealConfig): UnitA
     gh: config.gh,
     sonar: { projectKey: config.sonarProjectKey, token: config.sonarToken, baseUrl: config.sonarUrl },
     poll: { intervalMs: config.pollIntervalMs, timeoutMs: config.pollTimeoutMs },
+    autoMerge: config.autoMerge,
+    ownFile: config.autoMerge,
   };
   return {
     hunt: (key) => hunt(hunterDeps, key),

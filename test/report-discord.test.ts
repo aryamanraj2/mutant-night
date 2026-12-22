@@ -38,7 +38,7 @@ function report(over: Partial<ReportData> = {}): ReportData {
     accepted: [],
     rejections: [],
     needsYou: [],
-    night: { chaosKills: 3, restarts: 0, resumes: 3, orphansKilled: 0, repeatedSteps: 1, sentBack: 0, ended: "watchdog.done" },
+    night: { chaosKills: 3, restarts: 0, resumes: 3, orphansKilled: 0, repeatedSteps: 1, sentBack: 0, merged: 0, ended: "watchdog.done" },
     timeline: [],
     log: { ok: true, events: 3, head: "0123456789abcdef0123", error: null },
     ...over,
@@ -77,7 +77,7 @@ test("a night with one PR says 'time' once and a mutant without a PR adds no lin
   const data = report({
     counts: { ...emptyCounts(), accepted: 2 },
     accepted: [{ ...mutant(0), at: null }, { ...mutant(1, { prUrl: null }), at: null }],
-    night: { chaosKills: 1, restarts: 0, resumes: 0, orphansKilled: 0, repeatedSteps: 0, sentBack: 0, ended: null },
+    night: { chaosKills: 1, restarts: 0, resumes: 0, orphansKilled: 0, repeatedSteps: 0, sentBack: 0, merged: 0, ended: null },
   });
   const { content } = discordMessage(data, "ok", "/r.html");
   assert.ok(content.includes("crew 1 time;"));

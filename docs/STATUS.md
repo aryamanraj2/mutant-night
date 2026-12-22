@@ -51,8 +51,9 @@ Wave 5 (15 and 18 in parallel, no shared files; 17 after 15 merges):
 - [x] 26 Journal and secrets (Tirion on Sonnet 5.6): the Omega tool journal is keyed by the mutant alone, so a restart finds it; Tirion, Stryker and the target's tests no longer see our tokens; README names the one Omega package we import (289 tests; PR #22 merged: CI green, gate OK, new-code coverage 96.7%, 0 issues, 0 hotspots). Not yet tried with the real crew
 - [x] 27 Second chances (Tirion on Sonnet 5.6): a failed gate sends the test back to the Hunter with the reason, at most 2 times, as an Omega loop edge; a failed SonarQube gate sends its conditions and issues (304 tests; by hand on the fake crew with send-backs: terminal closed 2/2 and SIGKILL 2/2, 12 of 12 accepted once, verify-log OK; PR #23). Not yet tried with the real crew
 - [x] 28 Auto-merge (Tirion on Sonnet 5.6): with `AUTO_MERGE=1` the fork's PR is squash-merged into master after SonarQube passed that exact commit; each test goes in its own new file, checked by gate 1; merged or closed PRs are not reused (308 tests, crash test 3/3; PR #24 merged: CI green, gate OK, new-code coverage 99.3%, 0 issues, 0 hotspots). Not yet tried with a real merge
-- [ ] 29 Coach: an Omega agent that turns a rejection into advice for the next hunt. Its model is Tirion on the Claude plan (one hand-made call: 4 s, no tools). Not Gemini (unreliable) and not Bedrock (every model throttled on Dec 22)
-- [ ] 30 Memory for the Coach (first to cut)
+- [x] 29 Coach (Tirion on Sonnet 5.6): with `COACH=1` an Omega agent turns each rejection into short advice for the next hunt; its model is Tirion on the Hunter's profile; advice only, raw reason if it fails. 29b gave it the source around the mutant, 29c fixed relative runs dirs, which had broken the Hunter too (337 tests, PR #25 merged: CI green, gate OK, 0 issues, 0 hotspots; live brief on a real mutant)
+- [ ] 30 Memory for the Coach (Tirion building; first to cut)
+- [ ] 31 Settings example and README match the code
 - [ ] Short real test of 21 to 30 before night2
 - [ ] night2: 6 hours, Hunter on `claude-plan` / `claude-sonnet-5-6`
 - [ ] Backup 6-hour run if needed

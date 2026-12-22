@@ -1,6 +1,7 @@
 import { spawn } from "node:child_process";
 import { renameSync, rmSync, writeFileSync } from "node:fs";
 import os from "node:os";
+import { childEnv } from "../src/agents/child-env.ts";
 
 // The command Omega's subagent profile runs. It reads { argv, pidFile } as JSON from stdin, starts argv in its own
 // process group, records the child's pid in pidFile, forwards SIGTERM/SIGINT to that group, and exits like the child.
@@ -53,7 +54,7 @@ function exitCodeFor(code: number | null, signal: NodeJS.Signals | null): number
 
 function supervise(task: WorkerTask): void {
   const [command, ...args] = task.argv;
-  const child = spawn(command, args, { detached: true, stdio: ["ignore", "pipe", "pipe"] });
+  const child = spawn(command, args, { env: childEnv(), detached: true, stdio: ["ignore", "pipe", "pipe"] });
   child.stdout.pipe(process.stdout);
   child.stderr.pipe(process.stderr);
   child.on("error", (err) => {

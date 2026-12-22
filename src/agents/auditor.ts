@@ -7,6 +7,7 @@ import { changedFiles, commitAll, diffPatch, ensureWorktree, git } from "../git/
 import type { Worktree } from "../git/worktree.ts";
 import type { RunLog } from "../log/runlog.ts";
 import type { Mutant, Store } from "../store/db.ts";
+import { childEnv } from "./child-env.ts";
 
 export const DEFAULT_TEST_TIMEOUT_MS = 5 * 60 * 1000;
 export const DEFAULT_TEST_DIRS: readonly string[] = ["test/"];
@@ -207,7 +208,7 @@ function runCommand(argv: string[], cwd: string, timeoutMs: number): Promise<Com
       clearTimeout(timer);
       resolve({ code, timedOut, output: output + extra });
     };
-    const child = spawn(argv[0], argv.slice(1), { cwd, detached: true, stdio: ["ignore", "pipe", "pipe"] });
+    const child = spawn(argv[0], argv.slice(1), { cwd, env: childEnv(), detached: true, stdio: ["ignore", "pipe", "pipe"] });
     const collect = (chunk: Buffer): void => {
       output += chunk.toString("utf8");
       if (output.length > MAX_OUTPUT_BYTES) {

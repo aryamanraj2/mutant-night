@@ -190,6 +190,7 @@ const FAILURES: { name: string; run: TirionRun; reason: RegExp }[] = [
   { name: "exit 75", run: { exitCode: 75, stdout: "", stderr: "\n  connection lost\nmore" }, reason: /^Tirion busy: connection lost$/ },
   { name: "exit 75 with no stderr", run: { exitCode: 75, stdout: "", stderr: "" }, reason: /^Tirion busy$/ },
   { name: "a long stderr line", run: { exitCode: 75, stdout: "", stderr: "e".repeat(300) }, reason: /^Tirion busy: e{200}$/ },
+  { name: "a used-up plan limit", run: { exitCode: 1, stdout: "", stderr: "Usage limit reached" }, reason: /^the plan's limit is used up: Usage limit reached$/ },
   { name: "a timeout", run: { exitCode: null, stdout: "", stderr: "killed after the timeout" }, reason: /killed after the timeout/ },
   { name: "unparsable output", run: { exitCode: 0, stdout: "not json", stderr: "" }, reason: /./ },
   { name: "bad flags", run: { exitCode: 2, stdout: "", stderr: "error: unexpected argument" }, reason: /^Tirion rejected our flags: error: unexpected argument$/ },

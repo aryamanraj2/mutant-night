@@ -17,6 +17,8 @@ const FEEDBACK_MAX_LENGTH = 1500;
 const BRIEF_MAX_LENGTH = 800;
 const TRANSIENT_PATTERN = /rate.?limit|\b429\b|overloaded|server error|stream failed|stopped before it answered|\b50[0-4]\b/i;
 const MODEL_MISSING_PATTERN = /couldn't find the model|choose another model|unknown model|no such model/i;
+const PLAN_LIMIT_PATTERN =
+  /(?:usage|5-hour|weekly) limit reached|out of quota|quota exhausted|(?:plan['’]s|usage) limit is reached|you['’]ve hit your limit/i;
 const EQUIVALENT_PREFIX = "EQUIVALENT:";
 
 export interface HunterDeps {
@@ -40,7 +42,8 @@ export type HuntOutcome = { kind: "auditing"; sessionId: string } | { kind: "stu
 
 export type Classification =
   | { kind: "ok"; finalText: string; sessionId: string | null }
-  | { kind: "transient" }
+  /** `planLimit`: the subscription plan's limit is used up, so only waiting helps. */
+  | { kind: "transient"; planLimit?: true }
   | { kind: "failed"; reason: string }
   /** A bug in our call or in Tirion's config (bad flags, missing model): never retried. */
   | { kind: "bad-flags" };
@@ -171,12 +174,20 @@ function describeFailure(exitCode: number | null, stdout: string, stderr: string
   return detail.length > 0 ? `${base}: ${detail}` : base;
 }
 
-function classifyExitZero(stdout: string): Classification {
+function transient(detail: string): Classification {
+  return PLAN_LIMIT_PATTERN.test(detail) ? { kind: "transient", planLimit: true } : { kind: "transient" };
+}
+
+function classifyExitZero(stdout: string, stderr: string): Classification {
   const parsed = parseResult(stdout);
+  const outcome = parsed?.outcome as { status?: unknown } | undefined;
+  const detail = failureText(stdout, stderr);
+  if (outcome?.status !== "completed" && PLAN_LIMIT_PATTERN.test(detail)) {
+    return transient(detail);
+  }
   if (parsed === undefined) {
     return { kind: "failed", reason: "unparsable Tirion output" };
   }
-  const outcome = parsed.outcome as { status?: unknown } | undefined;
   if (outcome?.status !== "completed" || typeof parsed.final_text !== "string") {
     return { kind: "failed", reason: describeFailure(0, stdout, "") };
   }
@@ -187,14 +198,21 @@ function classifyExitZero(stdout: string): Classification {
 /** Classify one finished Tirion run. Pure function. */
 export function classify(exitCode: number | null, stdout: string, stderr: string): Classification {
   if (exitCode === 0) {
-    return classifyExitZero(stdout);
+    return classifyExitZero(stdout, stderr);
+  }
+  if (exitCode === 2) {
+    return { kind: "bad-flags" };
   }
   const detail = failureText(stdout, stderr);
-  if (exitCode === 2 || MODEL_MISSING_PATTERN.test(detail)) {
+  // Before the missing-model check: a limit message may also say "choose another model".
+  if ((exitCode === 1 || exitCode === 75) && PLAN_LIMIT_PATTERN.test(detail)) {
+    return transient(detail);
+  }
+  if (MODEL_MISSING_PATTERN.test(detail)) {
     return { kind: "bad-flags" };
   }
   if (exitCode === 75 || (exitCode === 1 && TRANSIENT_PATTERN.test(detail))) {
-    return { kind: "transient" };
+    return transient(detail);
   }
   if (exitCode === 143) {
     return { kind: "failed", reason: "Tirion was terminated or timed out (exit 143)" };
@@ -249,6 +267,16 @@ function shortKey(key: string): string {
   return key.slice(0, 8);
 }
 
+function logRetry(deps: HunterDeps, key: string, retry: number, waitMs: number, planLimit?: true): void {
+  const why = planLimit ? "the plan's limit is used up" : "Tirion busy";
+  deps.log.append("hunter", "hunt.retry", `mutant ${shortKey(key)}: ${why}, retry ${retry} in ${waitMs} ms`, {
+    key,
+    retry,
+    waitMs,
+    ...(planLimit ? { planLimit } : {}),
+  });
+}
+
 /** Run Tirion until the result is not transient. Throws on bad flags or too many transient results in a row. */
 async function runUntilSettled(
   deps: HunterDeps,
@@ -276,11 +304,7 @@ async function runUntilSettled(
       throw new Error(`Tirion unavailable after ${transients} retries`);
     }
     const waitMs = Math.min(baseMs * 2 ** (transients - 1), capMs);
-    deps.log.append("hunter", "hunt.retry", `mutant ${shortKey(key)}: Tirion busy, retry ${transients} in ${waitMs} ms`, {
-      key,
-      retry: transients,
-      waitMs,
-    });
+    logRetry(deps, key, transients, waitMs, result.planLimit);
     await sleep(waitMs);
   }
 }

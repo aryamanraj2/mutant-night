@@ -197,12 +197,13 @@ function pickScariest(mutants: ReportMutant[]): ReportMutant | undefined {
   return undefined;
 }
 
-function hhmm(ts: string): string {
+/** Local `HH:MM`, as in night-shift.log. */
+export function hhmm(ts: string): string {
   const date = new Date(ts);
   if (Number.isNaN(date.getTime())) {
     return ts;
   }
-  return date.toISOString().slice(11, 16);
+  return [date.getHours(), date.getMinutes()].map((n) => String(n).padStart(2, "0")).join(":");
 }
 
 function describeChange(m: ReportMutant, original: string | undefined): string {

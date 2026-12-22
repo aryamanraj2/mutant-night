@@ -273,6 +273,68 @@ test("classify reads only the JSON error field and stderr", () => {
   assert.deepEqual(classify(1, "", "choose another model"), { kind: "bad-flags" });
 });
 
+const PLAN_LIMIT_TEXTS = [
+  "Usage limit reached",
+  "Extra usage limit reached",
+  "5-hour limit reached",
+  "Weekly limit reached",
+  "Fable's weekly limit reached",
+  "Fable’s weekly limit reached",
+  "Monthly usage limit reached",
+  "claude-plan is out of quota",
+  "claude-plan is out of quota; choose another model",
+  "quota exhausted; resets in 2h (03:10)",
+  "Your Claude plan's limit is reached",
+  "Your Claude plan’s limit is reached",
+  "Your Claude plan's extra usage limit is reached",
+  "You've hit your limit",
+  "You’ve hit your limit",
+];
+
+test("classify waits out a used-up plan limit", () => {
+  const waiting = { kind: "transient", planLimit: true };
+  for (const text of PLAN_LIMIT_TEXTS) {
+    assert.deepEqual(classify(1, "", text), waiting, text);
+    assert.deepEqual(classify(1, JSON.stringify({ error: text.toUpperCase() }), ""), waiting, text);
+  }
+  const limit = "Usage limit reached";
+  assert.deepEqual(classify(75, "", limit), waiting);
+  assert.deepEqual(classify(75, "", `${limit}; choose another model`), waiting);
+  assert.deepEqual(classify(0, resultJson({ outcome: { status: "failed" }, error: limit }), ""), waiting);
+  assert.deepEqual(classify(0, "not json", limit), waiting);
+  assert.equal(classify(0, resultJson({ final_text: limit }), limit).kind, "ok");
+  assert.deepEqual(classify(2, "", limit), { kind: "bad-flags" });
+  assert.equal(classify(143, "", limit).kind, "failed");
+  assert.equal(classify(null, "", limit).kind, "failed");
+});
+
+test("classify does not take other limits, or final_text, for a plan limit", () => {
+  assert.deepEqual(classify(1, "", "Rate limit reached"), { kind: "transient" });
+  assert.equal(classify(1, "", "The session cost cap is reached").kind, "failed");
+  assert.deepEqual(classify(1, "", "couldn't find the model"), { kind: "bad-flags" });
+  const quoted = JSON.stringify({ final_text: "Usage limit reached" });
+  assert.deepEqual(classify(1, quoted, "boom"), { kind: "failed", reason: "Tirion exited with 1: boom" });
+});
+
+test("a used-up plan limit is waited out without spending an attempt", () =>
+  withEnv("planlimit-twice-then-write", async (env) => {
+    const m = survivedMutant(env);
+    const outcome = await hunt(makeDeps(env), m.key);
+    assert.equal(outcome.kind, "auditing");
+    assert.equal((env.store.get(m.key) as Mutant).attempts, 1);
+    assert.deepEqual(env.sleeps, [10, 20]);
+    const retries = events(env).filter((e) => e.type === "hunt.retry");
+    assert.deepEqual(
+      retries.map((e) => e.data),
+      [
+        { key: m.key, retry: 1, waitMs: 10, planLimit: true },
+        { key: m.key, retry: 2, waitMs: 20, planLimit: true },
+      ],
+    );
+    assert.equal(retries[0].message, `mutant ${m.key.slice(0, 8)}: the plan's limit is used up, retry 1 in 10 ms`);
+    assert.equal(countType(env, "hunt.retry_attempt"), 0);
+  }));
+
 test("classify reports a reason for other failures", () => {
   const fromStderr = classify(1, "", "\nerror: boom\nmore");
   assert.deepEqual(fromStderr, { kind: "failed", reason: "Tirion exited with 1: error: boom" });

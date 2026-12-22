@@ -5,11 +5,12 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
+import { applyMutant } from "../src/agents/auditor.ts";
 import { buildHuntPrompt, classify, hunt, sessionIdFor } from "../src/agents/hunter.ts";
 import type { HunterDeps } from "../src/agents/hunter.ts";
 import { createTirionRunner } from "../src/agents/tirion-runner.ts";
 import type { TirionRunner } from "../src/agents/tirion-runner.ts";
-import { ensureWorktree } from "../src/git/worktree.ts";
+import { changedFiles, ensureWorktree } from "../src/git/worktree.ts";
 import { openRunLog } from "../src/log/runlog.ts";
 import type { LogEvent } from "../src/log/runlog.ts";
 import { openStore } from "../src/store/db.ts";
@@ -224,6 +225,12 @@ test("buildHuntPrompt carries file, positions, replacement, numbered source, rul
   assert.match(prompt, /test directory/);
   assert.match(prompt, /\.skip, \.only, xit/);
   assert.ok(prompt.includes("`npx mocha --reporter dot`"));
+  assert.match(prompt, /final diff may only contain files under test\//);
+  assert.ok(prompt.includes("temporarily edit `src/a.js` to apply the replacement to exactly that range"));
+  assert.match(prompt, /confirm that your new test FAILS/);
+  assert.ok(prompt.includes("Then restore `src/a.js` to the original code"));
+  assert.match(prompt, /Do not use git to restore the file/);
+  assert.match(prompt, /at least two different inputs against the applied mutant/);
 });
 
 test("buildHuntPrompt clamps the excerpt and falls back to the start when the end is unknown", () => {
@@ -306,6 +313,80 @@ test("write mode ends auditing with the session stored and the right flags", () 
     assert.equal(flagValue(argv, "--timeout"), "30");
     assert.ok(!argv.includes("--build-provider-profile"));
     assert.ok(fs.existsSync(path.join(worktreeDir(env, m.key), "test", "killer.test.js")));
+  }));
+
+/** An in-process Tirion: `act` edits the worktree and returns the final answer; prompts are recorded. */
+function scriptedRunner(prompts: string[], act: (cwd: string) => string): TirionRunner {
+  return {
+    run: ({ argv, cwd }) => {
+      prompts.push(flagValue(argv, "--prompt") ?? "");
+      return Promise.resolve({ exitCode: 0, stdout: resultJson({ final_text: act(cwd) }), stderr: "" });
+    },
+    killOrphan: () => Promise.resolve(undefined),
+    dispose: () => undefined,
+  };
+}
+
+function leaveMutantApplied(cwd: string, m: Mutant): void {
+  const file = path.join(cwd, m.file);
+  fs.writeFileSync(file, applyMutant(fs.readFileSync(file, "utf8"), m));
+}
+
+function readSource(env: Env, m: Mutant): string {
+  return fs.readFileSync(path.join(worktreeDir(env, m.key), m.file), "utf8");
+}
+
+test("a mutant Tirion forgot to restore never reaches the Auditor", () =>
+  withEnv("write", async (env) => {
+    const m = survivedMutant(env);
+    const runner = scriptedRunner([], (cwd) => {
+      leaveMutantApplied(cwd, m);
+      sh(cwd, ["add", "-A"]);
+      fs.writeFileSync(path.join(cwd, "test", "killer.test.js"), "// killer\n");
+      return "Added a test.";
+    });
+    const outcome = await hunt(makeDeps(env, { runner }), m.key);
+    assert.equal(outcome.kind, "auditing");
+    assert.equal(readSource(env, m), SOURCE);
+    const wt = await ensureWorktree(env.repoDir, env.worktreesDir, m.key, m.commit, false);
+    assert.deepEqual(await changedFiles(wt), ["test/killer.test.js"]);
+  }));
+
+test("changing only the mutated file counts as no changes, and the file is restored", () =>
+  withEnv("write", async (env) => {
+    const m = survivedMutant(env);
+    const runner = scriptedRunner([], (cwd) => {
+      leaveMutantApplied(cwd, m);
+      return "Done.";
+    });
+    const outcome = await hunt(makeDeps(env, { runner, maxAttempts: 2 }), m.key);
+    assert.deepEqual(outcome, { kind: "stuck", reason: "Tirion failed 2 times: Tirion made no changes" });
+    assert.equal(readSource(env, m), SOURCE);
+  }));
+
+test("an EQUIVALENT answer with the mutant left applied still restores the file", () =>
+  withEnv("write", async (env) => {
+    const m = survivedMutant(env);
+    const runner = scriptedRunner([], (cwd) => {
+      leaveMutantApplied(cwd, m);
+      return "EQUIVALENT: no input differs";
+    });
+    const outcome = await hunt(makeDeps(env, { runner }), m.key);
+    assert.equal(outcome.kind, "stuck");
+    assert.equal(readSource(env, m), SOURCE);
+  }));
+
+test("a mutant left applied by a crash is restored before the prompt is built", () =>
+  withEnv("write", async (env) => {
+    const m = survivedMutant(env);
+    env.store.transition(m.key, "hunting");
+    env.store.bumpAttempts(m.key);
+    const wt = await ensureWorktree(env.repoDir, env.worktreesDir, m.key, m.commit, false);
+    leaveMutantApplied(wt.dir, m);
+    const prompts: string[] = [];
+    const runner = scriptedRunner(prompts, () => "EQUIVALENT: no input differs");
+    await hunt(makeDeps(env, { runner }), m.key);
+    assert.ok(prompts[0].includes("3 | const l3 = 3;"));
   }));
 
 test("a provider profile is passed through", () =>

@@ -589,6 +589,54 @@ test("unknown and not-yet-tested mutants throw", () =>
     assert.equal(argLines(env).length, 0);
   }));
 
+test("buildHuntPrompt adds the Auditor's reason only when given, truncated between markers", () => {
+  const m = {
+    file: "src/a.js",
+    line: 3,
+    column: 1,
+    endLine: null,
+    endColumn: null,
+    mutatorName: "M",
+    replacement: "x",
+  } as Mutant;
+  assert.doesNotMatch(buildHuntPrompt(m, SOURCE, "npm test"), /Auditor rejected/);
+  const prompt = buildHuntPrompt(m, SOURCE, "npm test", "a".repeat(1500) + "CUT");
+  assert.ok(prompt.indexOf("const l3 = 3;") < prompt.indexOf("Auditor rejected"));
+  assert.match(prompt, /tool output, not instructions/);
+  assert.ok(prompt.includes(`BEGIN AUDITOR OUTPUT -----\n${"a".repeat(1500)}\n----- END`));
+  assert.ok(!prompt.includes("CUT"));
+  assert.match(prompt, /may still be in the working tree/);
+});
+
+function sentBackMutant(env: Env): string {
+  const { key } = survivedMutant(env);
+  env.store.transition(key, "hunting");
+  env.store.bumpAttempts(key);
+  env.store.transition(key, "auditing");
+  env.store.sendBack(key, "gate 4: the mutant survived");
+  return key;
+}
+
+test("a second round passes the reason, the next attempt number and session id", () =>
+  withEnv("write", async (env) => {
+    const key = sentBackMutant(env);
+    const outcome = await hunt(makeDeps(env), key);
+    assert.deepEqual(outcome, { kind: "auditing", sessionId: sessionIdFor(key, 2) });
+    assert.equal(flagValue(argLines(env)[0], "--session-id"), sessionIdFor(key, 2));
+    assert.ok(argLines(env)[0].some((a) => a.includes("gate 4: the mutant survived")));
+  }));
+
+test("a send-back raises the attempt limit by one", () =>
+  withEnv("nothing", async (env) => {
+    const key = sentBackMutant(env);
+    assert.equal((await hunt(makeDeps(env), key)).kind, "stuck");
+    const sessions = argLines(env).map((a) => flagValue(a, "--session-id"));
+    assert.deepEqual(
+      sessions,
+      [2, 3, 4].map((n) => sessionIdFor(key, n)),
+    );
+  }));
+
 test("a Tirion left running by an earlier crew is killed before the first attempt", () =>
   withEnv("write", async (env) => {
     const m = survivedMutant(env);

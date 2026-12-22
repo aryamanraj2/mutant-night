@@ -55,6 +55,7 @@ export const HANDOFFS: ReadonlyArray<{ from: RoleId; to: RoleId; when: string }>
   { from: "saboteur", to: "hunter", when: "a mutant survived Stryker" },
   { from: "hunter", to: "auditor", when: "Tirion wrote a test" },
   { from: "auditor", to: "reporter", when: "the gates gave a verdict" },
+  { from: "auditor", to: "hunter", when: "a gate failed and a try is left" },
 ];
 
 const ROLE_IDS: readonly RoleId[] = ["saboteur", "hunter", "auditor", "reporter"];

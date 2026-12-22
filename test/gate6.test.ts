@@ -77,6 +77,7 @@ interface FakeFetch {
 }
 
 interface Options {
+  maxSendBacks?: number; // default 0: a failed gate rejects at once
   replies?: Reply[]; // project_status answers, in order
   fallback?: Reply; // project_status answer once replies run out (default OK)
   lists?: ListReply[]; // project_pull_requests/list answers, in order
@@ -206,6 +207,7 @@ async function setup(root: string, options: Options): Promise<Env> {
     poll: { intervalMs: 1, timeoutMs: options.pollTimeoutMs ?? 10_000 },
     fetch: fx.fetch,
     sleep: () => Promise.resolve(),
+    maxSendBacks: options.maxSendBacks ?? 0,
   };
   return { root, repoDir, remoteDir, ghState, logDir, mutant, branch: wt.branch, wt, fx, deps };
 }
@@ -290,6 +292,101 @@ function failureReason(result: { verdict: string; reason?: string }): string {
   assert.equal(result.verdict, "rejected");
   return result.reason ?? "";
 }
+
+const GATE_FAILED: Reply = {
+  status: 200,
+  body: {
+    projectStatus: {
+      status: "ERROR",
+      conditions: [
+        { status: "ERROR", metricKey: "new_violations", actualValue: "1", comparator: "GT", errorThreshold: "0" },
+      ],
+    },
+  },
+};
+
+test("a failed quality gate is sent back with conditions and issues; the next round reuses the PR", async () => {
+  const issues = Array.from({ length: 12 }, (_, i) => ({
+    rule: "javascript:S1",
+    component: "aryamanraj2_picomatch:test/new.test.js",
+    line: i + 1,
+    message: `issue ${i + 1}`,
+  }));
+  await withEnv(
+    async (env) => {
+      writeTest(env, KILLING_TEST);
+      const first = await audit(env.deps, env.mutant.key);
+      assert.equal(first.verdict, "sent-back");
+      const reason = (first as { reason: string }).reason;
+      assert.match(reason, /^gate 6: quality gate failed \(new_violations 1 GT 0\)\n/);
+      assert.ok(reason.includes("\njavascript:S1 test/new.test.js:1 issue 1\n"), reason);
+      assert.ok(reason.endsWith("issue 10"), reason);
+      const query = new URL(callsTo(env, "/api/issues/search")[0].url).searchParams;
+      assert.deepEqual(Object.fromEntries(query), {
+        componentKeys: "aryamanraj2_picomatch",
+        pullRequest: "1",
+        resolved: "false",
+        ps: "10",
+      });
+      assert.equal(statusOf(env).status, "hunting");
+      assert.equal(statusOf(env).prUrl, null);
+
+      // A crew that died before Omega journaled the result calls audit again.
+      assert.deepEqual(await audit(env.deps, env.mutant.key), { verdict: "sent-back", reason });
+      assert.equal(logEvents(env).filter((e) => e.type === "audit.sent_back").length, 1);
+
+      env.deps.store.transition(env.mutant.key, "auditing");
+      writeTest(env, KILLING_TEST.replace("big(10) is false", "big(10) is still false"));
+      env.deps.fetch = makeFetch({
+        statuses: [],
+        statusFallback: OK,
+        lists: [],
+        listFallback: "fresh",
+        head: () => headOf(env.repoDir, env.branch),
+      }).fetch;
+      assert.equal((await audit(env.deps, env.mutant.key)).verdict, "accepted");
+      assert.equal(ghCreates(env).length, 1);
+      assert.equal(ghPrCount(env), 1);
+      assert.equal(statusOf(env).reason, null);
+    },
+    { maxSendBacks: 2, replies: [GATE_FAILED, { status: 200, body: { issues } }] },
+  );
+});
+
+test("a failing issues request leaves the conditions alone as the reason", async () => {
+  await withEnv(
+    async (env) => {
+      writeTest(env, KILLING_TEST);
+      assert.deepEqual(await audit(env.deps, env.mutant.key), {
+        verdict: "sent-back",
+        reason: "gate 6: quality gate failed (new_violations 1 GT 0)",
+      });
+    },
+    { maxSendBacks: 2, replies: [GATE_FAILED, { status: 500 }] },
+  );
+});
+
+test("with maxSendBacks 0 a failed quality gate rejects", async () => {
+  await withEnv(
+    async (env) => {
+      writeTest(env, KILLING_TEST);
+      assert.match(failureReason(await audit(env.deps, env.mutant.key)), /^gate 6: quality gate failed/);
+      assert.equal(env.deps.store.sendBacks(env.mutant.key), 0);
+    },
+    { maxSendBacks: 0, replies: [GATE_FAILED] },
+  );
+});
+
+test("a quality gate timeout rejects at once even with send-backs left", async () => {
+  await withEnv(
+    async (env) => {
+      writeTest(env, KILLING_TEST);
+      assert.equal((await audit(env.deps, env.mutant.key)).verdict, "rejected");
+      assert.equal(env.deps.store.sendBacks(env.mutant.key), 0);
+    },
+    { maxSendBacks: 2, fallback: { status: 503 }, pollTimeoutMs: 50 },
+  );
+});
 
 test("happy path: push, open the PR, poll 404 / NONE / OK, accept", async () => {
   await withEnv(

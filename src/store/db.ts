@@ -32,6 +32,7 @@ export const TRANSITIONS: Readonly<Record<MutantStatus, readonly MutantStatus[]>
   tested: ["killed", "survived"],
   survived: ["hunting"],
   hunting: ["auditing", "stuck"],
+  // No "hunting" here on purpose: sendBack() is the only way back, because it also bumps attempts and clears the PR and session.
   auditing: ["accepted", "rejected"],
   killed: [],
   accepted: [],
@@ -106,6 +107,10 @@ export interface Store {
   get(key: string): Mutant | undefined;
   transition(key: string, to: MutantStatus, patch?: TransitionPatch): Mutant;
   bumpAttempts(key: string): number;
+  /** auditing -> hunting in one transaction: stores the reason, bumps attempts, clears pr_url and tirion_session_id. */
+  sendBack(key: string, reason: string): Mutant;
+  /** How many times the mutant was sent back, counted from the transitions table. */
+  sendBacks(key: string): number;
   /** Set pr_url (and updated_at) without changing status, in one transaction. Throws on an unknown key, and on a mutant whose status is not `auditing`. Returns the updated mutant. */
   setPrUrl(key: string, prUrl: string): Mutant;
   nextUnfinished(): Mutant | undefined;
@@ -196,6 +201,14 @@ export function openStore(path: string): Store {
   const bumpStmt = db.prepare("UPDATE mutants SET attempts = attempts + 1, updated_at = ? WHERE key = ?");
   const setPrUrlStmt = db.prepare("UPDATE mutants SET pr_url = ?, updated_at = ? WHERE key = ?");
   const selectAttempts = db.prepare("SELECT attempts FROM mutants WHERE key = ?");
+  const sendBackStmt = db.prepare(
+    `UPDATE mutants
+        SET status = 'hunting', updated_at = ?, reason = ?, attempts = attempts + 1, pr_url = NULL, tirion_session_id = NULL
+      WHERE key = ?`,
+  );
+  const selectSendBacks = db.prepare(
+    "SELECT COUNT(*) AS n FROM transitions WHERE mutant_key = ? AND from_status = 'auditing' AND to_status = 'hunting'",
+  );
   // Keys are sha256 hashes: ordering by key spreads the queue over the whole file and is stable across restarts.
   const selectNext = db.prepare(
     `SELECT * FROM mutants
@@ -259,7 +272,8 @@ export function openStore(path: string): Store {
           throw new IllegalTransitionError(key, current.status, to);
         }
         const now = new Date().toISOString();
-        const reason = patch.reason ?? current.reason;
+        // An accepted mutant keeps no reason from an earlier, sent-back round.
+        const reason = patch.reason ?? (to === "accepted" ? null : current.reason);
         updateMutant.run(
           to,
           now,
@@ -282,6 +296,26 @@ export function openStore(path: string): Store {
         }
         return row.attempts as number;
       });
+    },
+
+    sendBack(key: string, reason: string): Mutant {
+      return inTransaction(() => {
+        const current = get(key);
+        if (current === undefined) {
+          throw new Error(`unknown mutant: ${key}`);
+        }
+        if (current.status !== "auditing") {
+          throw new IllegalTransitionError(key, current.status, "hunting");
+        }
+        const now = new Date().toISOString();
+        sendBackStmt.run(now, reason, key);
+        insertTransition.run(key, "auditing", "hunting", reason, now);
+        return get(key) as Mutant;
+      });
+    },
+
+    sendBacks(key: string): number {
+      return (selectSendBacks.get(key) as Row).n as number;
     },
 
     setPrUrl(key: string, prUrl: string): Mutant {

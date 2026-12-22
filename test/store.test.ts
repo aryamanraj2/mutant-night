@@ -30,6 +30,55 @@ function withLine(line: number): MutantInput {
   return { ...base, line };
 }
 
+test("sendBack changes everything in one step, is refused elsewhere, is counted, and accept clears the reason", () => {
+  const store = openStore(":memory:");
+  const { key } = store.enqueue(base);
+  const refused = () => assert.throws(() => store.sendBack(key, "no"), IllegalTransitionError);
+  refused(); // queued
+  for (const status of ["tested", "survived", "hunting"] as const) {
+    store.transition(key, status);
+    refused();
+  }
+  store.bumpAttempts(key);
+  store.transition(key, "auditing", { tirionSessionId: "s1" });
+  store.setPrUrl(key, "https://example.test/pr/1");
+  assert.equal(store.sendBacks(key), 0);
+
+  const row = store.sendBack(key, "gate 4: survived");
+  assert.equal(row.status, "hunting");
+  assert.equal(row.reason, "gate 4: survived");
+  assert.equal(row.attempts, 2);
+  assert.equal(row.prUrl, null);
+  assert.equal(row.tirionSessionId, null);
+  assert.equal(store.sendBacks(key), 1);
+  assert.equal(store.history(key).at(-1)?.reason, "gate 4: survived");
+  refused();
+
+  store.transition(key, "auditing");
+  assert.equal(store.transition(key, "accepted").reason, null);
+  refused();
+  assert.throws(() => store.sendBack("missing", "no"), /unknown mutant/);
+  store.close();
+});
+
+test("sendBack is refused from killed, rejected and stuck", () => {
+  const store = openStore(":memory:");
+  const paths = [
+    ["tested", "killed"],
+    ["tested", "survived", "hunting", "auditing", "rejected"],
+    ["tested", "survived", "hunting", "stuck"],
+  ] as const;
+  for (const [line, statuses] of paths.entries()) {
+    const { key } = store.enqueue(withLine(line + 1));
+    for (const status of statuses) {
+      store.transition(key, status);
+    }
+    assert.throws(() => store.sendBack(key, "no"), IllegalTransitionError);
+    assert.equal(store.sendBacks(key), 0);
+  }
+  store.close();
+});
+
 test("constants describe the lifecycle", () => {
   assert.equal(MUTANT_STATUSES.length, 9);
   assert.deepEqual([...TERMINAL_STATUSES], ["killed", "accepted", "rejected", "stuck"]);

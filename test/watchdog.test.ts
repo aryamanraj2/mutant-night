@@ -355,6 +355,25 @@ test("chaos on a 20-unit run: kills are numbered, logged and every unit finishes
     assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
   }));
 
+test("chaos with send-backs: every unit is accepted once and the log verifies", { timeout: 120_000 }, () =>
+  withDir(async (dir) => {
+    const code = await chaosCrew(dir, {
+      chaos: CHAOS_FAST,
+      env: { ...process.env, FAKE_STEP_MS: "150", REPORT_AT_END: "0", FAKE_SEND_BACK_EVERY: "3" },
+    });
+    assert.equal(code, 0);
+    assert.equal(acceptedRows(dir), 20);
+    const events = readEvents(dir);
+    assert.ok(ofType(events, "chaos.kill").length >= 1);
+    const accepted = ofType(events, "audit.accepted").map((e) => e.data.key);
+    assert.equal(accepted.length, 20);
+    assert.equal(new Set(accepted).size, 20);
+    const sentBack = ofType(events, "audit.sent_back").map((e) => e.data.key);
+    assert.ok(sentBack.length > 0);
+    assert.equal(new Set(sentBack).size, sentBack.length);
+    assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
+  }));
+
 test("the kill counter continues from a runs dir that already has chaos kills", { timeout: 120_000 }, () =>
   withDir(async (dir) => {
     seedChaosKills(dir, 2);

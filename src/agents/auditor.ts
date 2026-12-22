@@ -12,6 +12,7 @@ import { childEnv } from "./child-env.ts";
 export const DEFAULT_TEST_TIMEOUT_MS = 5 * 60 * 1000;
 export const DEFAULT_TEST_DIRS: readonly string[] = ["test/"];
 
+const DEFAULT_MAX_SEND_BACKS = 2;
 const SHORT_KEY_LENGTH = 12;
 const OUTPUT_TAIL_LINES = 15;
 const MAX_OUTPUT_BYTES = 1024 * 1024;
@@ -24,6 +25,7 @@ export interface AuditorDeps {
   testCommand: string[]; // the target's full suite; run with spawn (no shell), cwd = worktree
   testTimeoutMs?: number; // default 5 minutes
   testDirs?: string[]; // default ["test/"]
+  maxSendBacks?: number; // times a failed test goes back to the Hunter, default 2
 }
 
 export type GateResult = { ok: true } | { ok: false; gate: number; reason: string };
@@ -31,6 +33,7 @@ export type GateResult = { ok: true } | { ok: false; gate: number; reason: strin
 export type AuditOutcome =
   | { verdict: "gates-passed"; commit: string }
   | { verdict: "rejected"; reason: string }
+  | { verdict: "sent-back"; reason: string }
   | { verdict: "skipped"; status: string };
 
 const LOCKFILES = new Set(["package-lock.json", "yarn.lock", "pnpm-lock.yaml", "npm-shrinkwrap.json"]);
@@ -281,11 +284,27 @@ async function recoverFromCrash(wt: Worktree, m: Mutant, marker: string): Promis
   fs.rmSync(marker, { force: true });
 }
 
-function reject(deps: AuditorDeps, m: Mutant, gate: number, reason: string): AuditOutcome {
+/**
+ * A failed gate: send the mutant back to the Hunter while it has a send-back left and `retry` is true,
+ * else reject it. The store is written before the log.
+ */
+export function failGate(deps: AuditorDeps, key: string, gate: number, reason: string, retry = true): AuditOutcome {
   const full = `gate ${gate}: ${reason}`;
-  deps.store.transition(m.key, "rejected", { reason: full });
-  deps.log.append("auditor", "audit.rejected", `mutant ${m.key.slice(0, 8)}: rejected (${full})`, {
-    key: m.key,
+  const short = key.slice(0, 8);
+  const used = deps.store.sendBacks(key);
+  if (retry && used < (deps.maxSendBacks ?? DEFAULT_MAX_SEND_BACKS)) {
+    deps.store.sendBack(key, full);
+    deps.log.append("auditor", "audit.sent_back", `mutant ${short}: sent back (${full})`, {
+      key,
+      gate,
+      reason: full,
+      sendBack: used + 1,
+    });
+    return { verdict: "sent-back", reason: full };
+  }
+  deps.store.transition(key, "rejected", { reason: full });
+  deps.log.append("auditor", "audit.rejected", `mutant ${short}: rejected (${full})`, {
+    key,
     gate,
     reason: full,
   });
@@ -315,7 +334,7 @@ export async function runGates(deps: AuditorDeps, key: string): Promise<AuditOut
   for (const gate of gates) {
     const result = await gate();
     if (!result.ok) {
-      return reject(deps, m, result.gate, result.reason);
+      return failGate(deps, m.key, result.gate, result.reason);
     }
   }
 

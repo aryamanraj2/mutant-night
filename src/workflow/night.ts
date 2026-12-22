@@ -21,11 +21,13 @@ import {
   tool,
   toolJournalSource,
   toolStep,
+  workflowLoopEdge,
 } from "@future-agi/omega-core";
 import type { AgentWorkflowCheckpoint, AgentWorkflowRunOutput, JsonValue } from "@future-agi/omega-core";
 import type { RunLog } from "../log/runlog.ts";
+import { TERMINAL_STATUSES } from "../store/db.ts";
 import type { Store } from "../store/db.ts";
-import { HANDOFFS, ROLES, ROLE_TOOLS, roleOfTool } from "./roles.ts";
+import { ROLES, ROLE_TOOLS, roleOfTool } from "./roles.ts";
 import type { RoleId } from "./roles.ts";
 
 export const WORKFLOW_ID = "night-unit";
@@ -43,7 +45,7 @@ export interface CrewDeps {
 }
 
 export function unitWorkflow() {
-  return defineWorkflow({
+  const { workflow } = defineWorkflow({
     id: WORKFLOW_ID,
     name: "Night unit",
     steps: [
@@ -60,7 +62,10 @@ export function unitWorkflow() {
       }),
       outputStep("final", { inputFrom: "nodes.audit.content" }),
     ],
-  }).workflow;
+  });
+  // The Auditor sends a rejected test back: round again until its result says not to.
+  const loop = workflowLoopEdge("audit", "hunt", { until: { path: "output.content.again", equals: false }, maxPasses: 10 });
+  return { ...workflow, edges: [...workflow.edges, loop] };
 }
 
 export function checkpointPath(runsDir: string, key: string): string {
@@ -138,6 +143,14 @@ function huntHandoff(key: string, result: Record<string, unknown>): Handoff | un
 
 function auditHandoff(key: string, result: Record<string, unknown>): Handoff | undefined {
   const verdict = result.verdict;
+  if (verdict === "sent-back") {
+    return {
+      from: "auditor",
+      to: "hunter",
+      message: `auditor → hunter: mutant ${key.slice(0, 8)}: sent back, try again`,
+      data: { from: "auditor", to: "hunter", key, verdict },
+    };
+  }
   if (verdict !== "accepted" && verdict !== "rejected") {
     return undefined;
   }
@@ -198,6 +211,39 @@ function registerRoleTool(
   );
 }
 
+function loggedSendBacks(runsDir: string, key: string): number {
+  const file = path.join(runsDir, "events.jsonl");
+  const lines = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter((l) => l.length > 0) : [];
+  return lines
+    .map((l) => JSON.parse(l) as { type: string; data: { key?: unknown } })
+    .filter((e) => e.type === "audit.sent_back" && e.data.key === key).length;
+}
+
+/** A crew killed between store.sendBack and its log line left the event out: write it from the transitions table. */
+function repairSendBackLog(deps: CrewDeps, key: string): void {
+  const sent = deps.store.history(key).filter((t) => t.from === "auditing" && t.to === "hunting");
+  for (let i = loggedSendBacks(deps.runsDir, key); i < sent.length; i++) {
+    const reason = sent[i].reason ?? "";
+    const gate = Number(/^gate (\d+):/.exec(reason)?.[1] ?? 0);
+    deps.log.append("auditor", "audit.sent_back", `mutant ${key.slice(0, 8)}: sent back (${reason})`, {
+      key,
+      gate,
+      reason,
+      sendBack: i + 1,
+    });
+  }
+}
+
+/** The audit tool's result, with `again`: the loop edge's exit condition reads it. */
+async function auditStep(deps: CrewDeps, key: string): Promise<Record<string, unknown>> {
+  const result = asRecord(toJson(await deps.agents.audit(key))) ?? {};
+  const again = result.verdict === "sent-back";
+  if (again) {
+    repairSendBackLog(deps, key);
+  }
+  return { ...result, again };
+}
+
 function buildRunner(
   deps: CrewDeps,
   key: string,
@@ -208,7 +254,7 @@ function buildRunner(
     deps.agents.hunt(k),
   );
   registerRoleTool(tools, deps.log, "auditor", "audit", "Auditor: runs the gates on the Hunter's test.", (k) =>
-    deps.agents.audit(k),
+    auditStep(deps, k),
   );
   const runtime = new OmegaRuntime({ tools, providers: new ProviderRegistry() });
   const runner = new AgentWorkflowRunner({
@@ -249,10 +295,15 @@ export async function runUnit(
   if (failure !== undefined) {
     throw new Error(failure);
   }
+  const status = deps.store.get(key)?.status;
+  if (status === undefined || !TERMINAL_STATUSES.includes(status)) {
+    // A finished workflow cannot move this mutant any more: running it again would spin.
+    throw new Error(`workflow finished but mutant ${key} is not terminal: ${status}`);
+  }
 }
 
 function logRoles(log: RunLog): void {
-  const ids = HANDOFFS.map((h) => h.from).concat(HANDOFFS[HANDOFFS.length - 1].to);
+  const ids = Object.keys(ROLES) as RoleId[];
   const roles = ids.map((id) => ({ id, tools: [...ROLE_TOOLS[id]] }));
   const chain = roles.map((r) => `${r.id} (${r.tools.join(", ")})`).join(" → ");
   log.append("system", "crew.roles", `roles: ${chain}`, { roles });

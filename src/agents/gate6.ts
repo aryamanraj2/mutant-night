@@ -3,7 +3,7 @@ import { promisify } from "node:util";
 
 import { branchFor, ensureWorktree, git } from "../git/worktree.ts";
 import type { Worktree } from "../git/worktree.ts";
-import { runGates } from "./auditor.ts";
+import { failGate, runGates } from "./auditor.ts";
 import type { AuditorDeps, AuditOutcome } from "./auditor.ts";
 import type { Mutant } from "../store/db.ts";
 
@@ -157,6 +157,10 @@ function statusFromBody(body: ProjectStatusBody): GateStatus {
   return { state: "pending" };
 }
 
+interface IssueList {
+  issues?: Array<{ rule?: string; component?: string; line?: number; message?: string }>;
+}
+
 interface PullRequestList {
   pullRequests?: Array<{ key?: string; commit?: { sha?: string } }>;
 }
@@ -266,23 +270,27 @@ async function publishPr(deps: Gate6Deps, m: Mutant): Promise<string> {
   return pr.url;
 }
 
-function rejectGate6(deps: Gate6Deps, key: string, reason: string): FinalOutcome {
-  const full = `gate 6: ${reason}`;
-  deps.store.transition(key, "rejected", { reason: full });
-  deps.log.append("auditor", "audit.rejected", `mutant ${key.slice(0, 8)}: rejected (${full})`, {
-    key,
-    gate: 6,
-    reason: full,
-  });
-  return { verdict: "rejected", reason: full };
-}
-
 function timeoutReason(deps: Gate6Deps): string {
   const minutes = Math.round((deps.poll ?? DEFAULT_POLL).timeoutMs / MS_PER_MINUTE);
   return `quality gate not reported within ${minutes} min`;
 }
 
-function finishWithGate(deps: Gate6Deps, key: string, prUrl: string, status: GateStatus): FinalOutcome {
+/** Up to 10 open issues of the PR, one line each; empty when SonarQube says nothing. */
+async function openIssueLines(deps: Gate6Deps, prNumber: number): Promise<string[]> {
+  const body = await sonarGet<IssueList>(deps, "api/issues/search", {
+    componentKeys: deps.sonar.projectKey,
+    pullRequest: String(prNumber),
+    resolved: "false",
+    ps: "10",
+  });
+  return (body?.issues ?? []).slice(0, 10).map((issue) => {
+    const file = (issue.component ?? "").replace(`${deps.sonar.projectKey}:`, "");
+    const at = issue.line === undefined ? file : `${file}:${issue.line}`;
+    return `${issue.rule} ${at} ${issue.message}`;
+  });
+}
+
+async function finishWithGate(deps: Gate6Deps, key: string, prUrl: string, status: GateStatus): Promise<FinalOutcome> {
   if (status.state === "ok") {
     deps.store.transition(key, "accepted", { prUrl });
     const number = prNumberInRepo(prUrl, deps.githubRepo);
@@ -293,10 +301,12 @@ function finishWithGate(deps: Gate6Deps, key: string, prUrl: string, status: Gat
     return { verdict: "accepted", prUrl };
   }
   if (status.state === "error") {
-    return rejectGate6(deps, key, `quality gate failed (${status.reason})`);
+    const issues = await openIssueLines(deps, prNumberInRepo(prUrl, deps.githubRepo) as number);
+    return failGate(deps, key, 6, [`quality gate failed (${status.reason})`, ...issues].join("\n"));
   }
   // ponytail: a long SonarQube outage rejects good tests here; the upgrade is to leave the mutant in `auditing` for a later pass.
-  return rejectGate6(deps, key, timeoutReason(deps));
+  // A timeout is not the test's fault: no send-back.
+  return failGate(deps, key, 6, timeoutReason(deps), false);
 }
 
 /** Gates 1 to 6 for one mutant. */
@@ -304,6 +314,10 @@ export async function audit(deps: Gate6Deps, key: string): Promise<FinalOutcome>
   const m = deps.store.get(key);
   if (m === undefined) {
     throw new Error(`unknown mutant: ${key}`);
+  }
+  if (m.status === "hunting") {
+    // The crew died after sendBack and before Omega journaled this step's result.
+    return { verdict: "sent-back", reason: m.reason ?? "" };
   }
   if (m.status !== "auditing") {
     return { verdict: "skipped", status: m.status };

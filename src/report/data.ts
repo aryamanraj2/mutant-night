@@ -33,6 +33,7 @@ export interface ReportData {
     resumes: number;
     orphansKilled: number;
     repeatedSteps: number;
+    sentBack: number;
     ended: string | null;
   };
   timeline: Array<{ ts: string; agent: string; type: string; message: string }>;
@@ -268,6 +269,9 @@ function countRepeatedSteps(events: EventLine[]): number {
   let repeats = 0;
   for (const e of events) {
     const key = stringField(e.data, "key");
+    if (e.type === "audit.sent_back") {
+      seen.delete(`hunt.done:${key}`); // the next hunt of this key is a second try, not a repeat
+    }
     if ((e.type !== "hunt.done" && e.type !== "audit.accepted") || key === undefined) {
       continue;
     }
@@ -296,6 +300,7 @@ function summarizeNight(events: EventLine[]): ReportData["night"] {
     resumes: countType(events, "crew.resumed"),
     orphansKilled: countType(events, "hunt.orphan_killed"),
     repeatedSteps: countRepeatedSteps(events),
+    sentBack: countType(events, "audit.sent_back"),
     ended: lastEnd(events),
   };
 }

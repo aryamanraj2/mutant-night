@@ -28,6 +28,7 @@ export function renderTerminal(data: ReportData): string {
     `Restarts: ${n.restarts}  Resumes: ${n.resumes}  Orphaned Tirions killed: ${n.orphansKilled}`,
     `Needs you: ${data.needsYou.length}`,
     `Auditor rejections: ${data.rejections.length}`,
+    `Sent back to the Hunter: ${n.sentBack}`,
     logLine(data),
   ];
   return lines.join("\n");

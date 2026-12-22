@@ -39,6 +39,7 @@ test("handoffs chain saboteur to hunter to auditor to reporter", () => {
       ["saboteur", "hunter"],
       ["hunter", "auditor"],
       ["auditor", "reporter"],
+      ["auditor", "hunter"],
     ],
   );
   for (const h of HANDOFFS) {

@@ -245,6 +245,19 @@ test("repeatedSteps counts every hunt.done and audit.accepted beyond the first p
   });
 });
 
+test("a hunt after a send-back is a second try, not a repeated step; a real repeat still is", () => {
+  withNight(({ store, log, eventsFile }) => {
+    log.append("hunter", "hunt.done", "one", { key: "aaa" });
+    log.append("auditor", "audit.sent_back", "back", { key: "aaa" });
+    log.append("hunter", "hunt.done", "second try", { key: "aaa" });
+    log.append("hunter", "hunt.done", "one", { key: "bbb" });
+    log.append("hunter", "hunt.done", "repeat", { key: "bbb" });
+    const night = buildReport(store, eventsFile).night;
+    assert.equal(night.repeatedSteps, 1);
+    assert.equal(night.sentBack, 1);
+  });
+});
+
 test("chaos, restarts, resumes, orphans and the end of the night are counted", () => {
   withNight(({ store, log, eventsFile }) => {
     log.append("watchdog", "watchdog.started", "start");
@@ -265,6 +278,7 @@ test("chaos, restarts, resumes, orphans and the end of the night are counted", (
       resumes: 2,
       orphansKilled: 1,
       repeatedSteps: 0,
+      sentBack: 0,
       ended: "watchdog.deadline",
     });
     assert.deepEqual(data.window, { start: "2026-12-20T01:00:00.000Z", end: "2026-12-20T01:10:00.000Z" });

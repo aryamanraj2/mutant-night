@@ -20,18 +20,20 @@ The full log, hash chain and morning report are in `runs/`, verify with `node bi
 
 ## How it works
 
-The Saboteur finds the bugs the tests miss. The Hunter gets a test written for each one. The Auditor accepts or rejects that test. The Reporter writes up the night. A watchdog restarts the crew when it dies, and Insomnia kills it on purpose to prove that it resumes.
+The Saboteur finds the bugs the tests miss. The Hunter gets a test written for each one. The Auditor accepts that test, rejects it, or sends it back to the Hunter; with `COACH=1` the Coach adds advice on the way back. The Reporter writes up the night. A watchdog restarts the crew when it dies, and Insomnia kills it on purpose to prove that it resumes.
 
 ```
           watchdog: restarts the crew when it dies
   +--------------------------------------------------------+
   |  Saboteur  ->  Hunter  ->  Auditor  ->  Reporter       |
+  |                  ^            |                        |
+  |                  +-- Coach <--+  (test sent back)      |
   +--------------------------------------------------------+
           Insomnia: SIGKILLs the crew at random times
 ```
 
 - **Saboteur** (`src/agents/saboteur.ts`): runs StrykerJS on one target file and stores each surviving mutant in SQLite with a stable key. It reuses a cached report.
-- **Hunter** (`src/agents/hunter.ts`, `src/agents/tirion-runner.ts`, `bin/tirion-worker.ts`): runs Tirion headless (`tirion --prompt ... --format result-json --prompt-permission-mode fail-on-ask`) under an Omega `SubagentSupervisor`, one git worktree per mutant. It retries with backoff, kills an orphaned Tirion on restart, and marks a mutant stuck after 3 attempts.
+- **Hunter** (`src/agents/hunter.ts`, `src/agents/tirion-runner.ts`, `bin/tirion-worker.ts`): runs Tirion headless (`tirion --prompt ... --format result-json --prompt-permission-mode fail-on-ask`) under an Omega `SubagentSupervisor`, one git worktree per mutant. It retries with backoff, kills an orphaned Tirion on restart, and marks a mutant stuck after 3 failed attempts. It gets a rejected test back with the reason, at most `HUNT_MAX_SEND_BACKS` times (default 2).
 - **Auditor** (`src/agents/auditor.ts`, `src/agents/gate6.ts`): deterministic, no model. A test must pass all six gates:
   1. The diff touches only test files.
   2. No cheating patterns: `.skip`, `.only`, `xit`, removed assertions, lint or coverage ignore comments, changes to config or `package.json`.
@@ -39,9 +41,12 @@ The Saboteur finds the bugs the tests miss. The Hunter gets a test written for e
   4. With the mutant applied, the tests fail.
   5. The full suite still passes.
   6. The Auditor opens a PR on the fork and waits for the SonarQube Cloud quality gate on that PR's own analysis (read from the SonarCloud web API).
+
+  A failed gate, including failed SonarQube conditions and issues, sends the test back while a try is left. A SonarQube timeout rejects. With `AUTO_MERGE=1` each test must be in its own new file, and the Auditor squash-merges the pull request into the fork's base branch once SonarQube passed that exact commit. A pull request that conflicts with the base branch is rejected; if the merge itself fails, the test is still accepted and the pull request is not merged by the crew. It never merges or opens anything upstream.
+- **Coach** (`src/agents/coach.ts`, `src/agents/lessons.ts`): on with `COACH=1`. An Omega agent whose model is Tirion. It turns a rejection into short advice for the next try, and reads lessons from finished mutants of the same run that were sent back, kept in Omega's `SqliteMemoryStore`. It is advice only: it cannot change a verdict, and if it fails the Hunter gets the raw reason.
 - **Reporter** (`src/report/*`, `bin/report.ts`): morning report in HTML, a terminal summary and an optional Discord message. An Omega agent writes the summary. A summary built from the numbers is the fallback.
-- **Workflow** (`src/workflow/night.ts`, `src/workflow/roles.ts`): Omega `defineWorkflow` and `AgentWorkflowRunner`, named Omega agents per stage with explicit tools and handoffs, atomic checkpoint files, and a durable tool journal so a finished step never runs twice.
-- **Store** (`src/store/db.ts`): `node:sqlite`. The lifecycle is `survived -> hunting -> auditing -> accepted | rejected`, and `hunting -> stuck`. Every transition is one transaction, and illegal transitions throw.
+- **Workflow** (`src/workflow/night.ts`, `src/workflow/roles.ts`): Omega `defineWorkflow` and `AgentWorkflowRunner`, named Omega agents per stage with explicit tools and handoffs, atomic checkpoint files, and a durable tool journal so a finished step never runs twice. The send-back is a bounded loop edge in the workflow.
+- **Store** (`src/store/db.ts`): `node:sqlite`. The lifecycle is `survived -> hunting -> auditing -> accepted | rejected`, with `auditing -> hunting` for a send-back, and `hunting -> stuck`. Every transition is one transaction, and illegal transitions throw.
 - **Watchdog and Insomnia** (`bin/watchdog.ts`, `src/chaos/insomnia.ts`): the watchdog restarts the crew after a crash or a kill. With `CHAOS=1`, Insomnia SIGKILLs the crew at random times (by default every 5 to 25 minutes). `NIGHT_HOURS` sets the deadline.
 - **Run log and anchor** (`src/log/runlog.ts`, `bin/verify-log.ts`, `src/log/anchor.ts`): a human-readable log plus hash-chained JSONL. `verify-log` detects an edited line. With `ANCHOR_MINUTES`, the watchdog pushes the head hash to a `runs/<date>-<dir>` branch, so a later rewrite of the log would not match it.
 
@@ -82,7 +87,7 @@ set -a; . ./.env; set +a
 A real run needs `TARGET_DIR` (absolute path to the fork), `TARGET_REPO` (`owner/name`), `TARGET_FILE`, `TARGET_TEST_COMMAND`, `TARGET_BASE_BRANCH`, `TARGET_SONAR_PROJECT_KEY` and `SONAR_TOKEN`. Then:
 
 ```sh
-TARGET_FILE=lib/parse.js NIGHT_HOURS=6 CHAOS=1 ANCHOR_MINUTES=15 node bin/watchdog.ts --real
+TARGET_FILE=lib/parse.js NIGHT_HOURS=6 CHAOS=1 ANCHOR_MINUTES=15 AUTO_MERGE=1 COACH=1 node bin/watchdog.ts --real
 ```
 
 ### Report and verify
@@ -98,10 +103,10 @@ The runs directory is `runs/` unless `NIGHT_RUNS_DIR` says otherwise. The full c
 
 ## AI tools used
 
-- **[Tirion](https://www.tirioncode.com/)** is the main build tool. Tirion wrote all product code and tests from numbered prompts (`docs/prompts/01` to `20`), connected to SonarQube Cloud through the SonarQube MCP server. Models: Gemini until Dec 19, then Claude (Tirion's `claude-plan` profile).
-- **Tirion is also the Hunter at run time**: the crew calls Tirion headless to write each test. During the runs it used Tirion's `chatgpt` profile.
+- **[Tirion](https://www.tirioncode.com/)** is the main build tool. Tirion wrote all product code and tests from numbered prompts (`docs/prompts/01` to `31`). The interactive builds used the SonarQube MCP server; headless builds were checked on the pull request instead. Models: Gemini until Dec 19, then Claude (Tirion's `claude-plan` profile).
+- **Tirion is also the Hunter at run time**: the crew calls Tirion headless to write each test. Its profile and model come from `TIRION_PROVIDER_PROFILE` and `TIRION_BASE_MODEL`. The test runs on Dec 21 and 22 used the `chatgpt` profile; Sonnet 5.6 on the `claude-plan` profile replaced it after doing better on the same mutants (6 of 6 against 2 of 6).
 - **Claude Code** is the orchestrator and reviewer only: it plans the tasks, writes the Tirion prompts, verifies each result (diff, typecheck, tests, coverage, CI, SonarCloud gate) and commits verified work. It writes no product code. Its rules are in [CLAUDE.md](CLAUDE.md).
-- **[Omega](https://github.com/future-agi/omega)** (the code imports `@future-agi/omega-core` 1.4.0; `omega-sdk` and `omega-memory` are installed but not imported) runs the workflow, checkpoints, tool journal, the named agents and the Tirion supervisor. The Reporter's summary call uses Amazon Nova on AWS Bedrock through Omega, with a numbers-only fallback.
+- **[Omega](https://github.com/future-agi/omega)** (the code imports `@future-agi/omega-core` 1.4.0; `omega-sdk` and `omega-memory` are installed but not imported) runs the workflow, checkpoints, tool journal, the named agents, the Coach's memory and the Tirion supervisor. The Reporter's summary call can use a model through Omega (`OMEGA_MODEL`), with a numbers-only fallback.
 - **SonarQube Cloud** gates every PR to this repo (quality gate "Sonar way", never changed) and gates every test the crew proposes on the fork (gate 6).
 
 ## Quality
@@ -115,7 +120,7 @@ The quality gate is the default Sonar way and was never edited, and coverage on 
 
 ```
 bin/            command line entry points: crew, watchdog, report, log check
-src/agents/     Saboteur, Hunter, Auditor, fake agents
+src/agents/     Saboteur, Hunter, Auditor, Coach, fake agents
 src/chaos/      Insomnia
 src/git/        one worktree per mutant
 src/log/        hash-chained run log and anchor

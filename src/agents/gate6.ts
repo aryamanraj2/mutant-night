@@ -12,6 +12,9 @@ const execFileAsync = promisify(execFile);
 const SHORT_KEY_LENGTH = 12;
 const MAX_BUFFER = 16 * 1024 * 1024;
 const MS_PER_MINUTE = 60 * 1000;
+const GH_TIMEOUT_MS = 60 * 1000;
+const MERGE_ATTEMPTS = 3;
+const MERGE_RETRY_MS = 5 * 1000;
 const DEFAULT_POLL = { intervalMs: 20 * 1000, timeoutMs: 15 * MS_PER_MINUTE };
 const DEFAULT_SONAR_URL = "https://sonarcloud.io";
 const MUTANT_BRANCH = /^mutant\/[0-9a-f]{12}$/;
@@ -30,7 +33,10 @@ export interface Gate6Deps extends AuditorDeps {
   poll?: { intervalMs: number; timeoutMs: number }; // default 20 s, 15 min
   fetch?: typeof globalThis.fetch; // tests inject a fake
   sleep?: (ms: number) => Promise<void>;
+  autoMerge?: boolean; // merge the PR once the gate passed on its head commit, default false
 }
+
+export type MergeResult = { merged: true; commit: string } | { merged: false; reason: string };
 
 export type GateStatus = { state: "pending" } | { state: "ok" } | { state: "error"; reason: string };
 
@@ -64,7 +70,11 @@ export async function assertRemoteIsFork(dir: string, remote: string, githubRepo
 async function runGh(deps: Gate6Deps, args: string[]): Promise<string> {
   const argv = deps.gh ?? ["gh"];
   try {
-    const { stdout } = await execFileAsync(argv[0], [...argv.slice(1), ...args], { maxBuffer: MAX_BUFFER });
+    const { stdout } = await execFileAsync(argv[0], [...argv.slice(1), ...args], {
+      maxBuffer: MAX_BUFFER,
+      timeout: GH_TIMEOUT_MS,
+      killSignal: "SIGKILL",
+    });
     return stdout;
   } catch (err) {
     const stderr = String((err as { stderr?: unknown }).stderr ?? "").trim();
@@ -95,14 +105,17 @@ function numberFromUrl(url: string): number {
   return Number(match[1]);
 }
 
-/** Reuse the PR for this head branch if one exists in any state, else open one. Returns { number, url } (plus `reused`). */
+/**
+ * Reuse the open PR for this head branch, else open one. A merged or closed PR is never analyzed again, so it
+ * is not reused. Returns { number, url } (plus `reused`).
+ */
 export async function findOrOpenPr(
   deps: Gate6Deps,
   m: Mutant,
   branch: string,
 ): Promise<{ number: number; url: string; reused: boolean }> {
   const listed = await runGh(deps, [
-    "pr", "list", "--repo", deps.githubRepo, "--head", branch, "--state", "all", "--json", "number,url", "--limit", "1",
+    "pr", "list", "--repo", deps.githubRepo, "--head", branch, "--state", "open", "--json", "number,url", "--limit", "1",
   ]);
   const existing = JSON.parse(listed) as Array<{ number: number; url: string }>;
   if (existing.length > 0) {
@@ -227,18 +240,123 @@ function defaultSleep(ms: number): Promise<void> {
   return new Promise((resolve) => setTimeout(resolve, ms));
 }
 
+interface PrView {
+  state?: string;
+  headRefOid?: string;
+  baseRefName?: string;
+  mergeable?: string;
+  mergeCommit?: { oid?: string } | null;
+}
+
+async function viewPr(deps: Gate6Deps, prNumber: number, fields: string): Promise<PrView> {
+  const out = await runGh(deps, ["pr", "view", String(prNumber), "--repo", deps.githubRepo, "--json", fields]);
+  return JSON.parse(out) as PrView;
+}
+
+/** True only when GitHub says so; a failing `gh` says nothing, so polling goes on. */
+async function isConflicting(deps: Gate6Deps, prNumber: number): Promise<boolean> {
+  try {
+    return (await viewPr(deps, prNumber, "mergeable")).mergeable === "CONFLICTING";
+  } catch {
+    return false;
+  }
+}
+
+type PollResult = GateStatus | { state: "conflict" };
+
 /** Poll until the gate is not pending; a still-pending result means the timeout passed. */
-async function pollQualityGate(deps: Gate6Deps, prNumber: number, headSha: string): Promise<GateStatus> {
+async function pollQualityGate(deps: Gate6Deps, prNumber: number, headSha: string): Promise<PollResult> {
   const poll = deps.poll ?? DEFAULT_POLL;
   const sleep = deps.sleep ?? defaultSleep;
   const deadline = Date.now() + poll.timeoutMs;
   for (;;) {
     const status = await readQualityGate(deps, prNumber, headSha);
-    if (status.state !== "pending" || Date.now() >= deadline) {
+    if (status.state !== "pending") {
+      return status;
+    }
+    // GitHub runs no pull_request workflow on a conflicting PR: no analysis will ever come.
+    if (deps.autoMerge === true && (await isConflicting(deps, prNumber))) {
+      return { state: "conflict" };
+    }
+    if (Date.now() >= deadline) {
       return status;
     }
     await sleep(poll.intervalMs);
   }
+}
+
+function notMerged(reason: string): MergeResult {
+  return { merged: false, reason };
+}
+
+/** The final answer the PR's state already gives, or undefined when a merge command is in order. */
+function settledMerge(deps: Gate6Deps, view: PrView, headSha: string): MergeResult | undefined {
+  if (view.state === "MERGED") {
+    return view.headRefOid === headSha
+      ? { merged: true, commit: view.mergeCommit?.oid ?? "" }
+      : notMerged("the pull request was merged at another commit");
+  }
+  if (view.state === "CLOSED") {
+    return notMerged("the pull request is closed");
+  }
+  if (view.baseRefName !== deps.baseBranch) {
+    return notMerged(`the pull request's base is ${view.baseRefName}, not ${deps.baseBranch}`);
+  }
+  if (view.headRefOid !== headSha) {
+    return notMerged("the pull request's head is not the commit SonarQube passed");
+  }
+  if (view.mergeable === "CONFLICTING") {
+    return notMerged(`the pull request conflicts with ${deps.baseBranch}`);
+  }
+  return undefined;
+}
+
+function errorLine(err: unknown): string {
+  return (err as Error).message.split("\n")[0];
+}
+
+/** One try: read the PR, merge it if it is still to be merged, read it again. */
+async function tryMerge(
+  deps: Gate6Deps,
+  prNumber: number,
+  headSha: string,
+): Promise<MergeResult | { error: string }> {
+  const fields = "state,headRefOid,baseRefName,mergeable,mergeCommit";
+  let error = "the pull request is still open after gh pr merge";
+  try {
+    const before = settledMerge(deps, await viewPr(deps, prNumber, fields), headSha);
+    if (before !== undefined) {
+      return before;
+    }
+    try {
+      await runGh(deps, [
+        "pr", "merge", String(prNumber), "--repo", deps.githubRepo, "--squash", "--match-head-commit", headSha,
+      ]);
+    } catch (err) {
+      // GitHub may have merged all the same: the next read decides.
+      error = errorLine(err);
+    }
+    return settledMerge(deps, await viewPr(deps, prNumber, fields), headSha) ?? { error };
+  } catch (err) {
+    return { error: errorLine(err) };
+  }
+}
+
+/** Squash-merge the PR at exactly headSha. GitHub is the record, so calling it again is safe. Never throws. */
+export async function mergePr(deps: Gate6Deps, prNumber: number, headSha: string): Promise<MergeResult> {
+  const sleep = deps.sleep ?? defaultSleep;
+  let reason = "";
+  for (let attempt = 1; attempt <= MERGE_ATTEMPTS; attempt++) {
+    if (attempt > 1) {
+      await sleep(MERGE_RETRY_MS);
+    }
+    const result = await tryMerge(deps, prNumber, headSha);
+    if ("merged" in result) {
+      return result;
+    }
+    reason = result.error;
+  }
+  return notMerged(reason);
 }
 
 async function pushBranch(wt: Worktree, remote: string): Promise<void> {
@@ -290,15 +408,41 @@ async function openIssueLines(deps: Gate6Deps, prNumber: number): Promise<string
   });
 }
 
-async function finishWithGate(deps: Gate6Deps, key: string, prUrl: string, status: GateStatus): Promise<FinalOutcome> {
+/** What `audit.accepted` says about the merge: nothing when `merge` is undefined (auto-merge off). */
+function mergeNote(deps: Gate6Deps, merge: MergeResult | undefined): { text: string; data: Record<string, unknown> } {
+  if (merge === undefined) {
+    return { text: "", data: {} };
+  }
+  if (merge.merged) {
+    return { text: `, merged into ${deps.baseBranch}`, data: { merged: true, mergeCommit: merge.commit } };
+  }
+  return { text: `, not merged: ${merge.reason}`, data: { merged: false, mergeReason: merge.reason } };
+}
+
+/** The gate passed: merge if asked to, then accept. A failed merge leaves the PR open and still accepts. */
+async function acceptMutant(deps: Gate6Deps, key: string, prUrl: string, headSha: string): Promise<FinalOutcome> {
+  const number = prNumberInRepo(prUrl, deps.githubRepo) as number;
+  // The row stays `auditing` with its PR URL while we merge, so a killed crew comes back here.
+  const merge = deps.autoMerge === true ? await mergePr(deps, number, headSha) : undefined;
+  const note = mergeNote(deps, merge);
+  deps.store.transition(key, "accepted", { prUrl });
+  const message = `mutant ${key.slice(0, 8)}: accepted, PR #${number}, quality gate PASSED${note.text}`;
+  deps.log.append("auditor", "audit.accepted", message, { key, prUrl, ...note.data });
+  return { verdict: "accepted", prUrl };
+}
+
+async function finishWithGate(
+  deps: Gate6Deps,
+  key: string,
+  prUrl: string,
+  headSha: string,
+  status: PollResult,
+): Promise<FinalOutcome> {
   if (status.state === "ok") {
-    deps.store.transition(key, "accepted", { prUrl });
-    const number = prNumberInRepo(prUrl, deps.githubRepo);
-    deps.log.append("auditor", "audit.accepted", `mutant ${key.slice(0, 8)}: accepted, PR #${number}, quality gate PASSED`, {
-      key,
-      prUrl,
-    });
-    return { verdict: "accepted", prUrl };
+    return acceptMutant(deps, key, prUrl, headSha);
+  }
+  if (status.state === "conflict") {
+    return failGate(deps, key, 6, `the pull request conflicts with ${deps.baseBranch}, so SonarQube cannot analyze it`, false);
   }
   if (status.state === "error") {
     const issues = await openIssueLines(deps, prNumberInRepo(prUrl, deps.githubRepo) as number);
@@ -337,5 +481,5 @@ export async function audit(deps: Gate6Deps, key: string): Promise<FinalOutcome>
   // The pushed branch is this local branch: SonarQube must have analyzed its head.
   const headSha = await git(deps.repoDir, ["rev-parse", `refs/heads/${branchFor(key)}`]);
   const status = await pollQualityGate(deps, prNumber, headSha);
-  return finishWithGate(deps, key, prUrl, status);
+  return finishWithGate(deps, key, prUrl, headSha, status);
 }

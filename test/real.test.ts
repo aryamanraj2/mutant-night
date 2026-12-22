@@ -70,6 +70,7 @@ test("realConfigFromEnv: happy path with defaults", () =>
       gh: ["gh"],
       pollIntervalMs: 20000,
       pollTimeoutMs: 900000,
+      autoMerge: false,
     });
   }));
 
@@ -194,6 +195,18 @@ test("realConfigFromEnv: HUNT_MAX_SEND_BACKS is an integer from 0 to 5", () =>
       const errors = expectErrors({ ...baseEnv(dir), HUNT_MAX_SEND_BACKS: bad });
       assert.equal(errors.length, 1, bad);
       assert.ok(errors[0].startsWith("HUNT_MAX_SEND_BACKS"), errors[0]);
+    }
+  }));
+
+test("realConfigFromEnv: AUTO_MERGE is on only for 1", () =>
+  withDir((dir) => {
+    for (const [value, expected] of [["1", true], [" 1 ", true], ["0", false], ["", false]] as const) {
+      const result = realConfigFromEnv({ ...baseEnv(dir), AUTO_MERGE: value }, "/runs");
+      assert.ok(result.ok, value);
+      assert.equal(result.config.autoMerge, expected, value);
+    }
+    for (const value of ["true", "yes", "2"]) {
+      assert.deepEqual(expectErrors({ ...baseEnv(dir), AUTO_MERGE: value }), [`AUTO_MERGE must be 1 or 0, got "${value}"`]);
     }
   }));
 

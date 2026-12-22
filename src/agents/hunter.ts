@@ -32,6 +32,7 @@ export interface HunterDeps {
   providerProfile?: string;
   baseModel?: string;
   sleep?: (ms: number) => Promise<void>;
+  ownFile?: boolean; // ask for the test in its own new file, as gate 1 then requires
 }
 
 export type HuntOutcome = { kind: "auditing"; sessionId: string } | { kind: "stuck"; reason: string };
@@ -77,8 +78,16 @@ function feedbackSection(feedback: string): string[] {
   ];
 }
 
+/** Where the test may go. */
+function placementRule(key: string, ownFile: boolean): string {
+  if (!ownFile) {
+    return "- Add or change files only under the target's test directory (test/).";
+  }
+  return `- Put the test in one new file directly in test/, whose name contains \`${shortKey(key)}\` and has the same extension and style as the test files next to it. Do not change or delete any existing file.`;
+}
+
 /** The task text for Tirion. Pure function. */
-export function buildHuntPrompt(m: Mutant, source: string, testCommand: string, feedback?: string): string {
+export function buildHuntPrompt(m: Mutant, source: string, testCommand: string, feedback?: string, ownFile = false): string {
   const endLine = m.endLine ?? m.line;
   const endColumn = m.endColumn ?? m.column;
   return [
@@ -93,7 +102,7 @@ export function buildHuntPrompt(m: Mutant, source: string, testCommand: string, 
     "Your job: write a test that passes on the current code and would fail if that code range were replaced by the replacement.",
     "",
     "Rules:",
-    "- Add or change files only under the target's test directory (test/).",
+    placementRule(m.key, ownFile),
     "- The final diff may only contain files under test/. Never change package.json, lockfiles, or the Stryker, mocha or coverage config.",
     `- Before finishing, prove the test: temporarily edit \`${m.file}\` to apply the replacement to exactly that range, run the test command, and confirm that your new test FAILS. Then restore \`${m.file}\` to the original code and confirm that the whole suite passes.`,
     "- If your test still passes with the mutant applied, it is worthless: improve it and check again. Prefer calling the public API with an input that reaches the mutated line and asserting the exact output.",
@@ -305,7 +314,7 @@ async function runAttempt(deps: HunterDeps, m: Mutant, attempt: number, fresh: b
   await restoreSource(wt, m);
   const source = fs.readFileSync(path.join(wt.dir, m.file), "utf8");
   const feedback = deps.store.sendBacks(m.key) > 0 ? (m.reason ?? undefined) : undefined;
-  const prompt = buildHuntPrompt(m, source, deps.testCommand, feedback);
+  const prompt = buildHuntPrompt(m, source, deps.testCommand, feedback, deps.ownFile);
   deps.log.append("hunter", "hunt.attempt", `mutant ${shortKey(m.key)}: Tirion attempt ${attempt}`, {
     key: m.key,
     attempt,

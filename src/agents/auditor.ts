@@ -26,6 +26,7 @@ export interface AuditorDeps {
   testTimeoutMs?: number; // default 5 minutes
   testDirs?: string[]; // default ["test/"]
   maxSendBacks?: number; // times a failed test goes back to the Hunter, default 2
+  ownFile?: boolean; // gate 1 also wants every test in its own new file, default false
 }
 
 export type GateResult = { ok: true } | { ok: false; gate: number; reason: string };
@@ -70,6 +71,39 @@ export function checkFiles(files: string[], testDirs: string[]): GateResult {
     }
   }
   return { ok: true };
+}
+
+/**
+ * Gate 1 with `ownFile`: no file that existed before may be touched, and each new file is named after the
+ * mutant, so two mutant branches can never conflict.
+ */
+export function checkOwnFile(files: string[], notNew: string[], key: string): GateResult {
+  if (notNew.length > 0) {
+    return { ok: false, gate: 1, reason: `put the test in its own new file, do not change an existing one: ${notNew[0]}` };
+  }
+  const key8 = key.slice(0, 8);
+  const misnamed = files.find((file) => !path.posix.basename(file).includes(key8));
+  if (misnamed !== undefined) {
+    return { ok: false, gate: 1, reason: `the test file's name must contain ${key8}: ${misnamed}` };
+  }
+  return { ok: true };
+}
+
+/** Files changed against the base that are not newly added. Call after `changedFiles`, which stages everything. */
+async function filesNotNew(wt: Worktree): Promise<string[]> {
+  const out = await git(wt.dir, [
+    "diff", "--cached", "--name-only", "-z", "--no-renames", "--diff-filter=a", wt.baseRef, "--", ".", ":(exclude)node_modules",
+  ]);
+  return out.split("\0").filter((f) => f.length > 0);
+}
+
+async function gateChangedFiles(deps: AuditorDeps, wt: Worktree, key: string): Promise<GateResult> {
+  const files = await changedFiles(wt);
+  const result = checkFiles(files, deps.testDirs ?? [...DEFAULT_TEST_DIRS]);
+  if (!result.ok || deps.ownFile !== true) {
+    return result;
+  }
+  return checkOwnFile(files, await filesNotNew(wt), key);
 }
 
 const FORBIDDEN_ADDED = [
@@ -324,9 +358,8 @@ export async function runGates(deps: AuditorDeps, key: string): Promise<AuditOut
   const marker = markerPathFor(deps, key);
   await recoverFromCrash(wt, m, marker);
 
-  const testDirs = deps.testDirs ?? [...DEFAULT_TEST_DIRS];
   const gates: Array<() => Promise<GateResult>> = [
-    async () => checkFiles(await changedFiles(wt), testDirs),
+    () => gateChangedFiles(deps, wt, m.key),
     async () => checkPatch(await diffPatch(wt)),
     () => gateSuitePasses(deps, wt),
     () => gateKillsMutant(deps, wt, m, marker),

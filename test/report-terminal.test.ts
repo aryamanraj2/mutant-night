@@ -41,7 +41,7 @@ function report(over: Partial<ReportData> = {}): ReportData {
       { key: "j", short: "jjjjjjjj", gate: 2, reason: "r", at: "2026-12-20T01:00:00.000Z" },
     ],
     needsYou: [],
-    night: { chaosKills: 3, restarts: 3, resumes: 3, orphansKilled: 1, repeatedSteps: 0, sentBack: 0, ended: null },
+    night: { chaosKills: 3, restarts: 3, resumes: 3, orphansKilled: 1, repeatedSteps: 0, sentBack: 0, merged: 2, ended: null },
     timeline: Array.from({ length: 300 }, () => ({ ts: "t", agent: "a", type: "x", message: "m" })),
     log: { ok: true, events: 42, head: "0123456789abcdef", error: null },
     ...over,
@@ -64,6 +64,10 @@ test("the summary shows the headline, the score, the kills and the log check", (
   assert.ok(text.includes("Insomnia killed the crew 3 times. Steps repeated after restarts: 0."));
   assert.ok(text.includes("Auditor rejections: 2"));
   assert.ok(text.includes("Run log verified: 42 events, head 0123456789ab"));
+});
+
+test("the summary counts the merged pull requests", () => {
+  assert.ok(renderTerminal(report()).includes("Merged after the quality gate passed: 2"));
 });
 
 test("an empty night prints n/a and an unverified log prints the error", () => {

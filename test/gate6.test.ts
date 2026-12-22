@@ -1,15 +1,15 @@
 import assert from "node:assert/strict";
-import { execFileSync } from "node:child_process";
+import { execFileSync, spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { assertRemoteIsFork, audit } from "../src/agents/gate6.ts";
+import { assertRemoteIsFork, audit, mergePr } from "../src/agents/gate6.ts";
 import type { Gate6Deps } from "../src/agents/gate6.ts";
 import { ensureWorktree } from "../src/git/worktree.ts";
 import type { Worktree } from "../src/git/worktree.ts";
-import { openRunLog } from "../src/log/runlog.ts";
+import { openRunLog, verifyFile } from "../src/log/runlog.ts";
 import type { LogEvent } from "../src/log/runlog.ts";
 import { openStore } from "../src/store/db.ts";
 import type { Mutant } from "../src/store/db.ts";
@@ -164,6 +164,7 @@ async function setup(root: string, options: Options): Promise<Env> {
   const logDir = path.join(root, "log");
   const ghState = path.join(root, "gh-state.json");
   process.env.FAKE_GH_STATE = ghState;
+  process.env.FAKE_GH_REMOTE = remoteDir;
   const store = openStore(path.join(root, "state.db"));
   const log = openRunLog(logDir);
   const column = A_JS.indexOf("x > 10") + 1;
@@ -220,6 +221,7 @@ async function withEnv(fn: (env: Env) => Promise<void>, options: Options = {}): 
     await fn(env);
   } finally {
     delete process.env.FAKE_GH_STATE;
+    delete process.env.FAKE_GH_REMOTE;
     delete process.env.FAKE_GH_MODE;
     env?.deps.log.close();
     env?.deps.store.close();
@@ -754,5 +756,246 @@ test("a mutant that is not auditing is skipped without side effects", async () =
 test("an unknown mutant key throws", async () => {
   await withEnv(async (env) => {
     await assert.rejects(() => audit(env.deps, "f".repeat(64)), /unknown mutant/);
+  });
+});
+
+// ---- auto-merge ----
+
+const CREW = path.resolve(import.meta.dirname, "fixtures", "gate6-crew.ts");
+const PR_1 = `https://github.com/${REPO}/pull/1`;
+
+function ghCommands(env: Env, command: "view" | "merge"): string[][] {
+  return ghCalls(env).filter((argv) => argv[0] === "pr" && argv[1] === command);
+}
+
+/** Stores PR #1 on the mutant, as after a killed crew, with the fake PR's fields overridden. */
+function storePr(env: Env, pr: Record<string, unknown> = {}, merges: string[] = []): string {
+  const head = headOf(env.repoDir, env.branch);
+  const seeded = { number: 1, url: PR_1, head: env.branch, headRefOid: head, ...pr };
+  fs.writeFileSync(env.ghState, JSON.stringify({ prs: [seeded], merges }));
+  env.deps.store.setPrUrl(env.mutant.key, PR_1);
+  return head;
+}
+
+/** A PR for the branch that is not pushed yet: the fake reads its head from the bare remote. */
+function seedScript(env: Env, merges: string[]): void {
+  fs.writeFileSync(env.ghState, JSON.stringify({ prs: [{ number: 1, url: PR_1, head: env.branch }], merges }));
+}
+
+function assertAccepted(env: Env, merged: boolean, reason?: RegExp): void {
+  assert.equal(statusOf(env).status, "accepted");
+  const events = logEvents(env).filter((e) => e.type === "audit.accepted");
+  assert.equal(events.length, 1);
+  assert.equal(events[0].data.merged, merged);
+  if (reason === undefined) {
+    assert.match(events[0].message, /quality gate PASSED, merged into master$/);
+    assert.equal(events[0].data.mergeCommit, "a".repeat(40));
+  } else {
+    assert.match(String(events[0].data.mergeReason), reason);
+    assert.ok(events[0].message.endsWith(`, not merged: ${String(events[0].data.mergeReason)}`), events[0].message);
+  }
+}
+
+async function runAutoMerge(env: Env): Promise<void> {
+  env.deps.autoMerge = true;
+  writeTest(env, KILLING_TEST);
+  assert.deepEqual(await audit(env.deps, env.mutant.key), { verdict: "accepted", prUrl: PR_1 });
+}
+
+test("auto-merge: squash-merges the exact commit, only after the gate is OK", async () => {
+  await withEnv(
+    async (env) => {
+      const mergesWhilePending: number[] = [];
+      env.deps.sleep = () => {
+        mergesWhilePending.push(ghCommands(env, "merge").length);
+        return Promise.resolve();
+      };
+      await runAutoMerge(env);
+      assert.deepEqual(mergesWhilePending, [0, 0]); // no merge while the gate was pending
+      assert.equal(callsTo(env, STATUS_PATH).length, 3);
+      const head = headOf(env.repoDir, env.branch);
+      assert.deepEqual(ghCommands(env, "merge"), [
+        ["pr", "merge", "1", "--repo", REPO, "--squash", "--match-head-commit", head],
+      ]);
+      assertAccepted(env, true);
+    },
+    { replies: [PENDING, PENDING, OK] },
+  );
+});
+
+test("auto-merge: a failed gate never merges", async () => {
+  await withEnv(
+    async (env) => {
+      env.deps.autoMerge = true;
+      writeTest(env, KILLING_TEST);
+      assert.equal((await audit(env.deps, env.mutant.key)).verdict, "rejected");
+      assert.equal(ghCommands(env, "merge").length, 0);
+    },
+    { replies: [GATE_FAILED] },
+  );
+});
+
+test("auto-merge: a timed-out gate never merges, and a failing gh view keeps polling", async () => {
+  await withEnv(
+    async (env) => {
+      env.deps.autoMerge = true;
+      process.env.FAKE_GH_MODE = "view-fail";
+      writeTest(env, KILLING_TEST);
+      assert.match(failureReason(await audit(env.deps, env.mutant.key)), /not reported within/);
+      assert.equal(ghCommands(env, "merge").length, 0);
+    },
+    { fallback: PENDING, pollTimeoutMs: 50 },
+  );
+});
+
+test("auto-merge: a PR already merged at our commit is accepted without a merge command", async () => {
+  await withEnv(async (env) => {
+    env.deps.autoMerge = true;
+    storePr(env, { state: "MERGED", mergeCommit: { oid: "a".repeat(40) } });
+    assert.equal((await audit(env.deps, env.mutant.key)).verdict, "accepted");
+    assert.equal(ghCommands(env, "merge").length, 0);
+    assertAccepted(env, true);
+  });
+});
+
+const UNMERGEABLE: Array<[string, Record<string, unknown>, RegExp]> = [
+  ["merged at another commit", { state: "MERGED", headRefOid: STALE_SHA }, /merged at another commit/],
+  ["closed", { state: "CLOSED" }, /is closed/],
+  ["wrong base", { base: "dev" }, /base is dev, not master/],
+  ["wrong head", { headRefOid: STALE_SHA }, /head is not the commit/],
+  ["conflicting", { mergeable: "CONFLICTING" }, /conflicts with master/],
+];
+
+for (const [name, pr, reason] of UNMERGEABLE) {
+  test(`auto-merge: ${name} is accepted and left alone`, async () => {
+    await withEnv(async (env) => {
+      env.deps.autoMerge = true;
+      storePr(env, pr);
+      assert.equal((await audit(env.deps, env.mutant.key)).verdict, "accepted");
+      assert.equal(ghCommands(env, "merge").length, 0);
+      assertAccepted(env, false, reason);
+    });
+  });
+}
+
+test("auto-merge: a merge that fails once is tried again 5 seconds later", async () => {
+  await withEnv(async (env) => {
+    const sleeps: number[] = [];
+    env.deps.sleep = (ms) => {
+      sleeps.push(ms);
+      return Promise.resolve();
+    };
+    seedScript(env, ["fail"]);
+    await runAutoMerge(env);
+    assert.equal(ghCommands(env, "merge").length, 2);
+    assert.deepEqual(sleeps, [5000]);
+    assertAccepted(env, true);
+  });
+});
+
+test("auto-merge: a merge that always fails stops after 3 commands", async () => {
+  await withEnv(async (env) => {
+    seedScript(env, ["fail", "fail", "fail", "fail"]);
+    await runAutoMerge(env);
+    assert.equal(ghCommands(env, "merge").length, 3);
+    assertAccepted(env, false, /^gh pr merge failed: GraphQL: Base branch was modified\. Review and try the merge again\.$/);
+  });
+});
+
+test("auto-merge: a merge command that errors although GitHub merged counts as merged", async () => {
+  await withEnv(async (env) => {
+    seedScript(env, ["merge-then-fail"]);
+    await runAutoMerge(env);
+    assert.equal(ghCommands(env, "merge").length, 1);
+    assertAccepted(env, true);
+  });
+});
+
+test("mergePr never throws when gh pr view keeps failing", async () => {
+  await withEnv(async (env) => {
+    process.env.FAKE_GH_MODE = "view-fail";
+    const result = await mergePr(env.deps, 1, STALE_SHA);
+    assert.deepEqual(result, { merged: false, reason: "gh pr view failed: fake gh: view unavailable" });
+    assert.equal(ghCommands(env, "view").length, 3);
+    assert.equal(ghCommands(env, "merge").length, 0);
+  });
+});
+
+test("auto-merge: a conflicting PR is rejected while the gate is pending", async () => {
+  await withEnv(
+    async (env) => {
+      env.deps.autoMerge = true;
+      writeTest(env, KILLING_TEST);
+      fs.writeFileSync(
+        env.ghState,
+        JSON.stringify({ prs: [{ number: 1, url: PR_1, head: env.branch, mergeable: "CONFLICTING" }] }),
+      );
+      assert.equal(
+        failureReason(await audit(env.deps, env.mutant.key)),
+        "gate 6: the pull request conflicts with master, so SonarQube cannot analyze it",
+      );
+      assert.equal(callsTo(env, STATUS_PATH).length, 1);
+      assert.equal(env.deps.store.sendBacks(env.mutant.key), 0);
+      assert.equal(ghCommands(env, "merge").length, 0);
+    },
+    { maxSendBacks: 2, fallback: PENDING },
+  );
+});
+
+for (const state of ["MERGED", "CLOSED"]) {
+  test(`a ${state} PR from an earlier run is not reused`, async () => {
+    await withEnv(async (env) => {
+      writeTest(env, KILLING_TEST);
+      fs.writeFileSync(env.ghState, JSON.stringify({ prs: [{ number: 1, url: PR_1, head: env.branch, state }] }));
+      const result = await audit(env.deps, env.mutant.key);
+      assert.deepEqual(result, { verdict: "accepted", prUrl: `https://github.com/${REPO}/pull/2` });
+      assert.equal(ghCreates(env).length, 1);
+    });
+  });
+}
+
+test("with auto-merge off there is no pr view or pr merge, and the event is unchanged", async () => {
+  await withEnv(
+    async (env) => {
+      writeTest(env, KILLING_TEST);
+      await audit(env.deps, env.mutant.key);
+      assert.equal(ghCommands(env, "view").length + ghCommands(env, "merge").length, 0);
+      const accepted = eventOf(env, "audit.accepted");
+      assert.deepEqual(Object.keys(accepted?.data ?? {}).sort(), ["key", "prUrl"]);
+      assert.match(accepted?.message ?? "", /quality gate PASSED$/);
+    },
+    { replies: [PENDING, OK] },
+  );
+});
+
+test("auto-merge: a crew SIGKILLed right after the merge is finished by the next one, with one merge", async () => {
+  await withEnv(async (env) => {
+    writeTest(env, KILLING_TEST);
+    seedScript(env, ["merge-then-kill"]);
+    const configFile = path.join(env.root, "crew.json");
+    const config = {
+      key: env.mutant.key,
+      dbPath: path.join(env.root, "state.db"),
+      logDir: env.logDir,
+      repoDir: env.repoDir,
+      worktreesDir: env.deps.worktreesDir,
+      testCommand: SUITE,
+      fakeGh: FAKE_GH,
+    };
+    fs.writeFileSync(configFile, JSON.stringify(config));
+    const runCrew = () => spawnSync(process.execPath, [CREW, configFile], { encoding: "utf8", timeout: 60_000 });
+
+    const first = runCrew();
+    assert.equal(first.signal, "SIGKILL", first.stderr);
+    assert.equal(statusOf(env).status, "auditing");
+    assert.equal(statusOf(env).prUrl, PR_1);
+    assert.equal(eventOf(env, "audit.accepted"), undefined);
+
+    const second = runCrew();
+    assert.equal(second.status, 0, second.stderr);
+    assert.deepEqual(JSON.parse(second.stdout), { verdict: "accepted", prUrl: PR_1 });
+    assert.equal(ghCommands(env, "merge").length, 1);
+    assertAccepted(env, true);
+    assert.equal(verifyFile(path.join(env.logDir, "events.jsonl")).ok, true);
   });
 });

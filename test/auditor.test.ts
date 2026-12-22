@@ -5,7 +5,7 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 
-import { applyMutant, checkFiles, checkPatch, runGates } from "../src/agents/auditor.ts";
+import { applyMutant, checkFiles, checkOwnFile, checkPatch, runGates } from "../src/agents/auditor.ts";
 import type { AuditorDeps } from "../src/agents/auditor.ts";
 import { ensureWorktree } from "../src/git/worktree.ts";
 import type { Worktree } from "../src/git/worktree.ts";
@@ -439,6 +439,58 @@ test("runGates: a gate 4 failure is sent back twice and rejected the third time"
     { maxSendBacks: undefined }, // the default
   );
 });
+
+// ---- gate 1 with ownFile ----
+
+test("checkOwnFile wants only new files named after the mutant", () => {
+  const key = "0123abcd".padEnd(64, "f");
+  assert.deepEqual(checkOwnFile(["test/x-0123abcd.test.js"], [], key), { ok: true });
+  assert.deepEqual(checkOwnFile(["test/base.test.js"], ["test/base.test.js"], key), {
+    ok: false,
+    gate: 1,
+    reason: "put the test in its own new file, do not change an existing one: test/base.test.js",
+  });
+  assert.deepEqual(checkOwnFile(["test/0123abcd/new.test.js"], [], key), {
+    ok: false,
+    gate: 1,
+    reason: "the test file's name must contain 0123abcd: test/0123abcd/new.test.js",
+  });
+});
+
+test("runGates with ownFile: a new file with the key in its name passes", async () => {
+  await withEnv(
+    async (env) => {
+      writeTest(env, `k-${env.mutant.key.slice(0, 8)}.test.js`, KILLING_TEST);
+      assert.equal((await runGates(env.deps, env.mutant.key)).verdict, "gates-passed");
+    },
+    { ownFile: true },
+  );
+});
+
+const NOT_OWN: Array<[string, (env: Env, key8: string) => void, RegExp]> = [
+  ["a new file without the key", (env) => writeTest(env, "new.test.js", KILLING_TEST), /name must contain [0-9a-f]{8}: test\/new\.test\.js/],
+  ["a changed existing file", (env) => writeTest(env, "base.test.js", KILLING_TEST), /change an existing one: test\/base\.test\.js/],
+  [
+    "a renamed existing file",
+    (env, key8) => fs.renameSync(path.join(env.wt.dir, "test", "base.test.js"), path.join(env.wt.dir, "test", `${key8}.test.js`)),
+    /change an existing one: test\/base\.test\.js/,
+  ],
+];
+
+for (const [name, change, reason] of NOT_OWN) {
+  test(`runGates with ownFile: ${name} fails gate 1`, async () => {
+    await withEnv(
+      async (env) => {
+        change(env, env.mutant.key.slice(0, 8));
+        const outcome = await runGates(env.deps, env.mutant.key);
+        assert.equal(outcome.verdict, "rejected");
+        assert.match((outcome as { reason: string }).reason, /^gate 1: /);
+        assert.match((outcome as { reason: string }).reason, reason);
+      },
+      { ownFile: true },
+    );
+  });
+}
 
 test("runGates: an unknown mutant key throws", async () => {
   await withEnv(async (env) => {

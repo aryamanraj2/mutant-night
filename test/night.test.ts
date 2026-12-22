@@ -3,7 +3,9 @@ import { spawn } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
+import { DatabaseSync } from "node:sqlite";
 import { test } from "node:test";
+import { pathToFileURL } from "node:url";
 
 import { main } from "../bin/night-shift.ts";
 import { fakeAgents, fakeMutantInput, seedFakeMutants } from "../src/agents/fake.ts";
@@ -231,6 +233,95 @@ test("runCrew on a store where every unit is finished logs one crew.resumed and 
     }
     assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
   }));
+
+// A crew whose agents move the row like the real Hunter and Auditor, and SIGKILL the process inside MN_CRASH.
+const CREW_SCRIPT = `
+import path from "node:path";
+const load = (file) => import(new URL(file, process.env.MN_ROOT).href);
+const { seedFakeMutants } = await load("src/agents/fake.ts");
+const { openRunLog } = await load("src/log/runlog.ts");
+const { openStore } = await load("src/store/db.ts");
+const { runCrew } = await load("src/workflow/night.ts");
+const dir = process.env.MN_DIR;
+const store = openStore(path.join(dir, "state.db"));
+const log = openRunLog(dir);
+const crashIn = async (step) => {
+  if (process.env.MN_CRASH === step) {
+    process.kill(process.pid, "SIGKILL");
+    await new Promise(() => {});
+  }
+};
+const agents = {
+  async hunt(key) {
+    log.append("hunter", "hunt.called", "hunt called", { key });
+    const { status } = store.get(key);
+    if (status === "survived") store.transition(key, "hunting");
+    else if (status !== "hunting") return { kind: status };
+    store.bumpAttempts(key);
+    await crashIn("hunt");
+    store.transition(key, "auditing");
+    log.append("hunter", "hunt.done", "test written", { key });
+    return { kind: "auditing" };
+  },
+  async audit(key) {
+    log.append("auditor", "audit.called", "audit called", { key });
+    if (store.get(key).status !== "auditing") return { verdict: "skipped" };
+    await crashIn("audit");
+    store.transition(key, "accepted");
+    log.append("auditor", "audit.accepted", "accepted", { key });
+    return { verdict: "accepted" };
+  },
+};
+if (store.nextUnfinished() === undefined) seedFakeMutants(store, log, 2);
+await runCrew({ store, log, runsDir: dir, agents });
+log.close();
+store.close();
+`;
+
+function runCrewProcess(dir: string, crashIn: string): Promise<{ code: number | null; signal: NodeJS.Signals | null }> {
+  const root = pathToFileURL(`${path.resolve(import.meta.dirname, "..")}/`).href;
+  const child = spawn(process.execPath, ["--input-type=module", "-e", CREW_SCRIPT], {
+    env: { ...process.env, MN_ROOT: root, MN_DIR: dir, MN_CRASH: crashIn },
+    stdio: ["ignore", "ignore", "inherit"],
+  });
+  return new Promise((resolve) => {
+    child.once("exit", (code, signal) => resolve({ code, signal }));
+  });
+}
+
+function journalRunIds(dir: string): string[] {
+  const db = new DatabaseSync(path.join(dir, "journal.db"), { readOnly: true });
+  try {
+    const rows = db.prepare("SELECT DISTINCT task_id FROM omega_durable_task_journal").all();
+    return rows.map((row) => String(row.task_id)).sort((a, b) => a.localeCompare(b));
+  } finally {
+    db.close();
+  }
+}
+
+for (const step of ["hunt", "audit"]) {
+  test(`a SIGKILL during ${step} resumes under the same journal run id`, { timeout: 60_000 }, () =>
+    withDir(async (dir) => {
+      assert.equal((await runCrewProcess(dir, step)).signal, "SIGKILL");
+      const crashed = readEvents(dir).findLast((e) => e.type === `${step}.called`)?.data.key;
+      assert.ok(crashed, "the key that was in flight");
+
+      assert.equal((await runCrewProcess(dir, "")).code, 0);
+
+      assert.equal(acceptedCount(dir), 2);
+      const events = readEvents(dir);
+      const keys = events.filter((e) => e.type === "audit.accepted").map((e) => e.data.key as string);
+      assert.equal(new Set(keys).size, 2);
+      assertEachKeyOnce(events, keys);
+      assert.deepEqual(journalRunIds(dir), [...keys].sort((a, b) => a.localeCompare(b)));
+      const calls = (type: string) => events.filter((e) => e.type === type && e.data.key === crashed).length;
+      // Only the interrupted step runs again: a finished hunt is not repeated after a crash in audit.
+      assert.equal(calls("hunt.called"), step === "hunt" ? 2 : 1);
+      assert.equal(calls("audit.called"), step === "audit" ? 2 : 1);
+      assert.equal(events.filter((e) => e.type === "unit.indeterminate").length, 0);
+      assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
+    }));
+}
 
 function waitForExit(child: ReturnType<typeof spawn>): Promise<void> {
   return new Promise((resolve) => {

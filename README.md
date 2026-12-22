@@ -101,7 +101,7 @@ The runs directory is `runs/` unless `NIGHT_RUNS_DIR` says otherwise. The full c
 - **[Tirion](https://www.tirioncode.com/)** is the main build tool. Tirion wrote all product code and tests from numbered prompts (`docs/prompts/01` to `20`), connected to SonarQube Cloud through the SonarQube MCP server. Models: Gemini until Dec 19, then Claude (Tirion's `claude-plan` profile).
 - **Tirion is also the Hunter at run time**: the crew calls Tirion headless to write each test. During the runs it used Tirion's `chatgpt` profile.
 - **Claude Code** is the orchestrator and reviewer only: it plans the tasks, writes the Tirion prompts, verifies each result (diff, typecheck, tests, coverage, CI, SonarCloud gate) and commits verified work. It writes no product code. Its rules are in [CLAUDE.md](CLAUDE.md).
-- **[Omega](https://github.com/future-agi/omega)** (`@future-agi/omega-core`, `omega-sdk`, `omega-memory` 1.4.0) runs the workflow, checkpoints, tool journal, the named agents and the Tirion supervisor. The Reporter's summary call uses Amazon Nova on AWS Bedrock through Omega, with a numbers-only fallback.
+- **[Omega](https://github.com/future-agi/omega)** (the code imports `@future-agi/omega-core` 1.4.0; `omega-sdk` and `omega-memory` are installed but not imported) runs the workflow, checkpoints, tool journal, the named agents and the Tirion supervisor. The Reporter's summary call uses Amazon Nova on AWS Bedrock through Omega, with a numbers-only fallback.
 - **SonarQube Cloud** gates every PR to this repo (quality gate "Sonar way", never changed) and gates every test the crew proposes on the fork (gate 6).
 
 ## Quality

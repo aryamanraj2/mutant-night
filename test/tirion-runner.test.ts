@@ -274,6 +274,31 @@ test("a crew SIGKILLed mid-run leaves a running session that the next runner mar
     }
   }));
 
+test("the program the worker starts gets PATH but not SONAR_TOKEN", () =>
+  withDirs(async (dirs) => {
+    const previous = process.env.SONAR_TOKEN;
+    process.env.SONAR_TOKEN = "dummy";
+    try {
+      const script = "console.log('sonar=' + ('SONAR_TOKEN' in process.env) + ' path=' + ('PATH' in process.env))";
+      const worker = spawn(process.execPath, [WORKER], { stdio: ["pipe", "pipe", "inherit"] });
+      let stdout = "";
+      worker.stdout.on("data", (chunk: Buffer) => {
+        stdout += chunk.toString("utf8");
+      });
+      const closed = new Promise((resolve) => worker.on("close", resolve));
+      const pidFile = path.join(dirs.root, "env.pid");
+      worker.stdin.end(JSON.stringify({ argv: [process.execPath, "-e", script], pidFile }));
+      assert.equal(await closed, 0);
+      assert.equal(stdout.trim(), "sonar=false path=true");
+    } finally {
+      if (previous === undefined) {
+        delete process.env.SONAR_TOKEN;
+      } else {
+        process.env.SONAR_TOKEN = previous;
+      }
+    }
+  }));
+
 test("the worker exits 2 with a one-line message on bad stdin", async () => {
   for (const bad of ["not json", "{}", JSON.stringify({ argv: [], pidFile: "/tmp/x" }), JSON.stringify({ argv: ["node"] }), JSON.stringify({ argv: [1], pidFile: "/tmp/x" }), "null"]) {
     const result = await runWorker(bad);

@@ -10,7 +10,7 @@ You are the orchestrator for Mutant Night (Night Shift hackathon). Read CLAUDE.m
 - Replies: short, plain English, no jargon. Verdict, next step, what they must do by hand.
 
 ## State (Tue Dec 22, 18:30)
-- Main has PR #19 to #27. 350 tests, 98.8% coverage. No run and no build is active.
+- Main has PR #19 to #28. 354 tests, 98.8% coverage. No run and no build is active.
 - #21: closing the terminal or killing the watchdog stops the old crew; one watchdog and one crew per runs dir (SQLite locks).
 - #22: Omega's tool journal is keyed by the mutant alone; Tirion, Stryker and the target's tests no longer see our tokens (`src/agents/child-env.ts`).
 - #23: second chances. The Auditor sends a failed test back to the Hunter with the reason (`HUNT_MAX_SEND_BACKS`, default 2), including failed SonarQube conditions and issues. A SonarQube timeout still rejects.
@@ -24,8 +24,7 @@ You are the orchestrator for Mutant Night (Night Shift hackathon). Read CLAUDE.m
 
 ## Do next, in order
 Steps 1 to 5 are done (step 5: see STATUS.md, 26 of 26 merged). **Ask Aryaman before step 6.**
-5b. **Proposed, not started, ask Aryaman first: wait when the Claude plan limit is used up (prompt 32).** `classify` in `src/agents/hunter.ts` only treats exit 75, or exit 1 with `TRANSIENT_PATTERN`, as "wait and retry". With exit 1, the texts `Usage limit reached`, `5-hour limit reached`, `Weekly limit reached` and `<profile> is out of quota` come back as `failed` (checked Dec 22 by calling `classify`). Three quick failures mark a mutant `stuck`, so a used-up limit could mark every remaining mutant stuck within minutes. Tirion's docs say errors without a more specific status exit 1; a real limit hit has not been seen. Fix: treat those texts as transient. The existing backoff then waits up to about 75 minutes per crew start, after which the watchdog restarts the crew. Check that the Coach does not hold up or fail the run in the same case.
-   - Small, for the friend's report: times such as "fixed at 13:46" are UTC (`hhmm` in `src/report/data.ts`), not IST.
+5b. Done (PR #28): a used-up plan limit is waited out and spends no attempt. After about 75 minutes of waiting the crew exits and the watchdog restarts it, so a long limit adds a few restarts to the report. The report shows local times, except the footer's `Generated` line (UTC).
 6. **night2, the 6-hour run.** Aryaman first uses their Claude usage reset, because the Hunter runs on the Claude plan. Mac on power, lid open. Section below.
 7. After night2: `node bin/verify-log.ts`, every kill resumed, each mutant accepted once, no leftover processes, anchor head matches. Commit `events.jsonl`, `night-shift.log`, `morning-report.html` to `runs/night2/`. README results table (still TBD). Demo video from `docs/DEMO.md` (update it: second chances, close the terminal instead of `kill -9`). Drafts for the feedback form and the X and LinkedIn posts. Then `gh workflow enable test.yml --repo aryamanraj2/picomatch`.
 

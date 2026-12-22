@@ -18,13 +18,12 @@ You are the orchestrator for Mutant Night (Night Shift hackathon). Read CLAUDE.m
 - #25: the Coach (`COACH=1`), an Omega agent whose model is Tirion on the Hunter's profile. Also fixed relative runs dirs, which had stopped Tirion from starting.
 - #26: the Coach's memory (`lessons.db` in the runs dir, Omega's `SqliteMemoryStore`).
 - #27: `.env.example` and README match the code. The README results table is still TBD.
-- **None of #21 to #26 has run in a full real run** (real Tirion, fork and SonarQube together). Only the Coach and its memory had live calls on real mutants. Auto-merge has never done a real merge.
+- #21 to #25 worked in the short real test (Dec 22, 18:58). The memory of #26 ran without errors but had nothing to recall yet.
 - night1 (Dec 22, 13:17 to 14:54) was stopped: 0 accepted. Cause: mostly the Hunter's model (`gpt-6-luna` 2 of 6, Sonnet 5.6 6 of 6 on the same mutants), plus a SonarCloud Automatic Analysis outage. The fork now scans from its own GitHub Actions workflow (`sonar.yml`), and Automatic Analysis is off.
 - Scratch tests against the fork clone: the Coach's `input` makes a worktree, which resets an existing local `mutant/<key>` branch to the base commit. Use a mutant without a branch, or a copy of the clone.
 
 ## Do next, in order
-Steps 1 to 4 (auto-merge, Coach, memory, settings and README) are done. **Aryaman asked to stop here: ask before step 5 and before step 6.**
-5. **Short real test** (30 to 60 minutes) on updated main, in its own runs dir, with `AUTO_MERGE=1 COACH=1` and `TARGET_FILE=lib/picomatch.js`: a mutant whose test is already merged conflicts in a later run, so night2 needs `lib/parse.js` untouched. Must show: accepted tests, gate 6 working on a mutant branch, at least one send-back, a merge, and the terminal closed once while Tirion is mid-task, then a restart that resumes.
+Steps 1 to 5 are done (step 5: see STATUS.md, 26 of 26 merged). **Ask Aryaman before step 6.**
 6. **night2, the 6-hour run.** Aryaman first uses their Claude usage reset, because the Hunter runs on the Claude plan. Mac on power, lid open. Section below.
 7. After night2: `node bin/verify-log.ts`, every kill resumed, each mutant accepted once, no leftover processes, anchor head matches. Commit `events.jsonl`, `night-shift.log`, `morning-report.html` to `runs/night2/`. README results table (still TBD). Demo video from `docs/DEMO.md` (update it: second chances, close the terminal instead of `kill -9`). Drafts for the feedback form and the X and LinkedIn posts. Then `gh workflow enable test.yml --repo aryamanraj2/picomatch`.
 

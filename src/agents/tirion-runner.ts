@@ -92,14 +92,16 @@ function supervisorIdFor(runsDir: string): string {
 }
 
 export function createTirionRunner(opts: { runsDir: string; workerCommand?: string[] }): TirionRunner {
-  fs.mkdirSync(opts.runsDir, { recursive: true });
-  const pidFile = path.join(opts.runsDir, "tirion.pid");
+  // The worker runs in another directory, so the paths it is given must be absolute.
+  const runsDir = path.resolve(opts.runsDir);
+  fs.mkdirSync(runsDir, { recursive: true });
+  const pidFile = path.join(runsDir, "tirion.pid");
   const [command, ...args] = opts.workerCommand ?? [process.execPath, WORKER_PATH];
   const profile = createShellSubagentProfile({ id: "tirion", name: "Tirion", command, args });
   const supervisor = new SubagentSupervisor({
     runner: new CommandSubagentRunner(),
-    supervisorId: supervisorIdFor(opts.runsDir),
-    store: new FileSubagentSessionStore(path.join(opts.runsDir, "subagents.json")),
+    supervisorId: supervisorIdFor(runsDir),
+    store: new FileSubagentSessionStore(path.join(runsDir, "subagents.json")),
   });
   // Sessions of a dead crew are marked failed once, before the first run or orphan check.
   const ready = supervisor.sweepStaleSessions().then(() => undefined);

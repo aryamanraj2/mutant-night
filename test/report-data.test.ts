@@ -279,10 +279,20 @@ test("chaos, restarts, resumes, orphans and the end of the night are counted", (
       orphansKilled: 1,
       repeatedSteps: 0,
       sentBack: 0,
+      coached: 0,
       merged: 0,
       ended: "watchdog.deadline",
     });
     assert.deepEqual(data.window, { start: "2026-12-20T01:00:00.000Z", end: "2026-12-20T01:10:00.000Z" });
+  });
+});
+
+test("night.coached counts the Coach's briefs, not the skips", () => {
+  withNight(({ store, log, eventsFile }) => {
+    log.append("coach", "coach.brief", "one", { key: "a", brief: "x" });
+    log.append("coach", "coach.skipped", "none", { key: "b", reason: "busy" });
+    log.append("coach", "coach.brief", "two", { key: "c", brief: "y" });
+    assert.equal(buildReport(store, eventsFile).night.coached, 2);
   });
 });
 

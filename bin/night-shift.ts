@@ -162,6 +162,11 @@ export async function main(
     console.error("FAKE_SEND_BACK_EVERY must be a positive integer");
     return 2;
   }
+  const coach = env.FAKE_COACH ?? "0";
+  if (coach !== "0" && coach !== "1") {
+    console.error("FAKE_COACH must be 1 or 0");
+    return 2;
+  }
   mkdirSync(runsDir, { recursive: true });
   // Taken before the log is opened: opening it can already write.
   const lock = acquireLock(path.join(runsDir, "crew.lock"), lockWaitMs);
@@ -170,7 +175,8 @@ export async function main(
     return 1; // not 2: the watchdog treats 2 as bad arguments and ends the night
   }
   try {
-    return await runInDir(runsDir, options, config, { stepMs: Number(env.FAKE_STEP_MS ?? "0"), sendBackEvery });
+    const fake = { stepMs: Number(env.FAKE_STEP_MS ?? "0"), sendBackEvery, coach: coach === "1" };
+    return await runInDir(runsDir, options, config, fake);
   } finally {
     lock.release();
   }

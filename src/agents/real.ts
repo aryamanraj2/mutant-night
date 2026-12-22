@@ -3,7 +3,10 @@ import path from "node:path";
 
 import type { RunLog } from "../log/runlog.ts";
 import type { Store } from "../store/db.ts";
+import { ensureWorktree, diffPatch, git } from "../git/worktree.ts";
 import type { UnitAgents } from "../workflow/night.ts";
+import { coachInput, tirionCoachProvider } from "./coach.ts";
+import type { CoachDeps } from "./coach.ts";
 import { audit } from "./gate6.ts";
 import type { Gate6Deps } from "./gate6.ts";
 import { hunt } from "./hunter.ts";
@@ -42,6 +45,7 @@ export interface RealConfig {
   pollIntervalMs: number; // GATE6_POLL_INTERVAL_MS, default 20000
   pollTimeoutMs: number; // GATE6_TIMEOUT_MS, default 900000
   autoMerge: boolean; // AUTO_MERGE, "1" is on; unset or "0" is off
+  coach: boolean; // COACH, "1" is on; unset or "0" is off
 }
 
 function present(env: NodeJS.ProcessEnv, name: string): string | undefined {
@@ -113,10 +117,10 @@ function sendBackLimit(env: NodeJS.ProcessEnv, errors: string[]): number {
   return Number(value);
 }
 
-function autoMergeFlag(env: NodeJS.ProcessEnv, errors: string[]): boolean {
-  const value = present(env, "AUTO_MERGE");
+function onOffFlag(env: NodeJS.ProcessEnv, name: string, errors: string[]): boolean {
+  const value = present(env, name);
   if (value !== undefined && value !== "0" && value !== "1") {
-    errors.push(`AUTO_MERGE must be 1 or 0, got "${value}"`);
+    errors.push(`${name} must be 1 or 0, got "${value}"`);
   }
   return value === "1";
 }
@@ -136,8 +140,9 @@ export function realConfigFromEnv(
     file: requiredString(env, "TARGET_FILE", errors),
     testCommand: requiredWords(env, "TARGET_TEST_COMMAND", errors),
     strykerCommand: strykerValue === undefined ? undefined : splitWords(strykerValue),
-    runsDir,
-    worktreesDir: present(env, "NIGHT_WORKTREES_DIR") ?? path.join(runsDir, "worktrees"),
+    // Absolute: git runs in the target repository, where a relative path would land.
+    runsDir: path.resolve(runsDir),
+    worktreesDir: path.resolve(present(env, "NIGHT_WORKTREES_DIR") ?? path.join(runsDir, "worktrees")),
     tirion: tirionValue === undefined ? ["tirion"] : splitWords(tirionValue),
     providerProfile: present(env, "TIRION_PROVIDER_PROFILE"),
     baseModel: present(env, "TIRION_BASE_MODEL"),
@@ -152,12 +157,38 @@ export function realConfigFromEnv(
     gh: ghValue === undefined ? ["gh"] : splitWords(ghValue),
     pollIntervalMs: positiveInt(env, "GATE6_POLL_INTERVAL_MS", DEFAULT_POLL_INTERVAL_MS, errors),
     pollTimeoutMs: positiveInt(env, "GATE6_TIMEOUT_MS", DEFAULT_POLL_TIMEOUT_MS, errors),
-    autoMerge: autoMergeFlag(env, errors),
+    autoMerge: onOffFlag(env, "AUTO_MERGE", errors),
+    coach: onOffFlag(env, "COACH", errors),
   };
   if (config.repo !== "" && !/^[^/\s]+\/[^/\s]+$/.test(config.repo)) {
     errors.push(`TARGET_REPO must look like owner/name, got "${config.repo}"`);
   }
   return errors.length > 0 ? { ok: false, errors } : { ok: true, config };
+}
+
+/** The Coach shares the Hunter's runner, so either one finds a Tirion the other's crew left running. */
+function coachMember(hunter: HunterDeps, runsDir: string): NonNullable<UnitAgents["coach"]> {
+  const deps: CoachDeps = {
+    log: hunter.log,
+    runner: hunter.runner,
+    tirion: hunter.tirion,
+    workDir: path.join(runsDir, "coach"),
+    providerProfile: hunter.providerProfile,
+    baseModel: hunter.baseModel,
+  };
+  return {
+    provider: (key) => tirionCoachProvider(deps, key),
+    input: async (key) => {
+      const m = hunter.store.get(key);
+      if (m === undefined) {
+        throw new Error(`unknown mutant: ${key}`);
+      }
+      const wt = await ensureWorktree(hunter.repoDir, hunter.worktreesDir, key, m.commit, false);
+      // From the commit: a working tree copy may have the mutant applied.
+      const source = await git(hunter.repoDir, ["show", `${m.commit}:${m.file}`]);
+      return coachInput(m, m.reason ?? "", await diffPatch(wt), source);
+    },
+  };
 }
 
 /** The Hunter and Auditor dependencies, built from the config. */
@@ -194,7 +225,8 @@ export function realAgents(store: Store, log: RunLog, config: RealConfig): UnitA
     ownFile: config.autoMerge,
   };
   return {
-    hunt: (key) => hunt(hunterDeps, key),
+    hunt: (key, brief) => hunt(hunterDeps, key, brief),
     audit: (key) => audit(gate6Deps, key),
+    ...(config.coach ? { coach: coachMember(hunterDeps, config.runsDir) } : {}),
   };
 }

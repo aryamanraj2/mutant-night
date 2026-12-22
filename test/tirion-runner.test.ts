@@ -125,6 +125,20 @@ test("run returns the exit code, stdout and stderr of a Tirion that succeeds", (
     }
   }));
 
+test("run works with a relative runsDir when Tirion runs in another directory", () =>
+  withDirs(async (dirs) => {
+    const runner = createTirionRunner({ runsDir: path.relative(process.cwd(), dirs.runsDir) });
+    try {
+      const argv = [process.execPath, "-e", "process.stdout.write('ran')"];
+      const run = await runner.run({ argv, cwd: dirs.cwd, timeoutMs: 60_000 });
+      assert.equal(run.exitCode, 0, run.stderr);
+      assert.equal(run.stdout, "ran");
+      assert.ok(!fs.existsSync(dirs.pidFile));
+    } finally {
+      runner.dispose();
+    }
+  }));
+
 test("run keeps a failing exit code and its stderr", () =>
   withDirs(async (dirs) => {
     const runner = createTirionRunner({ runsDir: dirs.runsDir });

@@ -34,6 +34,7 @@ export interface ReportData {
     orphansKilled: number;
     repeatedSteps: number;
     sentBack: number;
+    coached: number;
     merged: number;
     ended: string | null;
   };
@@ -302,6 +303,7 @@ function summarizeNight(events: EventLine[]): ReportData["night"] {
     orphansKilled: countType(events, "hunt.orphan_killed"),
     repeatedSteps: countRepeatedSteps(events),
     sentBack: countType(events, "audit.sent_back"),
+    coached: countType(events, "coach.brief"),
     merged: events.filter((e) => e.type === "audit.accepted" && e.data.merged === true).length,
     ended: lastEnd(events),
   };

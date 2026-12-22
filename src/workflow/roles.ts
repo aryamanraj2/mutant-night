@@ -1,54 +1,34 @@
-import { agent } from "@future-agi/omega-core";
-import type { OmegaAgent } from "@future-agi/omega-core";
+import { coachAgent } from "../agents/coach.ts";
 
-export type RoleId = "saboteur" | "hunter" | "auditor" | "reporter";
+export type RoleId = "saboteur" | "hunter" | "auditor" | "coach" | "reporter";
 
+/** Only the tools the workflow really registers. */
 export const ROLE_TOOLS: Readonly<Record<RoleId, readonly string[]>> = {
-  saboteur: ["sabotage"],
+  saboteur: [],
   hunter: ["hunt"],
   auditor: ["audit"],
-  reporter: ["report"],
+  coach: [],
+  reporter: [],
 };
 
-/** The crew's roles. No role has a model: the Hunter's work is Tirion's and the Auditor is a deterministic gate. */
-export const ROLES: Readonly<Record<RoleId, OmegaAgent>> = {
-  saboteur: agent({
-    id: "saboteur",
-    name: "Saboteur",
-    description: "Runs Stryker on the target and queues the mutants that survive.",
-    instructions:
-      "You run Stryker on the target repository and record which mutants survive. " +
-      "You only run Stryker: you never edit source or tests, and you never write a test yourself.",
-    tools: ROLE_TOOLS.saboteur,
-  }),
-  hunter: agent({
-    id: "hunter",
-    name: "Hunter",
-    description: "Hands one surviving mutant to Tirion and gets back a test that kills it.",
-    instructions:
-      "You take one surviving mutant and have Tirion write a test that kills it. " +
-      "You only add tests, and only through Tirion: you never change production code and never write a test yourself.",
-    tools: ROLE_TOOLS.hunter,
-  }),
-  auditor: agent({
-    id: "auditor",
-    name: "Auditor",
-    description: "Runs the deterministic gates on the Hunter's test and gives the verdict.",
-    instructions:
-      "You run the gates on the Hunter's test and report the verdict they give. " +
-      "You never trust a model's opinion. You reject any production-code change, any cheating pattern, " +
-      "and anything SonarQube does not pass.",
-    tools: ROLE_TOOLS.auditor,
-  }),
-  reporter: agent({
-    id: "reporter",
-    name: "Reporter",
-    description: "Reads the store and the run log and writes the morning report.",
-    instructions:
-      "You read the mutant store and the run log and write the morning report. " +
-      "You only read: you never change the store, the log, or any repository.",
-    tools: ROLE_TOOLS.reporter,
-  }),
+export interface RoleCard {
+  id: RoleId;
+  name: string;
+  description: string;
+  tools: readonly string[];
+}
+
+function card(id: RoleId, name: string, description: string): RoleCard {
+  return { id, name, description, tools: ROLE_TOOLS[id] };
+}
+
+/** The crew's roles. Only the Coach is an agent with a model; the others are plain cards, as nothing sends them to one. */
+export const ROLES: Readonly<Record<RoleId, RoleCard>> = {
+  saboteur: card("saboteur", "Saboteur", "Runs Stryker on the target and queues the mutants that survive."),
+  hunter: card("hunter", "Hunter", "Hands one surviving mutant to Tirion and gets back a test that kills it."),
+  auditor: card("auditor", "Auditor", "Runs the deterministic gates on the Hunter's test and gives the verdict."),
+  coach: card("coach", coachAgent.spec.name, coachAgent.spec.description ?? ""),
+  reporter: card("reporter", "Reporter", "Reads the store and the run log and writes the morning report."),
 };
 
 export const HANDOFFS: ReadonlyArray<{ from: RoleId; to: RoleId; when: string }> = [
@@ -56,9 +36,11 @@ export const HANDOFFS: ReadonlyArray<{ from: RoleId; to: RoleId; when: string }>
   { from: "hunter", to: "auditor", when: "Tirion wrote a test" },
   { from: "auditor", to: "reporter", when: "the gates gave a verdict" },
   { from: "auditor", to: "hunter", when: "a gate failed and a try is left" },
+  { from: "auditor", to: "coach", when: "a gate failed, a try is left and the Coach is on" },
+  { from: "coach", to: "hunter", when: "the Coach wrote its brief, or gave none" },
 ];
 
-const ROLE_IDS: readonly RoleId[] = ["saboteur", "hunter", "auditor", "reporter"];
+const ROLE_IDS: readonly RoleId[] = ["saboteur", "hunter", "auditor", "coach", "reporter"];
 
 export function roleOfTool(toolName: string): RoleId {
   const role = ROLE_IDS.find((id) => ROLE_TOOLS[id].includes(toolName));

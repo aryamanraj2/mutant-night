@@ -1,4 +1,5 @@
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
@@ -71,7 +72,19 @@ test("realConfigFromEnv: happy path with defaults", () =>
       pollIntervalMs: 20000,
       pollTimeoutMs: 900000,
       autoMerge: false,
+      coach: false,
     });
+  }));
+
+test("realConfigFromEnv: relative runs and worktrees directories come back absolute", () =>
+  withDir((dir) => {
+    const given = realConfigFromEnv({ ...baseEnv(dir), NIGHT_WORKTREES_DIR: "trees" }, "runs");
+    assert.ok(given.ok);
+    assert.equal(given.config.runsDir, path.resolve("runs"));
+    assert.equal(given.config.worktreesDir, path.resolve("trees"));
+    const defaulted = realConfigFromEnv(baseEnv(dir), "runs");
+    assert.ok(defaulted.ok);
+    assert.equal(defaulted.config.worktreesDir, path.resolve("runs", "worktrees"));
   }));
 
 test("realConfigFromEnv: every optional var is read", () =>
@@ -207,6 +220,63 @@ test("realConfigFromEnv: AUTO_MERGE is on only for 1", () =>
     }
     for (const value of ["true", "yes", "2"]) {
       assert.deepEqual(expectErrors({ ...baseEnv(dir), AUTO_MERGE: value }), [`AUTO_MERGE must be 1 or 0, got "${value}"`]);
+    }
+  }));
+
+test("realConfigFromEnv: COACH is on only for 1", () =>
+  withDir((dir) => {
+    for (const [value, expected] of [["1", true], ["0", false], ["", false]] as const) {
+      const result = realConfigFromEnv({ ...baseEnv(dir), COACH: value }, "/runs");
+      assert.ok(result.ok, value);
+      assert.equal(result.config.coach, expected, value);
+    }
+    assert.deepEqual(expectErrors({ ...baseEnv(dir), COACH: "true" }), ['COACH must be 1 or 0, got "true"']);
+  }));
+
+test("realAgents adds the Coach only when COACH is on", () =>
+  withDir(async (dir) => {
+    const store = openStore(path.join(dir, "state.db"));
+    const log = openRunLog(dir);
+    const target = path.join(dir, "target");
+    try {
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: target, encoding: "utf8" }).trim();
+      fs.mkdirSync(target);
+      fs.writeFileSync(path.join(target, "a.js"), "const a = 1;\n");
+      git("init", "-q", "-b", "main");
+      git("add", "-A");
+      git("-c", "user.name=t", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false", "commit", "-q", "-m", "init");
+      // One runs directory each: a process may hold only one Tirion supervisor per directory.
+      const off = realConfigFromEnv(baseEnv(dir), path.join(dir, "off"));
+      const on = realConfigFromEnv({ ...baseEnv(dir), TARGET_DIR: target, COACH: "1" }, path.join(dir, "on"));
+      assert.ok(off.ok && on.ok);
+      assert.equal(realAgents(store, log, off.config).coach, undefined);
+      const { coach } = realAgents(store, log, on.config);
+      assert.ok(coach);
+      assert.equal(coach.provider("k").id, "tirion-coach");
+      await assert.rejects(coach.input("missing"), /unknown mutant: missing/);
+      const { key } = store.enqueue({
+        repo: "r",
+        commit: git("rev-parse", "HEAD"),
+        file: "a.js",
+        line: 1,
+        column: 11,
+        mutatorName: "NumberLiteral",
+        replacement: "2",
+      });
+      const text = await coach.input(key);
+      assert.match(text, /Mutant in a\.js: NumberLiteral/);
+      assert.ok(text.includes("1 | const a = 1;"));
+      // Changed copies, in the target and in the mutant's worktree: the source still comes from the commit.
+      const [worktree] = fs.readdirSync(on.config.worktreesDir);
+      for (const copy of [target, path.join(on.config.worktreesDir, worktree)]) {
+        fs.writeFileSync(path.join(copy, "a.js"), "const a = 2;\n");
+      }
+      const again = await coach.input(key);
+      assert.ok(again.includes("1 | const a = 1;"));
+      assert.ok(!again.includes("1 | const a = 2;"));
+    } finally {
+      log.close();
+      store.close();
     }
   }));
 

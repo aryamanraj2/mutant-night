@@ -49,7 +49,11 @@ Wave 5 (15 and 18 in parallel, no shared files; 17 after 15 merges):
 - [x] 25 Pull the plug on the watchdog (Tirion on Sonnet 5.6): closing the terminal or a SIGKILL of the watchdog used to leave the old crew running, so a restart ran two crews and broke the hash chain. Now SIGHUP stops the crew, the crew dies with its watchdog (IPC), and SQLite locks allow one watchdog and one crew per runs dir (283 tests; by hand on the fake crew: real terminal closed 3/3 and SIGKILL 3/3 resumed, 12 of 12 accepted once, verify-log OK; PR #21 merged: CI green, gate OK, new-code coverage 92.3%, 0 issues, 0 hotspots). Not yet tried with the real crew mid-Tirion
 - Paused by Aryaman: 23 report page and 24 voice note. A teammate is designing the morning report first. Partial, unverified work is in `~/mn-report` and `~/mn-voice`
 - [x] 26 Journal and secrets (Tirion on Sonnet 5.6): the Omega tool journal is keyed by the mutant alone, so a restart finds it; Tirion, Stryker and the target's tests no longer see our tokens; README names the one Omega package we import (289 tests; PR #22 merged: CI green, gate OK, new-code coverage 96.7%, 0 issues, 0 hotspots). Not yet tried with the real crew
-- [ ] 27 Second chances: the Auditor sends a rejected test back to the Hunter, as an Omega loop. Then auto-merge into the fork's master, Coach agent, memory
+- [x] 27 Second chances (Tirion on Sonnet 5.6): a failed gate sends the test back to the Hunter with the reason, at most 2 times, as an Omega loop edge; a failed SonarQube gate sends its conditions and issues (304 tests; by hand on the fake crew with send-backs: terminal closed 2/2 and SIGKILL 2/2, 12 of 12 accepted once, verify-log OK; PR #23). Not yet tried with the real crew
+- [ ] 28 Auto-merge into the fork's master after gate 6
+- [ ] 29 Coach: an Omega agent with a model that turns a rejection into advice for the next hunt
+- [ ] 30 Memory for the Coach (first to cut)
+- [ ] Short real test of 21 to 30 before night2
 - [ ] night2: 6 hours, Hunter on `claude-plan` / `claude-sonnet-5-6`
 - [ ] Backup 6-hour run if needed
 - [ ] Pick tests to upstream

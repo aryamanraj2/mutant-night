@@ -621,6 +621,18 @@ test("buildHuntPrompt adds the Auditor's reason only when given, truncated betwe
   assert.match(prompt, /may still be in the working tree/);
 });
 
+test("buildHuntPrompt shows the Coach's brief between its own markers, and is unchanged without one", () => {
+  const m = { file: "src/a.js", line: 3, column: 1, endLine: null, endColumn: null, mutatorName: "M", replacement: "x" } as Mutant;
+  const without = buildHuntPrompt(m, SOURCE, "npm test", "gate 4: survived");
+  assert.equal(buildHuntPrompt(m, SOURCE, "npm test", "gate 4: survived", false, undefined), without);
+  assert.doesNotMatch(without, /Coach/);
+  const prompt = buildHuntPrompt(m, SOURCE, "npm test", "gate 4: survived", false, `${"b".repeat(800)}CUT`);
+  assert.ok(prompt.includes(`BEGIN COACH ADVICE -----\n${"b".repeat(800)}\n----- END COACH ADVICE`));
+  assert.ok(!prompt.includes("CUT"));
+  assert.match(prompt, /may be wrong.*the Auditor's reason wins/);
+  assert.ok(prompt.includes("gate 4: survived"));
+});
+
 function sentBackMutant(env: Env): string {
   const { key } = survivedMutant(env);
   env.store.transition(key, "hunting");

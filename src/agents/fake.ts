@@ -2,11 +2,15 @@ import { setTimeout as sleep } from "node:timers/promises";
 import type { MutantInput, Store } from "../store/db.ts";
 import type { RunLog } from "../log/runlog.ts";
 import type { UnitAgents } from "../workflow/night.ts";
+import { COACH_MODEL_ID, coachInput, logBrief } from "./coach.ts";
+
+export const FAKE_BRIEF = "Call the function with an empty input and assert the exact result.";
 
 export interface FakeOptions {
   stepMs: number;
   /** Every mutant whose line is a multiple of this is sent back once by the fake Auditor. */
   sendBackEvery?: number;
+  coach?: boolean;
 }
 
 function sendsBack(line: number, opts: FakeOptions): boolean {
@@ -15,8 +19,27 @@ function sendsBack(line: number, opts: FakeOptions): boolean {
 
 export function fakeAgents(store: Store, log: RunLog, opts: FakeOptions): UnitAgents {
   return {
-    hunt: (key) => fakeHunt(store, log, key, opts),
+    hunt: (key, brief) => fakeHunt(store, log, key, opts, brief),
     audit: (key) => fakeAudit(store, log, key, opts),
+    ...(opts.coach === true ? { coach: fakeCoach(store, log) } : {}),
+  };
+}
+
+/** Answers with a fixed text and starts no process. */
+function fakeCoach(store: Store, log: RunLog): NonNullable<UnitAgents["coach"]> {
+  return {
+    provider: (key) => ({
+      id: COACH_MODEL_ID,
+      supports: ["text"],
+      async generate() {
+        logBrief(log, key, FAKE_BRIEF);
+        return { content: FAKE_BRIEF };
+      },
+    }),
+    input: async (key) => {
+      const mutant = requireMutant(store, key);
+      return coachInput(mutant, mutant.reason ?? "", "fake rejected test", "fake source line");
+    },
   };
 }
 
@@ -62,6 +85,7 @@ export async function fakeHunt(
   log: RunLog,
   key: string,
   opts: FakeOptions,
+  brief?: string,
 ): Promise<{ key: string; sessionId: string }> {
   const result = { key, sessionId: "fake-" + key.slice(0, 8) };
   const mutant = requireMutant(store, key);
@@ -79,7 +103,7 @@ export async function fakeHunt(
     // Like the real Hunter, so that `hunting` in the audit step can only mean "already sent back".
     store.transition(key, "auditing");
   }
-  log.append("hunter", "hunt.done", `mutant ${mutant.line}: fake test written`, { key });
+  log.append("hunter", "hunt.done", `mutant ${mutant.line}: fake test written`, { key, ...(brief === undefined ? {} : { brief }) });
   return result;
 }
 

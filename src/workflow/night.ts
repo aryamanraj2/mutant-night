@@ -12,6 +12,7 @@ import path from "node:path";
 import {
   AgentWorkflowRunner,
   OmegaRuntime,
+  agentStep,
   ProviderRegistry,
   SqliteOmegaDurableTaskJournalStore,
   ToolRegistry,
@@ -21,9 +22,11 @@ import {
   tool,
   toolJournalSource,
   toolStep,
+  workflowEdge,
   workflowLoopEdge,
 } from "@future-agi/omega-core";
-import type { AgentWorkflowCheckpoint, AgentWorkflowRunOutput, JsonValue } from "@future-agi/omega-core";
+import type { AgentWorkflow, AgentWorkflowCheckpoint, AgentWorkflowRunOutput, JsonValue, ModelProvider } from "@future-agi/omega-core";
+import { coachAgent, logSkipped } from "../agents/coach.ts";
 import type { RunLog } from "../log/runlog.ts";
 import { TERMINAL_STATUSES } from "../store/db.ts";
 import type { Store } from "../store/db.ts";
@@ -33,9 +36,16 @@ import type { RoleId } from "./roles.ts";
 export const WORKFLOW_ID = "night-unit";
 
 export interface UnitAgents {
-  hunt(key: string): Promise<unknown>; // result must be JSON-serializable
+  hunt(key: string, brief?: string): Promise<unknown>; // result must be JSON-serializable
   audit(key: string): Promise<unknown>;
+  coach?: {
+    provider(key: string): ModelProvider;
+    input(key: string): Promise<string>;
+  };
 }
+
+/** The hunt step's `brief` argument; before the Coach has run it must not reach the Hunter as text. */
+const BRIEF_TEMPLATE = "{{nodes.coach.content}}";
 
 export interface CrewDeps {
   store: Store;
@@ -44,25 +54,53 @@ export interface CrewDeps {
   agents: UnitAgents;
 }
 
-export function unitWorkflow() {
+function coachStep() {
+  return agentStep("coach", coachAgent, {
+    label: ROLES.coach.name,
+    description: ROLES.coach.description,
+    inputFrom: "nodes.audit.content.coachInput",
+    // Advice only: a failed Coach leaves an empty brief and the run goes on.
+    onError: () => ({ update: { content: "" } }),
+  });
+}
+
+/** audit -> coach when the test is sent back, otherwise audit -> final; the Coach always leads back to hunt. */
+function coachEdges() {
+  const again = { path: "output.content.again", equals: true };
+  return [
+    workflowEdge("input", "hunt"),
+    workflowEdge("hunt", "audit"),
+    workflowEdge("audit", "coach", { condition: again }),
+    workflowEdge("audit", "final", { condition: { ...again, not: true } }),
+    // The exit condition never holds: whether to come here at all is decided by audit -> coach.
+    workflowLoopEdge("coach", "hunt", { until: { path: "output.never", exists: true }, maxPasses: 10 }),
+  ];
+}
+
+export function unitWorkflow(withCoach = false): AgentWorkflow {
+  const huntArguments = { key: "{{input.key}}", ...(withCoach ? { brief: BRIEF_TEMPLATE } : {}) };
   const { workflow } = defineWorkflow({
     id: WORKFLOW_ID,
     name: "Night unit",
     steps: [
       inputStep(),
       toolStep("hunt", "hunt", {
-        label: ROLES.hunter.spec.name,
-        description: ROLES.hunter.spec.description,
-        arguments: { key: "{{input.key}}" },
+        label: ROLES.hunter.name,
+        description: ROLES.hunter.description,
+        arguments: huntArguments,
       }),
       toolStep("audit", "audit", {
-        label: ROLES.auditor.spec.name,
-        description: ROLES.auditor.spec.description,
+        label: ROLES.auditor.name,
+        description: ROLES.auditor.description,
         arguments: { key: "{{input.key}}" },
       }),
+      ...(withCoach ? [coachStep()] : []),
       outputStep("final", { inputFrom: "nodes.audit.content" }),
     ],
   });
+  if (withCoach) {
+    return { ...workflow, edges: coachEdges() };
+  }
   // The Auditor sends a rejected test back: round again until its result says not to.
   const loop = workflowLoopEdge("audit", "hunt", { until: { path: "output.content.again", equals: false }, maxPasses: 10 });
   return { ...workflow, edges: [...workflow.edges, loop] };
@@ -141,8 +179,16 @@ function huntHandoff(key: string, result: Record<string, unknown>): Handoff | un
   };
 }
 
-function auditHandoff(key: string, result: Record<string, unknown>): Handoff | undefined {
+function auditHandoff(key: string, result: Record<string, unknown>, withCoach: boolean): Handoff | undefined {
   const verdict = result.verdict;
+  if (verdict === "sent-back" && withCoach) {
+    return {
+      from: "auditor",
+      to: "coach",
+      message: `auditor → coach: mutant ${key.slice(0, 8)}: sent back, asking for advice`,
+      data: { from: "auditor", to: "coach", key, verdict },
+    };
+  }
   if (verdict === "sent-back") {
     return {
       from: "auditor",
@@ -163,7 +209,7 @@ function auditHandoff(key: string, result: Record<string, unknown>): Handoff | u
 }
 
 /** Maps what a tool step returned to the handoff it implies; an unknown tool or shape gives no handoff. */
-export function handoffFor(tool: string, key: string, result: unknown): Handoff | undefined {
+export function handoffFor(tool: string, key: string, result: unknown, withCoach = false): Handoff | undefined {
   const record = asRecord(result);
   if (record === undefined) {
     return undefined;
@@ -171,7 +217,7 @@ export function handoffFor(tool: string, key: string, result: unknown): Handoff 
   if (tool === "hunt") {
     return huntHandoff(key, record);
   }
-  return tool === "audit" ? auditHandoff(key, record) : undefined;
+  return tool === "audit" ? auditHandoff(key, record, withCoach) : undefined;
 }
 
 /** A tool must be owned by the role that registers it, and that role must list it. */
@@ -181,14 +227,28 @@ export function assertToolOwner(name: string, role: RoleId): void {
   }
 }
 
-function registerRoleTool(
-  tools: ToolRegistry,
-  log: RunLog,
-  role: RoleId,
-  name: string,
-  description: string,
-  run: (key: string) => Promise<unknown>,
-): void {
+interface RoleTool {
+  role: RoleId;
+  name: string;
+  description: string;
+  run: (key: string, brief?: string) => Promise<unknown>;
+  takesBrief?: boolean;
+}
+
+/** `brief` is left untyped: the first pass may resolve it to nothing. */
+const BRIEF_SCHEMA = {
+  type: "object",
+  properties: { key: { type: "string" }, brief: {} },
+  required: ["key"],
+  additionalProperties: false,
+};
+
+function briefFrom(value: unknown): string | undefined {
+  return typeof value === "string" && value !== "" && value !== BRIEF_TEMPLATE ? value : undefined;
+}
+
+function registerRoleTool(tools: ToolRegistry, log: RunLog, withCoach: boolean, spec: RoleTool): void {
+  const { role, name, description } = spec;
   assertToolOwner(name, role);
   tools.register(
     tool({
@@ -196,12 +256,12 @@ function registerRoleTool(
       description,
       // hunt and audit check the store's status first, so running an interrupted one again is safe.
       annotations: { idempotent: true },
-      inputSchema: { key: "string" },
+      inputSchema: spec.takesBrief === true ? BRIEF_SCHEMA : { key: "string" },
       execute: async (input) => {
         const key = String(input.key);
-        const result = toJson(await run(key));
+        const result = toJson(await spec.run(key, briefFrom(input.brief)));
         // Written after the agent's own events and before the tool result is journaled.
-        const handoff = handoffFor(name, key, result);
+        const handoff = handoffFor(name, key, result, withCoach);
         if (handoff !== undefined) {
           log.append(handoff.from, "handoff", handoff.message, handoff.data);
         }
@@ -238,10 +298,26 @@ function repairSendBackLog(deps: CrewDeps, key: string): void {
 async function auditStep(deps: CrewDeps, key: string): Promise<Record<string, unknown>> {
   const result = asRecord(toJson(await deps.agents.audit(key))) ?? {};
   const again = result.verdict === "sent-back";
-  if (again) {
-    repairSendBackLog(deps, key);
+  if (!again) {
+    return { ...result, again };
   }
-  return { ...result, again };
+  repairSendBackLog(deps, key);
+  const coachInput = await coachInputFor(deps, key);
+  return coachInput === undefined ? { ...result, again } : { ...result, again, coachInput };
+}
+
+/** What the Coach will read; the Auditor's reason alone when that cannot be built. */
+async function coachInputFor(deps: CrewDeps, key: string): Promise<string | undefined> {
+  const coach = deps.agents.coach;
+  if (coach === undefined) {
+    return undefined;
+  }
+  try {
+    return await coach.input(key);
+  } catch (error) {
+    logSkipped(deps.log, key, error instanceof Error ? error.message : String(error));
+    return deps.store.get(key)?.reason ?? "sent back";
+  }
 }
 
 function buildRunner(
@@ -250,15 +326,29 @@ function buildRunner(
   journalStore: SqliteOmegaDurableTaskJournalStore,
 ): AgentWorkflowRunner {
   const tools = new ToolRegistry();
-  registerRoleTool(tools, deps.log, "hunter", "hunt", "Hunter: writes a test for a surviving mutant.", (k) =>
-    deps.agents.hunt(k),
-  );
-  registerRoleTool(tools, deps.log, "auditor", "audit", "Auditor: runs the gates on the Hunter's test.", (k) =>
-    auditStep(deps, k),
-  );
-  const runtime = new OmegaRuntime({ tools, providers: new ProviderRegistry() });
+  const coach = deps.agents.coach;
+  const withCoach = coach !== undefined;
+  registerRoleTool(tools, deps.log, withCoach, {
+    role: "hunter",
+    name: "hunt",
+    description: "Hunter: writes a test for a surviving mutant.",
+    run: (k, brief) => deps.agents.hunt(k, brief),
+    takesBrief: withCoach,
+  });
+  registerRoleTool(tools, deps.log, withCoach, {
+    role: "auditor",
+    name: "audit",
+    description: "Auditor: runs the gates on the Hunter's test.",
+    run: (k) => auditStep(deps, k),
+  });
+  const providers = new ProviderRegistry();
+  if (coach !== undefined) {
+    providers.register(coach.provider(key));
+  }
+  const runtime = new OmegaRuntime({ tools, providers });
   const runner = new AgentWorkflowRunner({
     runtime,
+    ...(withCoach ? { agents: [coachAgent.spec] } : {}),
     onEvent: checkpointSaver(deps.runsDir, key),
     // The mutant key alone: a restarted crew has to find the journal of the run it interrupted.
     journal: { store: journalStore, runId: key },
@@ -287,7 +377,7 @@ export async function runUnit(
   }
   const runner = buildRunner(deps, key, journalStore);
   const checkpoint = loadCheckpoint(checkpointPath(deps.runsDir, key));
-  const workflow = unitWorkflow();
+  const workflow = unitWorkflow(deps.agents.coach !== undefined);
   const input = { input: { key } };
   const output =
     checkpoint === undefined ? await runner.run(workflow, input) : await runner.resume(workflow, input, { checkpoint });
@@ -302,10 +392,10 @@ export async function runUnit(
   }
 }
 
-function logRoles(log: RunLog): void {
-  const ids = Object.keys(ROLES) as RoleId[];
+function logRoles(log: RunLog, withCoach: boolean): void {
+  const ids = (Object.keys(ROLES) as RoleId[]).filter((id) => withCoach || id !== "coach");
   const roles = ids.map((id) => ({ id, tools: [...ROLE_TOOLS[id]] }));
-  const chain = roles.map((r) => `${r.id} (${r.tools.join(", ")})`).join(" → ");
+  const chain = roles.map((r) => (r.tools.length === 0 ? r.id : `${r.id} (${r.tools.join(", ")})`)).join(" → ");
   log.append("system", "crew.roles", `roles: ${chain}`, { roles });
 }
 
@@ -330,7 +420,7 @@ export async function runCrew(deps: CrewDeps, opts: { maxUnits?: number } = {}):
           { done, total, key: first.key, stage: first.status },
         );
       }
-      logRoles(log);
+      logRoles(log, deps.agents.coach !== undefined);
     } else if (done > 0) {
       // Killed after the last unit but before crew.done: the restart still has to show in the timeline.
       log.append("system", "crew.resumed", `picked up again: all ${total} mutants already finished`, {

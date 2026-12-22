@@ -24,7 +24,7 @@ You are the orchestrator for Mutant Night (Night Shift hackathon). Read CLAUDE.m
 
 ## Rules that bite
 - Verify every Tirion report yourself: the diff, typecheck, tests, and the CI-like run (`H=$(mktemp -d); HOME=$H GIT_CONFIG_NOSYSTEM=1 XDG_CONFIG_HOME=$H npm run coverage`). Commit only the named files with the prompt's message and **no AI trailers**, push, open the PR, then check CI plus the SonarCloud gate, issues and hotspots via the API (CLAUDE.md section 6). The human merges.
-- Headless Tirion for a build or fix prompt (when Aryaman is away): `cd <worktree> && tirion --prompt "Read docs/prompts/NN-x.md and carry out that task exactly as written. Leave changes uncommitted." --format result-json --prompt-permission-mode fail-on-ask --build-provider-profile claude-plan --build-base-model claude-sonnet-5-5`
+- Headless Tirion for a build or fix prompt (when Aryaman is away): `cd <worktree> && tirion --prompt "Read docs/prompts/NN-x.md and carry out that task exactly as written. Leave changes uncommitted." --format result-json --prompt-permission-mode fail-on-ask --build-provider-profile claude-plan --build-base-model claude-sonnet-5-6`
 - SonarCloud flags `execFile("git")` with a custom env in new code (S4036). Use an absolute path, as in anchor.ts.
 - Never print `.env` or tokens. The Discord webhook URL is a secret.
 - Keep replies short: the verdict, the next step, and what Aryaman must do by hand.

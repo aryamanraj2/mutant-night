@@ -28,6 +28,9 @@ interface Night {
   eventsFile: string;
 }
 
+// A half-hour offset, so a UTC time cannot pass for a local one.
+process.env.TZ = "Asia/Kolkata";
+
 const START = Date.UTC(2026, 11, 20, 1, 0, 0);
 
 function withNight(fn: (night: Night) => void): void {
@@ -153,7 +156,7 @@ test("the sentence quotes the original code when it is known and names the mutat
     assert.equal(
       plain?.sentence,
       "If anyone changed line 7 of lib/a.js (ConditionalExpression → `false`), every test would still have passed. " +
-        "Tirion's new test catches it now (fixed at 01:00).",
+        "Tirion's new test catches it now (fixed at 06:30).",
     );
     assert.equal(plain?.fixedAt, "2026-12-20T01:00:00.000Z");
     const quoted = buildReport(store, eventsFile, {
@@ -162,7 +165,7 @@ test("the sentence quotes the original code when it is known and names the mutat
     assert.equal(
       quoted?.sentence,
       "If anyone replaced `val && typeof val === 'object'` on line 7 of lib/a.js with `false`, " +
-        "every test would still have passed. Tirion's new test catches it now (fixed at 01:00).",
+        "every test would still have passed. Tirion's new test catches it now (fixed at 06:30).",
     );
     const undefinedOriginal = buildReport(store, eventsFile, { original: () => undefined }).scariest;
     assert.equal(undefinedOriginal?.sentence, plain?.sentence);

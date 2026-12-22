@@ -4,6 +4,9 @@ import type { ReportData, ReportMutant } from "../src/report/data.ts";
 import { escapeHtml, renderHtml } from "../src/report/html.ts";
 import type { MutantStatus } from "../src/store/db.ts";
 
+// A half-hour offset, so a UTC time cannot pass for a local one.
+process.env.TZ = "Asia/Kolkata";
+
 function mutant(over: Partial<ReportMutant> = {}): ReportMutant {
   return {
     key: "a".repeat(64),
@@ -85,7 +88,7 @@ test("PR links appear only for github.com URLs", () => {
   assert.ok(!html.includes('href="javascript'));
   assert.ok(html.includes("javascript:alert(1)"));
   assert.ok(html.includes("no PR"));
-  assert.ok(html.includes("01:05"));
+  assert.ok(html.includes("06:35"));
 });
 
 test("empty sections say so in one line", () => {
@@ -120,9 +123,9 @@ test("the headline, the score, the Insomnia numbers and the footer appear", () =
   assert.ok(html.includes("<b>8</b>survived"));
   assert.ok(html.includes("<b>2</b>killed by new tests"));
   assert.ok(html.includes("<b>4</b>still open"));
-  assert.ok(html.includes("refused at gate 4"));
+  assert.ok(html.includes("refused at gate 4 (07:30)"));
   assert.ok(html.includes("touches src"));
-  assert.ok(html.includes("<td>03:04</td><td>hunter</td><td>did &lt;it&gt;</td>"));
+  assert.ok(html.includes("<td>08:34</td><td>hunter</td><td>did &lt;it&gt;</td>"));
   assert.ok(html.includes("Run log verified: 3 events, head 0123456789ab"));
   assert.ok(html.includes("Generated 2026-12-20T07:30:00.000Z"));
 });

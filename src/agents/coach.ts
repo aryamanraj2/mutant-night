@@ -136,7 +136,8 @@ function withStderrLine(reason: string, stderr: string): string {
 function adviceFrom(run: TirionRun): string {
   const result = classify(run.exitCode, run.stdout, run.stderr);
   if (result.kind === "transient") {
-    throw new Error(withStderrLine("Tirion busy", run.stderr));
+    const why = result.planLimit ? "the plan's limit is used up" : "Tirion busy";
+    throw new Error(withStderrLine(why, run.stderr));
   }
   if (result.kind === "bad-flags") {
     throw new Error(withStderrLine("Tirion rejected our flags", run.stderr));

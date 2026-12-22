@@ -111,6 +111,13 @@ function main(): void {
         writeKillerTest();
       }
       break;
+    case "planlimit-twice-then-write":
+      if (call <= 2) {
+        fail("claude-plan is out of quota; choose another model", 1);
+      } else {
+        writeKillerTest();
+      }
+      break;
     case "badflags":
       fail("error: unexpected argument", 2);
       break;

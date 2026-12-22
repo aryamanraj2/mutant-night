@@ -1,4 +1,4 @@
-import type { ReportData, ReportMutant } from "./data.ts";
+import { hhmm, type ReportData, type ReportMutant } from "./data.ts";
 
 const CSS = `
 :root{color-scheme:light dark;--bg:#fafaf7;--fg:#1c1c1a;--mute:#6b6b66;--card:#fff;--line:#e3e3dc;--good:#1a7f45;--bad:#b3261e;--warn:#9a6700}
@@ -36,11 +36,6 @@ export function escapeHtml(text: string): string {
 
 function percent(value: number | null): string {
   return value === null ? "n/a" : `${value.toFixed(1)}%`;
-}
-
-function hhmm(ts: string): string {
-  const date = new Date(ts);
-  return Number.isNaN(date.getTime()) ? ts : date.toISOString().slice(11, 16);
 }
 
 function where(m: ReportMutant): string {

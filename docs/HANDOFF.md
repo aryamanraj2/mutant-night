@@ -49,10 +49,25 @@ cd ~/mn-<name> && tirion --prompt "Read docs/prompts/NN-x.md and carry out that 
 ## night2
 `~/nightshift-runs/night2/` is ready (both cached Stryker reports are in `saboteur/`). The fork clone `~/nightshift-targets/picomatch` must stay at `b99e160`: do not pull it, the cache belongs to that commit. If steps 1 to 3 add settings, add them here. Follow RUN-CHECKLIST section A, then start it in the background from `~/mutant-night` on updated main:
 ```sh
-bash -c '. ~/nightshift-runs/env.sh; export NIGHT_RUNS_DIR=$HOME/nightshift-runs/night2; exec caffeinate -dimsu env TIRION_PROVIDER_PROFILE=claude-plan TIRION_BASE_MODEL=claude-sonnet-5-6 TARGET_FILE=lib/parse.js NIGHT_HOURS=6 CHAOS=1 AUTO_MERGE=1 COACH=1 ANCHOR_MINUTES=15 GATE6_TIMEOUT_MS=1800000 node bin/watchdog.ts --real' > ~/nightshift-runs/night2/watchdog.out 2>&1
+bash -c '. ~/nightshift-runs/env.sh; export NIGHT_RUNS_DIR=$HOME/nightshift-runs/night2; exec caffeinate -dimsu env WATCHDOG_RESTART_MS=30000 WATCHDOG_MAX_RESTARTS=1000 TIRION_PROVIDER_PROFILE=claude-plan TIRION_BASE_MODEL=claude-sonnet-5-6 TARGET_FILE=lib/parse.js NIGHT_HOURS=6 CHAOS=1 AUTO_MERGE=1 COACH=1 ANCHOR_MINUTES=15 GATE6_TIMEOUT_MS=1800000 node bin/watchdog.ts --real' > ~/nightshift-runs/night2/watchdog.out 2>&1
 ```
 Watch until the first accepted test and the first `anchor: pushed` line, then leave it alone. Nobody may answer or touch anything for 6 hours. The latest sensible start is Wed about 15:00.
 
 ## Why this order (scoring)
 - 25 Tirion and SonarQube, 25 Omega, 20 the two together (tie-breaker), 20 "would a real team leave this running", 10 video. "Best" for the 20: agents hand every code change to Tirion, and nothing gets merged until SonarQube passes it. Auto-merge completes that.
 - The rival to beat is `swiftbotlabs/night-shift`: a 6 h 20 min run on axios, 3 kills resumed, 8 fixes, a finished video, and SonarQube feedback to Tirion. We are ahead on the deterministic Auditor, tests proven against a planted bug, and the hash-chained log. We are behind on results.
+
+## Review before night2 (Dec 22, 23:30)
+
+An independent read-only review found no code change needed before the run. `~/nightshift-runs/start-night2.sh` runs the night2 command with readiness checks. The longer restart wait and higher restart limit let the crew outlast an outage of GitHub or the network.
+
+If `crew died` repeats with `index.lock` in the output, a kill left a stale git lock: stop and restart the run while there is time.
+
+After the run, ask Aryaman before starting any of these:
+1. `src/git/worktree.ts`: delete a stale `index.lock` when a worktree is reused.
+2. `src/agents/auditor.ts`: run gates 1 and 2 again just before the commit, because files written while the tests run are committed unchecked.
+3. `src/agents/auditor.ts` gate 2: reject new tests that read the source file (`readFileSync`, `child_process`). Search the PRs merged by night2 for these.
+4. README: prompts go to 32; `verify-log` alone does not notice lines cut off the end, only the comparison with the pushed head does.
+5. SonarQube has rejected no test so far (59 accepted in day1h and short1). Say "nothing merges without it", not "it catches bad tests", unless night2 shows a rejection.
+
+Not a problem: with no network Tirion exits 1 with "provider stream failed", which the Hunter already treats as temporary (tried on Dec 22).

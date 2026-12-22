@@ -2,7 +2,7 @@
 
 Owned by the orchestrator (Claude Code). Updated after every verified Tirion report.
 
-Last update: Mon Dec 21, 2026, ~06:00 IST
+Last update: Tue Dec 22, 2026, ~15:00 IST
 
 ## Saturday Dec 19: skeleton
 
@@ -42,7 +42,11 @@ Wave 5 (15 and 18 in parallel, no shared files; 17 after 15 merges):
 
 ## Tuesday Dec 22
 
-- [ ] Fixes from Monday's run
+- [x] 20 README for submission (PR #19 merged). Still to fix: it names `omega-sdk` and `omega-memory`, but the code only imports `omega-core`; results table is TBD
+- [x] 21 Hunter proves its test against the mutant, queue ordered by key (Tirion on Sonnet 5.6; 272 tests, PR #20 merged: CI green, gate OK, new-code coverage 100%, 0 issues, 0 hotspots)
+- [x] 22 Fork scan from GitHub Actions (`sonar.yml` on aryamanraj2/picomatch, fork PR #38: gate OK on the pushed commit 63 s after opening). Replaces Automatic Analysis, degraded on SonarQube Cloud since 08:07 IST and switched off for the fork
+- [x] night1 (started 13:17, stopped by hand 14:54, not a valid 6-hour run): 0 accepted, 35 rejected at gate 4, 1 at gate 6 (no analysis in 15 min), 2 stuck, 7 kills all resumed, verify-log OK (292 events)
+- [ ] night2: 6 hours, Hunter on `claude-plan` / `claude-sonnet-5-6`
 - [ ] Backup 6-hour run if needed
 - [ ] Pick tests to upstream
 
@@ -53,6 +57,8 @@ Wave 5 (15 and 18 in parallel, no shared files; 17 after 15 merges):
 - [ ] Submit by evening (deadline 11:59 PM IST)
 
 ## Notes
+
+- Hunter trial, Dec 22, same 6 `parse.js` mutants, gates 1 to 5 passed: Sonnet 5.6 5/6 with the old prompt and 6/6 with the prompt from 21; `gpt-6-luna` 2/6 with either. The model is the main cause of night1's gate 4 rejections. Sonnet's one miss was a permission request under fail-on-ask, not a bad test.
 
 - Hunter does not log why an attempt was retried (real run wire1: attempt 1 retried with no reason in the log). Add the reason to `hunt.attempt`/a `hunt.retry_attempt` event in 13 or with the pidfile fix.
 - `crew.done` says "queue empty" even when `--max-units` stopped the loop. Cosmetic, fix in 13.

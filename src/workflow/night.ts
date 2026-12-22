@@ -181,6 +181,8 @@ function registerRoleTool(
     tool({
       name,
       description,
+      // hunt and audit check the store's status first, so running an interrupted one again is safe.
+      annotations: { idempotent: true },
       inputSchema: { key: "string" },
       execute: async (input) => {
         const key = String(input.key);
@@ -199,7 +201,6 @@ function registerRoleTool(
 function buildRunner(
   deps: CrewDeps,
   key: string,
-  runId: string,
   journalStore: SqliteOmegaDurableTaskJournalStore,
 ): AgentWorkflowRunner {
   const tools = new ToolRegistry();
@@ -213,18 +214,13 @@ function buildRunner(
   const runner = new AgentWorkflowRunner({
     runtime,
     onEvent: checkpointSaver(deps.runsDir, key),
-    journal: { store: journalStore, runId },
+    // The mutant key alone: a restarted crew has to find the journal of the run it interrupted.
+    journal: { store: journalStore, runId: key },
   });
   if (toolJournalSource(runner) !== "explicit") {
     throw new Error("OMEGA_WORKFLOW_TOOL_JOURNAL_ABSENT: the workflow runner has no explicit tool journal");
   }
   return runner;
-}
-
-const INDETERMINATE = "its external effect is indeterminate";
-
-function failureText(err: unknown): string {
-  return err instanceof Error ? err.message : String(err);
 }
 
 function outputFailure(output: AgentWorkflowRunOutput): string | undefined {
@@ -235,17 +231,15 @@ function outputFailure(output: AgentWorkflowRunOutput): string | undefined {
   return failed?.error ?? `workflow ${output.status}`;
 }
 
-async function runAttempt(
+export async function runUnit(
   deps: CrewDeps,
   key: string,
   journalStore: SqliteOmegaDurableTaskJournalStore,
-  runIdSuffix = "",
 ): Promise<void> {
-  const mutant = deps.store.get(key);
-  if (mutant === undefined) {
+  if (deps.store.get(key) === undefined) {
     throw new Error(`unknown mutant: ${key}`);
   }
-  const runner = buildRunner(deps, key, `${key}:${mutant.attempts}${runIdSuffix}`, journalStore);
+  const runner = buildRunner(deps, key, journalStore);
   const checkpoint = loadCheckpoint(checkpointPath(deps.runsDir, key));
   const workflow = unitWorkflow();
   const input = { input: { key } };
@@ -254,30 +248,6 @@ async function runAttempt(
   const failure = outputFailure(output);
   if (failure !== undefined) {
     throw new Error(failure);
-  }
-}
-
-export async function runUnit(
-  deps: CrewDeps,
-  key: string,
-  journalStore: SqliteOmegaDurableTaskJournalStore,
-): Promise<void> {
-  try {
-    await runAttempt(deps, key, journalStore);
-  } catch (err) {
-    const text = failureText(err);
-    if (!text.includes(INDETERMINATE)) {
-      throw err;
-    }
-    const mutant = deps.store.get(key);
-    deps.log.append(
-      "system",
-      "unit.indeterminate",
-      `mutant ${mutant?.line}: tool step was in flight at the crash, retrying it`,
-      { key },
-    );
-    // `attempts` belongs to the Hunter (it names the Tirion session), so the retry gets its own journal run id.
-    await runAttempt(deps, key, journalStore, `:r${Date.now()}`);
   }
 }
 

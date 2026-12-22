@@ -288,6 +288,29 @@ test("runGates: a test that fails on the original code is rejected at gate 3 wit
   });
 });
 
+test("runGates: the suite gets PATH but not SONAR_TOKEN", async () => {
+  const previous = process.env.SONAR_TOKEN;
+  process.env.SONAR_TOKEN = "dummy";
+  // Exit 1, so that gate 3 reports the output.
+  const script = "console.log('sonar=' + ('SONAR_TOKEN' in process.env) + ' path=' + ('PATH' in process.env)); process.exit(1)";
+  try {
+    await withEnv(
+      async (env) => {
+        writeTest(env, "kill.test.js", KILLING_TEST);
+        await runGates(env.deps, env.mutant.key);
+        assert.match(env.deps.store.get(env.mutant.key)?.reason ?? "", /sonar=false path=true/);
+      },
+      { testCommand: [process.execPath, "-e", script] },
+    );
+  } finally {
+    if (previous === undefined) {
+      delete process.env.SONAR_TOKEN;
+    } else {
+      process.env.SONAR_TOKEN = previous;
+    }
+  }
+});
+
 test("runGates: editing production code is rejected at gate 1 before any test runs", async () => {
   const sentinel = path.join(os.tmpdir(), `mn-aud-sentinel-${process.pid}-${Date.now()}`);
   const script = "require('node:fs').writeFileSync(process.argv[1], 'ran')";

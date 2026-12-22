@@ -4,6 +4,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 import type { RunLog } from "../log/runlog.ts";
 import type { MutantInput, Store } from "../store/db.ts";
+import { childEnv } from "./child-env.ts";
 
 const execFileAsync = promisify(execFile);
 
@@ -133,7 +134,8 @@ async function runStryker(opts: SaboteurOptions, command: string[], timeoutMs: n
     throw new Error("saboteur: empty command");
   }
   try {
-    await execFileAsync(program, args, { cwd: opts.targetDir, timeout: timeoutMs, maxBuffer: MAX_BUFFER });
+    const options = { cwd: opts.targetDir, env: childEnv(), timeout: timeoutMs, maxBuffer: MAX_BUFFER };
+    await execFileAsync(program, args, options);
   } catch (err) {
     const e = err as { code?: unknown; killed?: boolean; signal?: string | null; stderr?: unknown };
     const stderr = typeof e.stderr === "string" ? e.stderr : "";

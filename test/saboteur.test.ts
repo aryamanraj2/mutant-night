@@ -222,6 +222,28 @@ test("a failing command rejects with the exit code and stderr", () =>
     }
   }));
 
+test("the Stryker command gets PATH but not SONAR_TOKEN", () =>
+  withDir(async (root) => {
+    const target = makeTarget(root);
+    const { store, log } = openAll(root);
+    const previous = process.env.SONAR_TOKEN;
+    process.env.SONAR_TOKEN = "dummy";
+    // Exit 1, so that the error carries the program's stderr.
+    const script = "console.error('sonar=' + ('SONAR_TOKEN' in process.env) + ' path=' + ('PATH' in process.env)); process.exit(1)";
+    try {
+      const opts = optionsFor(root, target, [process.execPath, "-e", script]);
+      await assert.rejects(runSaboteur(store, log, opts), /\nsonar=false path=true/);
+    } finally {
+      if (previous === undefined) {
+        delete process.env.SONAR_TOKEN;
+      } else {
+        process.env.SONAR_TOKEN = previous;
+      }
+      log.close();
+      store.close();
+    }
+  }));
+
 test("an empty command and a timeout are rejected", () =>
   withDir(async (root) => {
     const target = makeTarget(root);

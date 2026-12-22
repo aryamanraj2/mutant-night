@@ -35,6 +35,7 @@ export interface ReportData {
     repeatedSteps: number;
     sentBack: number;
     coached: number;
+    lessons: number;
     merged: number;
     ended: string | null;
   };
@@ -304,6 +305,7 @@ function summarizeNight(events: EventLine[]): ReportData["night"] {
     repeatedSteps: countRepeatedSteps(events),
     sentBack: countType(events, "audit.sent_back"),
     coached: countType(events, "coach.brief"),
+    lessons: countType(events, "coach.lesson"),
     merged: events.filter((e) => e.type === "audit.accepted" && e.data.merged === true).length,
     ended: lastEnd(events),
   };

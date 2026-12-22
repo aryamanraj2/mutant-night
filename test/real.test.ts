@@ -7,7 +7,9 @@ import { test } from "node:test";
 
 import { realAgents, realConfigFromEnv } from "../src/agents/real.ts";
 import type { RealConfig } from "../src/agents/real.ts";
+import { branchFor } from "../src/git/worktree.ts";
 import { openRunLog } from "../src/log/runlog.ts";
+import type { LogEvent } from "../src/log/runlog.ts";
 import { openStore } from "../src/store/db.ts";
 
 const TOKEN = "sq-test-token";
@@ -274,6 +276,66 @@ test("realAgents adds the Coach only when COACH is on", () =>
       const again = await coach.input(key);
       assert.ok(again.includes("1 | const a = 1;"));
       assert.ok(!again.includes("1 | const a = 2;"));
+    } finally {
+      log.close();
+      store.close();
+    }
+  }));
+
+test("the real Coach's input holds an earlier mutant's lesson, and survives a broken lessons file", () =>
+  withDir(async (dir) => {
+    const store = openStore(path.join(dir, "state.db"));
+    const log = openRunLog(dir);
+    const target = path.join(dir, "target");
+    const runsDir = path.join(dir, "runs");
+    try {
+      const git = (...args: string[]) => execFileSync("git", args, { cwd: target, encoding: "utf8" }).trim();
+      const commit = (message: string) => {
+        git("add", "-A");
+        git("-c", "user.name=t", "-c", "user.email=t@example.test", "-c", "commit.gpgsign=false", "commit", "-q", "-m", message);
+      };
+      fs.mkdirSync(target);
+      fs.writeFileSync(path.join(target, "a.js"), "const a = 1;\n");
+      git("init", "-q", "-b", "main");
+      commit("init");
+      const base = git("rev-parse", "HEAD");
+      const config = realConfigFromEnv({ ...baseEnv(dir), TARGET_DIR: target, COACH: "1" }, runsDir);
+      assert.ok(config.ok);
+      const { coach } = realAgents(store, log, config.config);
+      assert.ok(coach);
+      const mutant = { repo: "r", commit: base, file: "a.js", line: 1, column: 11, mutatorName: "NumberLiteral" };
+      const first = store.enqueue({ ...mutant, replacement: "2" }).key;
+      const second = store.enqueue({ ...mutant, replacement: "3" }).key;
+      for (const to of ["tested", "survived", "hunting", "auditing"] as const) {
+        store.transition(first, to);
+      }
+      store.sendBack(first, "gate 4: the mutant survived");
+      store.transition(first, "auditing");
+      store.transition(first, "accepted");
+      git("checkout", "-q", "-b", branchFor(first));
+      fs.writeFileSync(path.join(target, "a.test.js"), "assert.equal(a, 1);\n");
+      commit("test");
+      git("checkout", "-q", "main");
+
+      const text = await coach.input(second);
+      const lessons = text.split("----- BEGIN LESSONS -----\n")[1];
+      assert.match(lessons, /replaced with "2"/);
+      assert.match(lessons, /Rejected: gate 4: the mutant survived/);
+      assert.ok(lessons.includes("assert.equal(a, 1);"));
+
+      fs.rmSync(path.join(runsDir, "lessons.db"));
+      for (const suffix of ["-wal", "-shm"]) {
+        fs.rmSync(path.join(runsDir, `lessons.db${suffix}`), { force: true });
+      }
+      fs.writeFileSync(path.join(runsDir, "lessons.db"), "this is not a database, only text\n".repeat(100));
+      const without = await coach.input(second);
+      assert.equal(without, text.split("\n\nNotes from other mutants")[0]);
+      const events = fs.readFileSync(path.join(dir, "events.jsonl"), "utf8").trim().split("\n").map((l) => JSON.parse(l) as LogEvent);
+      const skipped = events.filter((e) => e.type === "coach.lessons_skipped");
+      assert.equal(skipped.length, 1);
+      assert.equal(skipped[0].agent, "coach");
+      assert.equal(skipped[0].data.key, second);
+      assert.equal(typeof skipped[0].data.reason, "string");
     } finally {
       log.close();
       store.close();

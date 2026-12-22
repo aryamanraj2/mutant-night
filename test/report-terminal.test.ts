@@ -41,7 +41,7 @@ function report(over: Partial<ReportData> = {}): ReportData {
       { key: "j", short: "jjjjjjjj", gate: 2, reason: "r", at: "2026-12-20T01:00:00.000Z" },
     ],
     needsYou: [],
-    night: { chaosKills: 3, restarts: 3, resumes: 3, orphansKilled: 1, repeatedSteps: 0, sentBack: 0, coached: 4, merged: 2, ended: null },
+    night: { chaosKills: 3, restarts: 3, resumes: 3, orphansKilled: 1, repeatedSteps: 0, sentBack: 0, coached: 4, lessons: 6, merged: 2, ended: null },
     timeline: Array.from({ length: 300 }, () => ({ ts: "t", agent: "a", type: "x", message: "m" })),
     log: { ok: true, events: 42, head: "0123456789abcdef", error: null },
     ...over,
@@ -68,6 +68,10 @@ test("the summary shows the headline, the score, the kills and the log check", (
 
 test("the summary counts the briefs from the Coach", () => {
   assert.ok(renderTerminal(report()).includes("Briefs from the Coach: 4"));
+});
+
+test("the summary counts the lessons the Coach saved", () => {
+  assert.ok(renderTerminal(report()).split("\n").includes("Lessons the Coach saved: 6"));
 });
 
 test("the summary counts the merged pull requests", () => {

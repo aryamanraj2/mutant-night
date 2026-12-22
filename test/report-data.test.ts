@@ -280,10 +280,20 @@ test("chaos, restarts, resumes, orphans and the end of the night are counted", (
       repeatedSteps: 0,
       sentBack: 0,
       coached: 0,
+      lessons: 0,
       merged: 0,
       ended: "watchdog.deadline",
     });
     assert.deepEqual(data.window, { start: "2026-12-20T01:00:00.000Z", end: "2026-12-20T01:10:00.000Z" });
+  });
+});
+
+test("night.lessons counts the saved lessons, not the skipped recalls", () => {
+  withNight(({ store, log, eventsFile }) => {
+    log.append("coach", "coach.lesson", "one", { key: "a", status: "accepted" });
+    log.append("coach", "coach.lessons_skipped", "none", { key: "b", reason: "broken" });
+    log.append("coach", "coach.lesson", "two", { key: "c", status: "stuck" });
+    assert.equal(buildReport(store, eventsFile).night.lessons, 2);
   });
 });
 

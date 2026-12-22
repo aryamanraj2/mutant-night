@@ -175,7 +175,7 @@ export async function main(
     return 1; // not 2: the watchdog treats 2 as bad arguments and ends the night
   }
   try {
-    const fake = { stepMs: Number(env.FAKE_STEP_MS ?? "0"), sendBackEvery, coach: coach === "1" };
+    const fake = { stepMs: Number(env.FAKE_STEP_MS ?? "0"), sendBackEvery, coach: coach === "1", runsDir };
     return await runInDir(runsDir, options, config, fake);
   } finally {
     lock.release();

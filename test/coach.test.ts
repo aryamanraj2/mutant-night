@@ -100,6 +100,16 @@ test("coachInput carries the mutant, and truncates the reason and the rejected t
   assert.match(open, /line 3, column 10 to line 3, column 10/);
 });
 
+test("coachInput adds the lessons between markers, and is unchanged without any", () => {
+  const plain = coachInput(MUTANT, "why", "diff", "a\n");
+  assert.equal(coachInput(MUTANT, "why", "diff", "a\n", []), plain);
+  assert.ok(!plain.includes("LESSONS"));
+  const text = coachInput(MUTANT, "why", "diff", "a\n", ["first lesson", "second lesson"]);
+  assert.ok(text.startsWith(`${plain}\n\nNotes from other mutants of this run, which may not apply:\n`));
+  assert.ok(text.endsWith("----- BEGIN LESSONS -----\nfirst lesson\n\nsecond lesson\n----- END LESSONS -----"));
+  assert.match(coachAgent.spec.instructions as string, /Use a lesson only when it fits this mutant\./);
+});
+
 const SOURCE = Array.from({ length: 40 }, (_, i) => `code ${i + 1}`).join("\n") + "\n";
 
 function excerptOf(line: number): string[] {

@@ -3,7 +3,7 @@ import path from "node:path";
 
 import type { RunLog } from "../log/runlog.ts";
 import type { Store } from "../store/db.ts";
-import { ensureWorktree, diffPatch, git } from "../git/worktree.ts";
+import { branchFor, ensureWorktree, diffPatch, git } from "../git/worktree.ts";
 import type { UnitAgents } from "../workflow/night.ts";
 import { coachInput, tirionCoachProvider } from "./coach.ts";
 import type { CoachDeps } from "./coach.ts";
@@ -11,6 +11,8 @@ import { audit } from "./gate6.ts";
 import type { Gate6Deps } from "./gate6.ts";
 import { hunt } from "./hunter.ts";
 import type { HunterDeps } from "./hunter.ts";
+import { lessonsFor } from "./lessons.ts";
+import type { LessonDeps } from "./lessons.ts";
 import { createTirionRunner } from "./tirion-runner.ts";
 
 const HUNTER_BACKOFF = { baseMs: 30_000, capMs: 900_000, maxRetries: 10 };
@@ -176,6 +178,12 @@ function coachMember(hunter: HunterDeps, runsDir: string): NonNullable<UnitAgent
     providerProfile: hunter.providerProfile,
     baseModel: hunter.baseModel,
   };
+  const lessonDeps: LessonDeps = {
+    store: hunter.store,
+    log: hunter.log,
+    dbPath: path.join(runsDir, "lessons.db"),
+    acceptedDiff: (m) => git(hunter.repoDir, ["diff", m.commit, `refs/heads/${branchFor(m.key)}`]),
+  };
   return {
     provider: (key) => tirionCoachProvider(deps, key),
     input: async (key) => {
@@ -186,7 +194,8 @@ function coachMember(hunter: HunterDeps, runsDir: string): NonNullable<UnitAgent
       const wt = await ensureWorktree(hunter.repoDir, hunter.worktreesDir, key, m.commit, false);
       // From the commit: a working tree copy may have the mutant applied.
       const source = await git(hunter.repoDir, ["show", `${m.commit}:${m.file}`]);
-      return coachInput(m, m.reason ?? "", await diffPatch(wt), source);
+      const rejected = await diffPatch(wt);
+      return coachInput(m, m.reason ?? "", rejected, source, await lessonsFor(lessonDeps, m));
     },
   };
 }

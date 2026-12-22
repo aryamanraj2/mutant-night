@@ -6,7 +6,7 @@ import path from "node:path";
 import { test } from "node:test";
 
 import { main } from "../bin/night-shift.ts";
-import { fakeAgents, seedFakeMutants } from "../src/agents/fake.ts";
+import { fakeAgents, fakeMutantInput, seedFakeMutants } from "../src/agents/fake.ts";
 import { openRunLog, verifyFile } from "../src/log/runlog.ts";
 import type { LogEvent } from "../src/log/runlog.ts";
 import { openStore } from "../src/store/db.ts";
@@ -194,6 +194,42 @@ test("runCrew stops after maxUnits and leaves the rest unfinished", () =>
       log.close();
       store.close();
     }
+  }));
+
+test("runCrew on a store where every unit is finished logs one crew.resumed and runs nothing", () =>
+  withDir(async (dir) => {
+    const store = openStore(path.join(dir, "state.db"));
+    const log = openRunLog(dir);
+    try {
+      seedFakeMutants(store, log, 3);
+      const keys = [1, 2, 3].map((i) => store.enqueue(fakeMutantInput(i)).key);
+      for (const key of keys) {
+        store.transition(key, "hunting");
+      }
+      store.transition(keys[0], "auditing");
+      store.transition(keys[0], "accepted");
+      store.transition(keys[1], "auditing");
+      store.transition(keys[1], "rejected");
+      store.transition(keys[2], "stuck");
+      const killed = store.enqueue(fakeMutantInput(4)).key;
+      store.transition(killed, "tested");
+      store.transition(killed, "killed");
+
+      const result = await runCrew({ store, log, runsDir: dir, agents: fakeAgents(store, log, { stepMs: 0 }) });
+      assert.deepEqual(result, { finished: 0 });
+    } finally {
+      log.close();
+      store.close();
+    }
+    const events = readEvents(dir);
+    const resumed = events.filter((e) => e.type === "crew.resumed");
+    assert.equal(resumed.length, 1);
+    assert.equal(resumed[0].message, "picked up again: all 3 mutants already finished");
+    assert.deepEqual(resumed[0].data, { done: 3, total: 3, key: null, stage: "finished" });
+    for (const type of ["crew.started", "crew.roles", "unit.started"]) {
+      assert.equal(events.filter((e) => e.type === type).length, 0, type);
+    }
+    assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
   }));
 
 function waitForExit(child: ReturnType<typeof spawn>): Promise<void> {

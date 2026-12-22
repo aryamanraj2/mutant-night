@@ -196,10 +196,11 @@ export function openStore(path: string): Store {
   const bumpStmt = db.prepare("UPDATE mutants SET attempts = attempts + 1, updated_at = ? WHERE key = ?");
   const setPrUrlStmt = db.prepare("UPDATE mutants SET pr_url = ?, updated_at = ? WHERE key = ?");
   const selectAttempts = db.prepare("SELECT attempts FROM mutants WHERE key = ?");
+  // Keys are sha256 hashes: ordering by key spreads the queue over the whole file and is stable across restarts.
   const selectNext = db.prepare(
     `SELECT * FROM mutants
       WHERE status NOT IN ('killed','accepted','rejected','stuck')
-      ORDER BY rowid LIMIT 1`,
+      ORDER BY key LIMIT 1`,
   );
   const selectAll = db.prepare("SELECT * FROM mutants ORDER BY file, line, col, key");
   const selectCounts = db.prepare("SELECT status, COUNT(*) AS n FROM mutants GROUP BY status");

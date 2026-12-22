@@ -234,11 +234,9 @@ test("bumpAttempts increments", () => {
   store.close();
 });
 
-test("nextUnfinished skips terminal rows in insertion order", () => {
+test("nextUnfinished skips terminal rows in key order", () => {
   const store = openStore(":memory:");
-  const a = store.enqueue(withLine(1)).key;
-  const b = store.enqueue(withLine(2)).key;
-  const c = store.enqueue(withLine(3)).key;
+  const [a, b, c] = [1, 2, 3].map((line) => store.enqueue(withLine(line)).key).sort((x, y) => x.localeCompare(y));
   assert.equal(store.nextUnfinished()?.key, a);
   store.transition(a, "tested");
   store.transition(a, "killed");
@@ -251,6 +249,48 @@ test("nextUnfinished skips terminal rows in insertion order", () => {
   store.transition(c, "killed");
   assert.equal(store.nextUnfinished(), undefined);
   store.close();
+});
+
+test("nextUnfinished returns the smallest open key whatever the insert order", () => {
+  const inputs = [1, 2, 3, 4, 5].map(withLine);
+  const sorted = inputs.map(mutantKey).sort((x, y) => x.localeCompare(y));
+  for (const order of [inputs, [...inputs].reverse()]) {
+    const store = openStore(":memory:");
+    for (const input of order) {
+      store.enqueue(input);
+    }
+    for (const key of sorted) {
+      assert.equal(store.nextUnfinished()?.key, key);
+      store.transition(key, "tested");
+      store.transition(key, "killed");
+    }
+    assert.equal(store.nextUnfinished(), undefined);
+    store.close();
+  }
+});
+
+test("an in-progress unit is returned again after reopening the database", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mn-next-"));
+  try {
+    const file = path.join(dir, "night.db");
+    let store = openStore(file);
+    for (const line of [1, 2, 3, 4, 5]) {
+      const { key } = store.enqueue(withLine(line));
+      store.transition(key, "tested");
+      store.transition(key, "survived");
+    }
+    const picked = store.nextUnfinished()?.key as string;
+    for (const status of ["hunting", "auditing"] as const) {
+      store.transition(picked, status);
+      store.close();
+      store = openStore(file);
+      assert.equal(store.nextUnfinished()?.key, picked);
+      assert.equal(store.nextUnfinished()?.status, status);
+    }
+    store.close();
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
 });
 
 test("countByStatus has all 9 keys", () => {

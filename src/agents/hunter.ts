@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
 
-import { changedFiles, ensureWorktree } from "../git/worktree.ts";
+import { changedFiles, ensureWorktree, git } from "../git/worktree.ts";
 import type { Worktree } from "../git/worktree.ts";
 import type { RunLog } from "../log/runlog.ts";
 import { TERMINAL_STATUSES } from "../store/db.ts";
@@ -80,10 +80,13 @@ export function buildHuntPrompt(m: Mutant, source: string, testCommand: string):
     "",
     "Rules:",
     "- Add or change files only under the target's test directory (test/).",
-    "- Never change source files, package.json, lockfiles, or the Stryker, mocha or coverage config.",
+    "- The final diff may only contain files under test/. Never change package.json, lockfiles, or the Stryker, mocha or coverage config.",
+    `- Before finishing, prove the test: temporarily edit \`${m.file}\` to apply the replacement to exactly that range, run the test command, and confirm that your new test FAILS. Then restore \`${m.file}\` to the original code and confirm that the whole suite passes.`,
+    "- If your test still passes with the mutant applied, it is worthless: improve it and check again. Prefer calling the public API with an input that reaches the mutated line and asserting the exact output.",
+    "- Do not use git to restore the file; undo the edit.",
     "- Never use .skip, .only, xit, or comments that disable linters or coverage.",
     `- Run \`${testCommand}\` and make sure every test passes before you finish.`,
-    `- If the mutant is equivalent (no test can tell the difference), change nothing and start your answer with ${EQUIVALENT_PREFIX} followed by one sentence saying why.`,
+    `- If the mutant is equivalent (no test can tell the difference), change nothing and start your answer with ${EQUIVALENT_PREFIX} followed by one sentence saying why. Only claim this after trying at least two different inputs against the applied mutant.`,
     "- Otherwise finish with one or two sentences naming the test you added.",
   ].join("\n");
 }
@@ -251,6 +254,11 @@ function equivalentReason(finalText: string): string {
   return `equivalent: ${firstLine(rest)}`;
 }
 
+/** Put the mutated file back as committed: Tirion may forget its own restore, or a crash may interrupt it. */
+async function restoreSource(wt: Worktree, m: Mutant): Promise<void> {
+  await git(wt.dir, ["checkout", m.commit, "--", m.file]);
+}
+
 async function finishOk(
   deps: HunterDeps,
   m: Mutant,
@@ -259,6 +267,7 @@ async function finishOk(
   ok: Extract<Classification, { kind: "ok" }>,
   startedAt: number,
 ): Promise<AttemptOutcome> {
+  await restoreSource(wt, m);
   if (ok.finalText.trim().startsWith(EQUIVALENT_PREFIX)) {
     return markStuck(deps, m.key, equivalentReason(ok.finalText));
   }
@@ -279,6 +288,7 @@ async function finishOk(
 
 async function runAttempt(deps: HunterDeps, m: Mutant, attempt: number, fresh: boolean): Promise<AttemptOutcome> {
   const wt = await ensureWorktree(deps.repoDir, deps.worktreesDir, m.key, m.commit, fresh);
+  await restoreSource(wt, m);
   const source = fs.readFileSync(path.join(wt.dir, m.file), "utf8");
   const prompt = buildHuntPrompt(m, source, deps.testCommand);
   deps.log.append("hunter", "hunt.attempt", `mutant ${shortKey(m.key)}: Tirion attempt ${attempt}`, {

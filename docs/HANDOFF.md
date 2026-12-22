@@ -28,7 +28,7 @@ You are the orchestrator for Mutant Night (Night Shift hackathon). Read CLAUDE.m
 3. **Memory (prompt 30), the first to cut.** `SqliteMemoryStore` from omega-core: write a lesson when a mutant finishes, let the Coach read it. A second `put` with the same id returned two hits in a test, so check before writing.
 4. **Small Tirion task:** add `HUNT_MAX_SEND_BACKS`, `FAKE_SEND_BACK_EVERY`, `FI_API_KEY`, `FI_SECRET_KEY`, `FI_PROJECT_NAME` to `.env.example`, fix `AWS_REGION` there (us-east-2), and make the README match the code: second chances, prompts 01 to NN, the Hunter's model and profile.
    - `roles.ts` lists the tools `sabotage` and `report`, which are never registered, and the agents' `instructions` are never used. An Omega judge could notice. Fix it with the Coach.
-5. **Short real test** (30 to 60 minutes) on updated main, in its own runs dir. Must show: accepted tests, gate 6 working on a mutant branch, at least one send-back, a merge, and the terminal closed once while Tirion is mid-task, then a restart that resumes.
+5. **Short real test** (30 to 60 minutes) on updated main, in its own runs dir, with `AUTO_MERGE=1 COACH=1` and `TARGET_FILE=lib/picomatch.js`: a mutant whose test is already merged conflicts in a later run, so night2 needs `lib/parse.js` untouched. Must show: accepted tests, gate 6 working on a mutant branch, at least one send-back, a merge, and the terminal closed once while Tirion is mid-task, then a restart that resumes.
 6. **night2, the 6-hour run.** Aryaman first uses their Claude usage reset, because the Hunter runs on the Claude plan. Mac on power, lid open. Section below.
 7. After night2: `node bin/verify-log.ts`, every kill resumed, each mutant accepted once, no leftover processes, anchor head matches. Commit `events.jsonl`, `night-shift.log`, `morning-report.html` to `runs/night2/`. README results table (still TBD). Demo video from `docs/DEMO.md` (update it: second chances, close the terminal instead of `kill -9`). Drafts for the feedback form and the X and LinkedIn posts. Then `gh workflow enable test.yml --repo aryamanraj2/picomatch`.
 
@@ -53,7 +53,7 @@ cd ~/mn-<name> && tirion --prompt "Read docs/prompts/NN-x.md and carry out that 
 ## night2
 `~/nightshift-runs/night2/` is ready (both cached Stryker reports are in `saboteur/`). The fork clone `~/nightshift-targets/picomatch` must stay at `b99e160`: do not pull it, the cache belongs to that commit. If steps 1 to 3 add settings, add them here. Follow RUN-CHECKLIST section A, then start it in the background from `~/mutant-night` on updated main:
 ```sh
-bash -c '. ~/nightshift-runs/env.sh; export NIGHT_RUNS_DIR=$HOME/nightshift-runs/night2; exec caffeinate -dimsu env TIRION_PROVIDER_PROFILE=claude-plan TIRION_BASE_MODEL=claude-sonnet-5-6 TARGET_FILE=lib/parse.js NIGHT_HOURS=6 CHAOS=1 ANCHOR_MINUTES=15 GATE6_TIMEOUT_MS=1800000 node bin/watchdog.ts --real' > ~/nightshift-runs/night2/watchdog.out 2>&1
+bash -c '. ~/nightshift-runs/env.sh; export NIGHT_RUNS_DIR=$HOME/nightshift-runs/night2; exec caffeinate -dimsu env TIRION_PROVIDER_PROFILE=claude-plan TIRION_BASE_MODEL=claude-sonnet-5-6 TARGET_FILE=lib/parse.js NIGHT_HOURS=6 CHAOS=1 AUTO_MERGE=1 COACH=1 ANCHOR_MINUTES=15 GATE6_TIMEOUT_MS=1800000 node bin/watchdog.ts --real' > ~/nightshift-runs/night2/watchdog.out 2>&1
 ```
 Watch until the first accepted test and the first `anchor: pushed` line, then leave it alone. Nobody may answer or touch anything for 6 hours. The latest sensible start is Wed about 15:00.
 

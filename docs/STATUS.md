@@ -2,7 +2,7 @@
 
 Owned by the orchestrator (Claude Code). Updated after every verified Tirion report.
 
-Last update: Tue Dec 22, 2026, ~15:00 IST
+Last update: Tue Dec 22, 2026, evening
 
 ## Saturday Dec 19: skeleton
 
@@ -50,8 +50,8 @@ Wave 5 (15 and 18 in parallel, no shared files; 17 after 15 merges):
 - Paused by Aryaman: 23 report page and 24 voice note. A teammate is designing the morning report first. Partial, unverified work is in `~/mn-report` and `~/mn-voice`
 - [x] 26 Journal and secrets (Tirion on Sonnet 5.6): the Omega tool journal is keyed by the mutant alone, so a restart finds it; Tirion, Stryker and the target's tests no longer see our tokens; README names the one Omega package we import (289 tests; PR #22 merged: CI green, gate OK, new-code coverage 96.7%, 0 issues, 0 hotspots). Not yet tried with the real crew
 - [x] 27 Second chances (Tirion on Sonnet 5.6): a failed gate sends the test back to the Hunter with the reason, at most 2 times, as an Omega loop edge; a failed SonarQube gate sends its conditions and issues (304 tests; by hand on the fake crew with send-backs: terminal closed 2/2 and SIGKILL 2/2, 12 of 12 accepted once, verify-log OK; PR #23). Not yet tried with the real crew
-- [ ] 28 Auto-merge into the fork's master after gate 6
-- [ ] 29 Coach: an Omega agent with a model that turns a rejection into advice for the next hunt
+- [x] 28 Auto-merge (Tirion on Sonnet 5.6): with `AUTO_MERGE=1` the fork's PR is squash-merged into master after SonarQube passed that exact commit; each test goes in its own new file, checked by gate 1; merged or closed PRs are not reused (308 tests, crash test 3/3; PR #24 merged: CI green, gate OK, new-code coverage 99.3%, 0 issues, 0 hotspots). Not yet tried with a real merge
+- [ ] 29 Coach: an Omega agent that turns a rejection into advice for the next hunt. Its model is Tirion on the Claude plan (one hand-made call: 4 s, no tools). Not Gemini (unreliable) and not Bedrock (every model throttled on Dec 22)
 - [ ] 30 Memory for the Coach (first to cut)
 - [ ] Short real test of 21 to 30 before night2
 - [ ] night2: 6 hours, Hunter on `claude-plan` / `claude-sonnet-5-6`

@@ -108,6 +108,15 @@ async function createWorktree(repoDir: string, dir: string, branch: string, base
   await git(repoDir, ["worktree", "add", "-B", branch, dir, baseRef]);
 }
 
+/**
+ * A git command killed mid-write leaves index.lock behind and every later one fails. Deleting it is safe: the
+ * crew lock allows one crew at a time, and the Hunter kills an orphaned Tirion before it opens the worktree.
+ */
+async function removeStaleIndexLock(dir: string): Promise<void> {
+  const lockRel = await git(dir, ["rev-parse", "--git-path", "index.lock"]);
+  fs.rmSync(path.resolve(dir, lockRel), { force: true });
+}
+
 async function resetWorktree(dir: string, baseRef: string): Promise<void> {
   await git(dir, ["reset", "--hard", baseRef]);
   await git(dir, ["clean", "-fd"]);
@@ -131,6 +140,7 @@ export async function ensureWorktree(
   const reusable = registered !== undefined && registered.branch === branch && fs.existsSync(dir);
 
   if (reusable) {
+    await removeStaleIndexLock(dir);
     if (fresh) {
       await resetWorktree(dir, baseRef);
     }

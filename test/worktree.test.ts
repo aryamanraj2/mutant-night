@@ -175,6 +175,40 @@ test("commitAll returns a new sha, then the same sha when nothing changed", () =
     assert.deepEqual(await changedFiles(wt), ["added.js"]);
   }));
 
+/** Leave the lock a killed git command would leave in the git directory of `cwd`. */
+function leaveIndexLock(cwd: string): string {
+  const lock = path.resolve(cwd, sh(cwd, ["rev-parse", "--git-path", "index.lock"]));
+  fs.writeFileSync(lock, "");
+  return lock;
+}
+
+test("a leftover index.lock does not stop a fresh reuse, and the main repository's lock stays", () =>
+  withRepo(async (env) => {
+    const wt = await open(env);
+    const lock = leaveIndexLock(wt.dir);
+    const mainLock = leaveIndexLock(env.repoDir);
+    fs.writeFileSync(path.join(wt.dir, "index.js"), "changed\n");
+
+    await open(env, true);
+    assert.ok(!fs.existsSync(lock));
+    assert.ok(fs.existsSync(mainLock));
+    assert.equal(fs.readFileSync(path.join(wt.dir, "index.js"), "utf8"), "module.exports = 'a';\n");
+  }));
+
+test("a leftover index.lock does not stop a later add and commit after a plain reuse", () =>
+  withRepo(async (env) => {
+    const wt = await open(env);
+    fs.writeFileSync(path.join(wt.dir, "added.js"), "1\n");
+    leaveIndexLock(wt.dir);
+    const mainLock = leaveIndexLock(env.repoDir);
+    await assert.rejects(() => changedFiles(wt), /index\.lock/);
+
+    await open(env, false);
+    assert.deepEqual(await changedFiles(wt), ["added.js"]);
+    assert.notEqual(await commitAll(wt, "add file"), env.baseRef);
+    assert.ok(fs.existsSync(mainLock));
+  }));
+
 test("removeWorktree removes dir and branch, and is safe to repeat", () =>
   withRepo(async (env) => {
     const wt = await open(env);

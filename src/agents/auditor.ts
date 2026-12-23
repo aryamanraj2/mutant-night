@@ -116,6 +116,11 @@ const FORBIDDEN_ADDED = [
   "istanbul ignore",
   "c8 ignore",
   "eslint-disable",
+  // A test that reads the source or starts a process can kill a mutant without testing any behaviour.
+  "readFileSync",
+  "readFile(",
+  "createReadStream",
+  "child_process",
 ];
 const FORBIDDEN_REMOVED = ["assert", "expect(", ".should"];
 
@@ -149,8 +154,8 @@ function headerPath(line: string): string | undefined {
 }
 
 /**
- * Gate 2. Scans a unified diff: added lines must not carry skip/only/ignore markers, removed lines must
- * not carry assertions. The reason names the pattern and the file.
+ * Gate 2. Scans a unified diff: added lines must not carry skip/only/ignore markers, read files or start
+ * processes; removed lines must not carry assertions. The reason names the pattern and the file.
  */
 export function checkPatch(patch: string): GateResult {
   let file = "(unknown file)";
@@ -345,6 +350,19 @@ export function failGate(deps: AuditorDeps, key: string, gate: number, reason: s
   return { verdict: "rejected", reason: full };
 }
 
+type Gate = () => Promise<GateResult>;
+
+/** Run the gates in order and stop at the first that fails. */
+async function runInOrder(gates: Gate[]): Promise<GateResult> {
+  for (const gate of gates) {
+    const result = await gate();
+    if (!result.ok) {
+      return result;
+    }
+  }
+  return { ok: true };
+}
+
 /** Run gates 1 to 5 for one mutant in `auditing`. A mutant that passes stays `auditing` with its test committed. */
 export async function runGates(deps: AuditorDeps, key: string): Promise<AuditOutcome> {
   const m = deps.store.get(key);
@@ -358,17 +376,19 @@ export async function runGates(deps: AuditorDeps, key: string): Promise<AuditOut
   const marker = markerPathFor(deps, key);
   await recoverFromCrash(wt, m, marker);
 
-  const gates: Array<() => Promise<GateResult>> = [
-    () => gateChangedFiles(deps, wt, m.key),
-    async () => checkPatch(await diffPatch(wt)),
+  const diffGates: Gate[] = [() => gateChangedFiles(deps, wt, m.key), async () => checkPatch(await diffPatch(wt))];
+  const result = await runInOrder([
+    ...diffGates,
     () => gateSuitePasses(deps, wt),
     () => gateKillsMutant(deps, wt, m, marker),
-  ];
-  for (const gate of gates) {
-    const result = await gate();
-    if (!result.ok) {
-      return failGate(deps, m.key, result.gate, result.reason);
-    }
+  ]);
+  if (!result.ok) {
+    return failGate(deps, m.key, result.gate, result.reason);
+  }
+  // The suite may have written files since gates 1 and 2 looked: check again what is about to be committed.
+  const late = await runInOrder(diffGates);
+  if (!late.ok) {
+    return failGate(deps, m.key, late.gate, `after the tests ran: ${late.reason}`);
   }
 
   const commit = await commitAll(wt, `test: kill mutant ${m.key.slice(0, 8)} (${m.mutatorName} at ${m.file}:${m.line})`);

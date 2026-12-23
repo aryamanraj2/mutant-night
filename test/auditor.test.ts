@@ -214,6 +214,27 @@ test("checkPatch names the old path for a deleted file and survives a headerless
   assert.match(failureReason(checkPatch("@@ -1 +1 @@\n+it.only(1)\n")), /unknown file/);
 });
 
+const READING_PATTERNS: Array<[string, string]> = [
+  ["readFileSync", "assert(fs.readFileSync('src/a.js', 'utf8').includes('x > 10'));"],
+  ["readFile(", "const source = await fs.promises.readFile('src/a.js', 'utf8');"],
+  ["createReadStream", "const stream = fs.createReadStream('src/a.js');"],
+  ["child_process", 'const { execSync } = require("node:child_process");'],
+];
+
+test("checkPatch rejects reading files and starting processes in added lines only", () => {
+  for (const [pattern, line] of READING_PATTERNS) {
+    assert.deepEqual(checkPatch(patchOf("test/new.test.js", [`+${line}`])), {
+      ok: false,
+      gate: 2,
+      reason: `forbidden pattern "${pattern}" added in test/new.test.js`,
+    });
+    assert.deepEqual(checkPatch(patchOf("test/new.test.js", [` ${line}`, "+ok();"])), { ok: true }, pattern);
+    assert.deepEqual(checkPatch(patchOf("test/new.test.js", [`-${line.replace("assert", "check")}`])), { ok: true }, pattern);
+  }
+  const lookAlikes = ["+myreadFileSync();", "+myreadFile(1);", "+mycreateReadStream();", "+const my_child_process = 1;"];
+  assert.deepEqual(checkPatch(patchOf("test/new.test.js", lookAlikes)), { ok: true });
+});
+
 // ---- applyMutant ----
 
 test("applyMutant matches a real Stryker location (picomatch lib/scan.js:23)", () => {
@@ -439,6 +460,43 @@ test("runGates: a gate 4 failure is sent back twice and rejected the third time"
     { maxSendBacks: undefined }, // the default
   );
 });
+
+// ---- gates 1 and 2 again, after the tests ran ----
+
+/** A suite that runs `write` (with `fs` in scope), then fails only when the mutant is applied. */
+function writingSuite(write: string): string[] {
+  const script = `const fs = require('node:fs'); ${write}; process.exit(fs.readFileSync('src/a.js', 'utf8').includes('>=') ? 1 : 0)`;
+  return [process.execPath, "-e", script];
+}
+
+const WRITTEN_DURING_TESTS: Array<[string, string, string]> = [
+  [
+    "a file outside the test dir",
+    "fs.writeFileSync('src/extra.js', 'x')",
+    "gate 1: after the tests ran: changed file outside the test dirs: src/extra.js",
+  ],
+  [
+    ".skip( added to the new test",
+    "fs.appendFileSync('test/kill.test.js', '// it.skip(')",
+    'gate 2: after the tests ran: forbidden pattern ".skip(" added in test/kill.test.js',
+  ],
+];
+
+for (const [name, write, reason] of WRITTEN_DURING_TESTS) {
+  test(`runGates: ${name}, written while the tests ran, is not committed`, async () => {
+    await withEnv(
+      async (env) => {
+        writeTest(env, "kill.test.js", KILLING_TEST);
+        const outcome = await runGates(env.deps, env.mutant.key);
+        assert.deepEqual(outcome, { verdict: "rejected", reason });
+        assert.equal(statusOf(env), "rejected");
+        assert.equal(sh(env.repoDir, ["rev-parse", env.wt.branch]), env.commit);
+        assert.equal(logTypes(env).includes("audit.gates_passed"), false);
+      },
+      { testCommand: writingSuite(write) },
+    );
+  });
+}
 
 // ---- gate 1 with ownFile ----
 

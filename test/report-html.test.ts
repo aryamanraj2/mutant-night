@@ -36,7 +36,7 @@ test("the lead tells the night in numbers, and says what SonarQube did only when
   assert.ok(html.includes("The old tests noticed 26. The other 14 are the lights above."));
   assert.ok(html.includes("Between 00:00 and 06:00 the crew wrote a test that catches 4 of them."));
   assert.ok(html.includes("Each test was merged only after SonarQube passed it."));
-  assert.ok(html.includes("now notice 75.0% of the planted bugs. Before, it was 65.0%."));
+  assert.ok(html.includes("now notice at least 75.0% of the planted bugs. Before, it was 65.0%."));
   assert.ok(!page({}, { night: { ...report().night, merged: 3 } }).includes("only after SonarQube"));
   assert.ok(!page({ score: { before: null, after: null } }).includes("Before, it was"));
 });

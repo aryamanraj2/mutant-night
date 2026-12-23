@@ -126,7 +126,7 @@ This needs no keys, no accounts and, after `npm ci`, no network. The practice cr
 ```sh
 git clone https://github.com/aryamanraj2/mutant-night && cd mutant-night && npm ci
 export NIGHT_RUNS_DIR=/tmp/mutant-night-plug
-FAKE_STEP_MS=1000 WATCHDOG_RESTART_MS=5000 REPORT_AT_END=1 node bin/watchdog.ts --seed-fake 20
+FAKE_STEP_MS=1000 WATCHDOG_RESTART_MS=5000 node bin/watchdog.ts --seed-fake 20
 ```
 
 While it works, do either of these, as often as you like:

@@ -45,9 +45,9 @@ body .night{z-index:6;max-width:880px}
 
 .hand{color:var(--warm);font-family:"Bradley Hand","Noteworthy","Segoe Print","Comic Sans MS",cursive;font-weight:700;font-size:1.32rem;line-height:1.22;text-wrap:balance}
 .pen{display:block;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.pen path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .55s calc(1.7s + var(--i)*.38s) var(--ease) forwards}
+.pen path{opacity:0;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .55s calc(1.7s + var(--i)*.38s) var(--ease) forwards}
 .pen .ink{fill:currentColor;stroke:none;opacity:0;animation:show .2s 2.5s forwards}
-@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes draw{from{opacity:1}to{opacity:1;stroke-dashoffset:0}}
 @keyframes show{to{opacity:1}}
 .notch-note{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:330px;margin:20px auto 0;text-align:center}
 .notch-note .loop{transform:rotate(-52deg) scale(.8)}
@@ -91,7 +91,7 @@ body .night{z-index:6;max-width:880px}
 .how li+li{border-left:1px solid #26282c}
 .how p{margin-top:8px;color:#b4b9c1;font-size:1rem;line-height:1.42}
 .how .hand{display:flex;gap:8px;align-items:flex-end;margin-top:16px;color:var(--warm);font-size:1.12rem;line-height:1.15}
-.how .pen{flex:none;width:24px;height:30px}.how .pen path{animation-delay:0s;animation:none;stroke-dashoffset:0}
+.how .pen{flex:none;width:24px;height:30px}.how .pen path{animation:none;opacity:1;stroke-dashoffset:0}
 .picture{display:flex;align-items:center;height:76px;margin-bottom:22px;font-size:1.36rem;font-weight:600;white-space:nowrap}
 .picture code{font-size:inherit;line-height:1.35;overflow-wrap:normal}
 .picture s{color:#6b7079}.picture b{color:var(--warm);font-weight:700}
@@ -162,6 +162,6 @@ body{font-size:17px}.wide,.devices{padding-inline:20px}
 .guide{padding-top:30px;padding-bottom:70px}.how{grid-template-columns:minmax(0,1fr);gap:26px;margin:36px 0 0;padding:28px 0;border-radius:28px}.how li{padding:0 24px}.how li+li{border-left:0;border-top:1px solid #26282c;padding-top:26px}.picture{height:auto;min-height:44px;margin-bottom:12px}.ask{margin-top:60px!important}.notch-note{padding:0 20px}
 .crew,.plug{padding-block:80px}.morning{padding-top:84px}.block{padding-top:100px}.plate{padding:22px;border-radius:28px}
 }
-@media (prefers-reduced-motion:reduce){.pen path{animation:none!important;stroke-dashoffset:0!important}.pen .ink,.hand p{animation:none!important;opacity:1!important}#notch,.small #notch{transition:none}.button:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.pen path{animation:none!important;opacity:1!important;stroke-dashoffset:0!important}.pen .ink,.hand p{animation:none!important;opacity:1!important}#notch,.small #notch{transition:none}.button:active{transform:none}}
 @media print{.menu,#notch,.stage canvas{display:none!important}}
 `;

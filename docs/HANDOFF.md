@@ -88,11 +88,11 @@ A public page where anyone can kill the practice crew (`--seed-fake`, no real ag
 ## night2 result (checked Dec 23, 06:00 to 06:30)
 
 - 00:00 to 06:00 on `lib/parse.js`, unattended. 168 accepted, 168 merged, none twice, 0 rejected, 1 sent back (Coach advised, next try accepted), 22 stuck, 1 still in the audit at the deadline (PR 217, GitHub never started its scan).
-- 23 kills by Insomnia, 23 resumes. `verify-log` OK, 1628 events, head 29f7d4e97c23, equal to the head pushed to `runs/2026-12-22-night2`. No processes left.
+- 23 kills by Insomnia, 23 resumes. `verify-log` OK, 1628 events, head 29f7d4e97c23, equal to the head pushed to `runs/2026-12-22-night2`. No crew left, but 3 probe scripts Tirion had started were still running, each on a full core (stopped at 06:44, prompt 35).
 - Mutants of `lib/parse.js` caught: 1518 of 2023 (75.0%) before, 1686 of 2023 (83.3%) after.
 - All 168 PRs add exactly one new test file. None reads source files, starts processes, skips or uses `.only`. The fork's master passes its 2200 tests in a fresh copy, and `lib/` is unchanged.
 - Stuck: 20 claimed equivalent, 2 lost to permission stops. 14 of the 20 confirmed by reading the code. A comparison on 25,000 random patterns showed no difference for any of the 22, but that check only notices 10 of 40 known-caught mutants, so it is weak evidence. Do not write "impossible to catch"; write "the Hunter judged them equivalent".
 - Cause of the permission stops: Tirion deletes its own probe scripts with `rm`, which `fail-on-ask` refuses (15 of 16 stops). Prompt 34.
 - `events.jsonl` has one absolute home path (its last line, `report.written`). It cannot be edited without breaking the hash chain. Ask Aryaman before publishing it to `runs/night2/`.
 
-Fixes running: prompt 33 (`~/mn-holes`, `fix/auditor-holes`), then prompt 34 (`~/mn-repairlog`, `fix/log-repair`), one at a time. After that stop and wait for Aryaman: crash at every save, README numbers, Job A, Auditor self-scan, kill page. Details in `docs/PLANNED.md`. Stop building at 16:00.
+Fixes running: prompt 33 (`~/mn-holes`, `fix/auditor-holes`), then prompt 34 (`~/mn-repairlog`, `fix/log-repair`), then prompt 35 (`~/mn-orphans`, `fix/orphan-children`), one at a time. Run long checks under `caffeinate -is`: the Mac slept during one and a watchdog test failed for that reason only. After that stop and wait for Aryaman: crash at every save, README numbers, Job A, Auditor self-scan, kill page. Details in `docs/PLANNED.md`. Stop building at 16:00.

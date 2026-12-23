@@ -19,7 +19,7 @@ Build:
    - Run plain commands. No command substitution (`$(...)` or backticks), no `eval`, no network. Such a command ends the session and the work is lost.
    - The test must check behaviour by calling the code. It must not read source files or start processes (`readFileSync`, `readFile`, `createReadStream`, `child_process` are refused by the Auditor).
 4. `README.md`, small corrections only:
-   - The build prompts are `docs/prompts/01` to `34`.
+   - The build prompts are `docs/prompts/01` to `35`.
    - Run log: `verify-log` detects an edited line, but not lines cut off the end; comparing with the head hash the watchdog pushed detects that too.
    - Gate 2: the list also names tests that read files or start processes, and gates 1 and 2 are checked again right before the commit.
 5. Tests:

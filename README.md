@@ -20,6 +20,39 @@ Every accepted test passed the SonarQube quality gate on its own pull request be
 
 The log, its hash chain and the morning report are in [`runs/night2/`](runs/night2/). Check the log with `node bin/verify-log.ts runs/night2/events.jsonl`: 1628 events, head `29f7d4e97c23`. The watchdog pushed the same head to the branch [`runs/2026-12-22-night2`](https://github.com/aryamanraj2/mutant-night/tree/runs/2026-12-22-night2) during the night.
 
+## Cross-examining the tests
+
+The Hunter treats the original code as correct. So if the code has a bug, a test can lock it in.
+
+`bin/cross-examine.ts` runs the accepted tests again and records every `isMatch` question and answer. Then it asks bash 5 the same question. Bash shares no code with picomatch. No model is involved, and no test is rejected because of the result.
+
+On the 168 accepted tests of the 6-hour run, it recorded 176 `isMatch` calls. Each test counts once:
+
+| Result | Tests | Meaning |
+|---|---|---|
+| Confirmed | 34 | Bash gave the same answer to every question it could be asked |
+| Differs by a known rule | 12 | Bash disagreed, and one of the two rules below explains it |
+| May lock in a bug | 0 | Bash disagreed, and neither rule explains it |
+| Not checkable | 122 | Bash could not be asked anything |
+
+The two known rules:
+
+- picomatch reads some risky repeated extglobs, such as `+(a|aa)`, as plain text (option `maxExtglobRecursion`). Bash still reads them as patterns.
+- In picomatch, a path that is the same text as the pattern always matches. Bash does not have this rule.
+
+Most tests cannot be checked. 72 of them never call `isMatch`; they mostly look at picomatch's parser or regex output. The others use patterns, inputs or options that bash does not have in the same form.
+
+The check covers only the answers bash could be asked about. Where bash agrees, that does not show that the rest is right.
+
+To repeat it, you need a checkout of [`aryamanraj2/picomatch`](https://github.com/aryamanraj2/picomatch) that has the merged tests, with its dependencies installed, and bash 5:
+
+```sh
+node bin/cross-examine.ts --events runs/night2/events.jsonl \
+  --target <path to the picomatch checkout> --bash <absolute path to bash 5>
+```
+
+The full output, including each difference, is in [`runs/night2/cross-examination.txt`](runs/night2/cross-examination.txt).
+
 ## How it works
 
 The Saboteur finds the bugs the tests miss. The Hunter gets a test written for each one. The Auditor accepts that test, rejects it, or sends it back to the Hunter; with `COACH=1` the Coach adds advice on the way back. The Reporter writes up the night. A watchdog restarts the crew when it dies, and Insomnia kills it on purpose to prove that it resumes.
@@ -126,6 +159,7 @@ The quality gate is the default Sonar way and was never edited, and coverage on 
 bin/            command line entry points: crew, watchdog, report, log check
 src/agents/     Saboteur, Hunter, Auditor, Coach, fake agents
 src/chaos/      Insomnia
+src/cross/      cross-examination of accepted tests with bash
 src/git/        one worktree per mutant
 src/log/        hash-chained run log and anchor
 src/report/     morning report, terminal summary, Discord
@@ -138,7 +172,7 @@ runs/           logs and reports of real runs
 
 ## Next steps
 
-A Prospector would look for bugs that already exist in the code where mutants survive. Something other than the code itself would have to judge what it finds. Our Hunter treats the original code as correct, so a test can lock in an existing bug. The Prospector is not built.
+A Prospector would look for bugs that already exist in the code where mutants survive. It adds something to the cross-examination: it would look for bugs in the original code itself, not only at the answers in the accepted tests. Something other than the code itself would have to judge what it finds. The Prospector is not built.
 
 ## Team and license
 

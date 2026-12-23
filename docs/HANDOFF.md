@@ -13,7 +13,7 @@ Where CLAUDE.md is older, this file is right: sections 4 and 9 describe Dec 19, 
 - Recordings and stills: `~/Movies/mutant-night/`.
 - The 6-hour run (night2) is done, checked and published. We can qualify on it.
 - Not done: the demo video, the feedback form, the posts, the submission. Aryaman records, posts and submits.
-- **The picomatch fork cannot run gate 6 right now**: GitHub has started no scan there since 00:16 UTC on Dec 23 (PRs 217 and 218). Closing and reopening PR 218 may wake it up; ask first.
+- **GitHub starts no scan on the picomatch fork** since 00:16 UTC on Dec 23 (PRs 217 and 218); closing and reopening PR 218 did not help. A scan from this Mac works: `~/nightshift-runs/drill3-scan.sh` runs Sonar's scanner (`@sonar/scan` 5.1.0) with the settings of the fork's `sonar.yml`.
 - Not proven: the fixes since night2 (PRs 29, 30, 31, 34) have not been in a real run together.
 
 ## What Aryaman decided
@@ -53,7 +53,7 @@ By hand, Aryaman: star Omega; check that everyone is registered on the hackathon
 - Published with Aryaman's yes in `runs/night2/` (log, readable log, report). The log's last line holds one absolute home path; it cannot be edited without breaking the hash chain.
 - Job A on the 168 accepted tests: 34 confirmed by bash, 12 differ by a known picomatch rule, 0 may lock in a bug, 122 not checkable (72 never ask a match question, 50 ask one bash reads differently). Do not say all 168 are proven right.
 
-What we may say: SonarQube has rejected no test in any run, so say "nothing merges without it", not "it catches bad tests".
+What we may say: in the 6-hour run SonarQube rejected no test, so say "nothing merges without it". The rejection is from a drill (`runs/drill/`, README "SonarQube rejects a test"): always say that we planted the bad test.
 
 ## Running Tirion
 ```sh

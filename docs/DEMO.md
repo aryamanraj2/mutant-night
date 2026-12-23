@@ -4,7 +4,7 @@ Record at 1080p or more, terminal font 18 pt or larger, dark theme, notification
 
 How it should look, move and sound is in [VIDEO.md](VIDEO.md).
 
-Rules for this video: do not show fork PR 86 or the mutant on line 33. Say "no test accepted twice", not "nothing runs twice". Say "nothing merges without SonarQube", not "SonarQube catches bad tests": it has rejected no test. If a clip shows the practice crew, say so on screen.
+Rules for this video: do not show fork PR 86 or the mutant on line 33. Say "no test accepted twice", not "nothing runs twice". Say "nothing merges without SonarQube", not "SonarQube catches bad tests": in the 6-hour run it rejected no test. The drill clips (`04d`, `04e`) show a rejection, with a test we planted: say so, and put "drill" on screen. If a clip shows the practice crew, say so on screen.
 
 | Time | On screen | Voice-over |
 |---|---|---|

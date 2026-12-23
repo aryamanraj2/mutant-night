@@ -18,7 +18,7 @@ Mutant Night is a crew of AI agents that works overnight. It plants small bugs i
 |---|---|
 | Tirion and SonarQube | [SonarQube stopped us three times](#sonarqube-stopped-us-three-times), the [numbered prompts](docs/prompts/) Tirion built the crew from, and the gate on [`main`](https://sonarcloud.io/project/overview?id=aryamanraj2_mutant-night) |
 | Omega | [The 6-hour log](runs/night2/night-shift.log): 23 kills, 23 lines that say `picked up again`, no test accepted twice. [What each agent does](#how-it-works) |
-| The two together | Tirion writes every test, and a test is merged only after SonarQube passed that exact commit: [168 merged in the 6-hour run](https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged) |
+| The two together | Tirion writes every test, and a test is merged only after SonarQube passed that exact commit: [168 merged in the 6-hour run](https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged+merged%3A2026-12-22T18%3A30%3A00Z..2026-12-23T00%3A31%3A00Z) |
 | Would a team leave it running? | The crew only adds tests and never touches production code. The [report](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html) starts with what went wrong, and we [asked bash](#cross-examining-the-tests) whether the new tests are right |
 | Pull the plug | [Three commands](#pull-the-plug-yourself), no keys and no accounts |
 
@@ -34,7 +34,7 @@ Mutant Night is a crew of AI agents that works overnight. It plants small bugs i
 | Insomnia kills | 23, each resumed |
 | Mutation score of `lib/parse.js` | 75.0% before, 92.6% after (1518, then 1873 of 2023 mutants caught), [counted again after the night](#counted-again-after-the-night) |
 
-Every accepted test passed the SonarQube quality gate on its own pull request before it was merged. See the [merged pull requests](https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged). In this run SonarQube rejected no test.
+Every accepted test passed the SonarQube quality gate on its own pull request before it was merged. See the [merged pull requests](https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged+merged%3A2026-12-22T18%3A30%3A00Z..2026-12-23T00%3A31%3A00Z). In this run SonarQube rejected no test.
 
 The log, its hash chain and the morning report the crew wrote at 06:00 are in [`runs/night2/`](runs/night2/). [The new design of that report](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html) was made later from the same log. It is [one file](runs/night2/morning-report-lights.html) and asks the network for nothing. Check the log with `node bin/verify-log.ts runs/night2/events.jsonl`: 1628 events, head `29f7d4e97c23`. The watchdog pushed the same head to the branch [`runs/2026-12-22-night2`](https://github.com/aryamanraj2/mutant-night/tree/runs/2026-12-22-night2) during the night.
 
@@ -221,7 +221,7 @@ The runs directory is `runs/` unless `NIGHT_RUNS_DIR` says otherwise. The full c
 
 - **[Tirion](https://www.tirioncode.com/)** is the main build tool. Tirion wrote the crew and its tests from numbered prompts in [`docs/prompts/`](docs/prompts/): Saboteur, Hunter, Auditor, Coach, workflow, store, log, watchdog, Insomnia and the first morning report. The interactive builds used the SonarQube MCP server; headless builds were checked on the pull request instead. Models: Gemini until Dec 19, then Claude (Tirion's `claude-plan` profile).
 - **Tirion is also the Hunter at run time**: the crew calls Tirion headless to write each test. Its profile and model come from `TIRION_PROVIDER_PROFILE` and `TIRION_BASE_MODEL`. The test runs on Dec 21 and 22 used the `chatgpt` profile; Sonnet 5.6 on the `claude-plan` profile replaced it after doing better on the same mutants (6 of 6 against 2 of 6). The 6-hour run used Sonnet 5.6.
-- **Claude Code** is the orchestrator and reviewer: it plans the tasks, writes the Tirion prompts, verifies each result (diff, typecheck, tests, coverage, CI, SonarCloud gate) and commits verified work. Its rules are in [CLAUDE.md](CLAUDE.md). On the last day it also wrote one part itself: the lights morning report (`src/report/night.ts`, `lights.ts`, `panel.ts`, `panel-client.ts`, `html.ts`, `words.ts`, `live.ts`, `bin/feed.ts`, `bin/serve.ts`) and the Mac and iPhone apps in `apps/`. Building those needed a real screen and a simulator, which headless Tirion does not have. The look of the lights was planned with Claude.
+- **Claude Code** is the orchestrator and reviewer: it plans the tasks, writes the Tirion prompts, verifies each result (diff, typecheck, tests, coverage, CI, SonarCloud gate) and commits verified work. Its rules are in [CLAUDE.md](CLAUDE.md). On the last day it also wrote one part itself: the lights morning report (`src/report/night.ts`, `lights.ts`, `panel.ts`, `panel-client.ts`, `html.ts`, `words.ts`, `live.ts`, `bin/feed.ts`, `bin/serve.ts`) and the Mac and iPhone apps in `apps/`. Building those needed a real screen and a simulator, which headless Tirion does not have. Tirion also built the first [project page](https://aryamanraj2.github.io/mutant-night/) (`bin/site.ts`, [prompt 41](docs/prompts/41-site.md)); Claude Code redesigned it (`src/site/`). The look of the lights was planned with Claude.
 - **[Omega](https://github.com/future-agi/omega)** (the code imports `@future-agi/omega-core` 1.4.0; `omega-sdk` and `omega-memory` are installed but not imported) runs the workflow, checkpoints, tool journal, the named agents, the Coach's memory and the Tirion supervisor. The Reporter's summary call can use a model through Omega (`OMEGA_MODEL`), with a numbers-only fallback.
 - **SonarQube Cloud** gates every PR to this repo (quality gate "Sonar way", never changed) and gates every test the crew proposes on the fork (gate 6).
 
@@ -247,6 +247,7 @@ src/cross/      cross-examination of accepted tests with bash
 src/git/        one worktree per mutant
 src/log/        hash-chained run log and anchor
 src/report/     morning report, terminal summary, Discord
+src/site/       the project page, index.html
 src/store/      SQLite mutant store
 src/workflow/   Omega workflow and agent roles
 test/           node:test tests and fixtures

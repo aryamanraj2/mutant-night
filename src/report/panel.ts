@@ -109,7 +109,8 @@ function filters(night: Night): string {
     .join("\n");
 }
 
-function browserSource(name: string): string {
+/** A file of this folder as plain browser code: no types, no imports, no exports. */
+export function browserSource(name: string): string {
   const source = readFileSync(new URL(name, import.meta.url), "utf8");
   return stripTypeScriptTypes(source)
     .replace(/^import\s[^;]*;$/gm, "")

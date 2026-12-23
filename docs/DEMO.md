@@ -2,6 +2,8 @@
 
 Record at 1080p or more, terminal font 18 pt or larger, dark theme, notifications off. Say on screen when something is sped up. Every number below is from the 6-hour run (night2, `runs/night2/`). The voice-over is about 280 words, so there is room to breathe.
 
+How it should look, move and sound is in [VIDEO.md](VIDEO.md).
+
 Rules for this video: do not show fork PR 86 or the mutant on line 33. Say "no test accepted twice", not "nothing runs twice". Say "nothing merges without SonarQube", not "SonarQube catches bad tests": it has rejected no test. If a clip shows the practice crew, say so on screen.
 
 | Time | On screen | Voice-over |
@@ -13,7 +15,7 @@ Rules for this video: do not show fork PR 86 or the mutant on line 33. Say "no t
 | 1:20 to 1:58 | **Pull the plug.** One take, with "practice crew" on screen: the notch shows six lights and the count, the log is running. Close the terminal window mid-hunt. The lights turn to outlines, the timer runs. Open a new terminal, same command. The log says `picked up again from mutant ... (stage: hunting)`, the lights come back. Then night2's log: the 23 real pick-ups. | "Now we pull the plug. I close the terminal in the middle of a job. The lights go hollow, the crew is dead. I start it again, and it picks up the same bug at the same step. This is the practice crew. During the real 6-hour run a script killed the crew 23 times. It came back 23 times, and no test was accepted twice." |
 | 1:58 to 2:10 | `node bin/verify-log.ts runs/night2/events.jsonl` prints OK. One changed byte in a copy, run again: it names the line. | "Every log line is chained to the one before. Change one byte and it shows." |
 | 2:10 to 2:28 | **The morning.** Phone camera: the lid opens, the Mac unlocks, the lights pour out of the real notch. | (Let it play. No voice for the first 4 seconds.) "This is our morning report." |
-| 2:28 to 2:45 | `mac-opening-1080p60.mp4`: the first crash, then the finished night. Click "need you", then "still open". Scroll the page to "What went wrong". | "505 bugs, 505 lights. White is caught. Amber needs a person. Dark is still open: 315 of them, and the report says that first." |
+| 2:28 to 2:45 | `mac-opening-1080p60.mp4`: the first crash, then the finished night. Click "need you", then "still open". Then the project page: "Then we counted again", 168 becomes 355. | "505 bugs, 505 lights. White is caught. Amber needs a person. Dark is still open, and the report says that first. The next day we counted again. The new tests catch 355 of the 505." |
 | 2:45 to 2:52 | `phone.mov`: out of the Dynamic Island, then the Lock Screen. | "The same night, on the phone." |
 | 2:52 to 3:00 | The last line on the notch, then the repo URL. | "168 bugs can't come back. Mutant Night, built with Tirion, Omega and SonarQube." |
 

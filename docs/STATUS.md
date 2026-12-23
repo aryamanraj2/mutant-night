@@ -72,7 +72,7 @@ Builds run on Sonnet 5.6 with `--reasoning-effort high` from here on (Aryaman's 
 - [x] Morning report, the page (Claude Code built this and the two apps, not Tirion: Aryaman's decision, Dec 23). `night.json`, 505 lights, replay, filters, what went wrong first. PR #36 merged
 - [x] Morning report, the Mac notch and the iPhone (`apps/`), live feed, `bin/serve.ts` (450 tests; PR #37 merged: CI green, gate OK, new coverage 96.5%, 0 issues, 0 hotspots; the Swift code is not scanned)
 - [x] Drafts: `docs/DEMO.md` for night2, `docs/SUBMISSION.md` with the feedback form and both posts
-- [ ] 1-hour run on `lib/scan.js` for the pull-the-plug clip: prepared, waits for Aryaman's OK (`~/nightshift-runs/start-scan1h.sh`)
+- [x] 1-hour run on `lib/scan.js`: started 16:30, stopped by the orchestrator 16:42 and not restarted (night2 is enough). GitHub has started no scan on the picomatch fork since 00:16 UTC on Dec 23, so gate 6 could not finish: PR 217 at the end of night2 and PR 218 here. Cause unknown; Actions is on and `sonar.yml` is active. 1 test waits in the audit, nothing was accepted or rejected
 - [ ] Demo video (3 min or less)
 - [ ] Submit by evening (deadline 11:59 PM IST)
 

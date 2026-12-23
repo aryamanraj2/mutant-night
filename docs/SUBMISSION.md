@@ -72,7 +72,7 @@ Our agents hunted them all night while a script killed the crew 23 times.
 
 168 can't come back. 315 are still open, and the morning report says so.
 
-Built for the Night Shift hackathon. @SonarSource @FutureAGI_ @WeMakeDevs
+For the Night Shift hackathon. @SonarSource @FutureAGI_ @WeMakeDevs
 ```
 
 First reply:

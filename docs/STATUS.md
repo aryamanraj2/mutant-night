@@ -69,8 +69,11 @@ Builds run on Sonnet 5.6 with `--reasoning-effort high` from here on (Aryaman's 
 - [x] 37 Readable log line lost by a kill between the two log writes (found by 36 in 36 of 211 crashes; `events.jsonl` was never affected). Now completed when the log is opened; the sweep requires equal line counts (377 tests, sweep 211 of 211; PR #34 merged: CI green, gate OK, new coverage 98.6%, 0 issues, 0 hotspots)
 - [x] 38 README results, `runs/night2/` published (Aryaman's yes; the last event holds one path with the Mac username). PR #33 merged: CI green, gate OK, 0 issues
 - [x] 39 Job A, cross-examine the accepted tests with bash 5 (39b escaped patterns, 39c no program or path from arguments after SonarQube failed the gate with 5 security issues, 40 README): 398 tests. night2's 168 accepted tests: 34 confirmed, 12 differ by a known rule, 0 may lock in a bug, 122 not checkable. All 176 answers match the orchestrator's separate script; a bug planted in a copy, with a test that locks it in, is flagged. PR #35 merged: CI green, gate OK, security rating A, new coverage 98.5%, 0 issues, 0 hotspots
+- [x] Morning report, the page (Claude Code built this and the two apps, not Tirion: Aryaman's decision, Dec 23). `night.json`, 505 lights, replay, filters, what went wrong first. PR #36 merged
+- [x] Morning report, the Mac notch and the iPhone (`apps/`), live feed, `bin/serve.ts` (450 tests; PR #37 merged: CI green, gate OK, new coverage 96.5%, 0 issues, 0 hotspots; the Swift code is not scanned)
+- [x] Drafts: `docs/DEMO.md` for night2, `docs/SUBMISSION.md` with the feedback form and both posts
+- [ ] 1-hour run on `lib/scan.js` for the pull-the-plug clip: prepared, waits for Aryaman's OK (`~/nightshift-runs/start-scan1h.sh`)
 - [ ] Demo video (3 min or less)
-- [ ] README polish
 - [ ] Submit by evening (deadline 11:59 PM IST)
 
 ## Notes

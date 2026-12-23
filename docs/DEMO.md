@@ -24,11 +24,33 @@ Rules for this video: do not show fork PR 86 or the mutant on line 33. Say "no t
 | Notch opening on night2, 24 s, 120 fps source | `~/Movies/mutant-night/mac-opening-1080p60.mp4` | recorded |
 | Live state: practice crew, a kill by hand, back again, opens by itself | `~/Movies/mutant-night/mac-live-practice.mp4` | recorded, labelled "demo" |
 | Phone: Dynamic Island, replay, filter, a light, Lock Screen | `~/Movies/mutant-night/phone.mov`. Cut the black second after the icon opens | recorded |
-| Hook | `runs/night2/best-catch.txt` has every command's output. Show it on a copy of picomatch at `b99e160` | to record |
+| Hook | Commands below | to record |
 | Tirion building | Any prompt in a new worktree, Tirion window at full size | to record |
 | Pull the plug on the real crew | During the real run, below | needs the run |
 | Lid opening | Phone camera, below | to record |
-| Tamper test | On a copy of `events.jsonl`, never on the real one | to record |
+| Tamper test | Commands below, on a copy of the log | to record |
+
+### Hook
+
+Works on a copy, never on `~/nightshift-targets/picomatch` itself. Tried on Dec 23.
+
+```sh
+rm -rf /tmp/pico && git clone -q ~/nightshift-targets/picomatch /tmp/pico && cd /tmp/pico && cp -Rc ~/nightshift-targets/picomatch/node_modules .
+clear
+node -p "require('.').isMatch('index.js', '**/*.*')"     # true
+sed -i '' '1402d' lib/parse.js && git diff               # one line gone
+node -p "require('.').isMatch('index.js', '**/*.*')"     # false
+npx mocha --reporter dot | tail -3                       # 1998 passing
+```
+
+### Tamper test
+
+```sh
+cd ~/mutant-night && cp runs/night2/events.jsonl /tmp/night.jsonl
+node bin/verify-log.ts /tmp/night.jsonl                  # OK 1628 events
+sed -i '' '700s/mutant/mutans/' /tmp/night.jsonl
+node bin/verify-log.ts /tmp/night.jsonl                  # BROKEN at line 700
+```
 
 ### Lid opening
 
@@ -43,4 +65,4 @@ Rules for this video: do not show fork PR 86 or the mutant on line 33. Say "no t
 
 ### Pull the plug on the real crew
 
-Have the notch app running with `NIGHT_RUNS_DIR` set to the run's directory. Wait for a `hunter ... Tirion attempt` line, then close the terminal window. Count to five on camera, open a new terminal and start the same command again. If there is no real run, use the practice crew (README, "Pull the plug yourself") and write "practice crew" on screen.
+Start the run with `~/nightshift-runs/start-scan1h.sh`, and the notch app with `NIGHT_RUNS_DIR=~/nightshift-runs/scan1h`. Wait for a `hunter ... Tirion attempt` line, then close the terminal window. Count to five on camera, open a new terminal and start the same script again. It goes on in the same directory, with a fresh hour on the clock. If there is no real run, use the practice crew (README, "Pull the plug yourself") and write "practice crew" on screen.

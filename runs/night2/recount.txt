@@ -1,0 +1,34 @@
+Counted again after the night (Dec 23, from 16:51 to 17:05 IST, on copies of the fork)
+
+1. All 2,023 bugs with StrykerJS 8.7.1, on the fork's master at 7aea904
+
+   git clone https://github.com/aryamanraj2/picomatch && cd picomatch && git checkout 7aea904 && npm install
+   npx stryker run --mutate lib/parse.js        (about 11 minutes)
+
+   File      |  total | # killed | # timeout | # survived |
+   parse.js  |  92.73 |     1793 |        83 |        147 |
+
+   At b99e160, before any of the crew's tests: 1439 killed, 79 timed out, 505 survived (75.0%).
+   Every bug has the same position, mutator and replacement in both reports, so they can be compared one by one.
+
+   Night's result    Bugs    Caught now    Still get past
+   caught             168           168                 0
+   need a person       22             0                22
+   still open         315           190               125
+
+2. Only the 168 tests of this night
+
+   That master also has 26 tests from earlier trial runs, written against lib/picomatch.js.
+   They are: git diff --name-only b99e160 997476a -- test
+   We removed them and tried the 358 newly caught bugs again, one at a time, with the full suite:
+
+   caught 351, timed out 4, get past 3 (lines 403, 403 and 404; all three were "still open")
+
+   So this night's tests catch 355 of the 505: the 168 the crew hunted, and 187 it never got to.
+   1518 + 355 = 1873 of 2023, or 92.6%.
+
+3. Each of the 168 tests alone
+
+   On the clean code: 168 pass. With its own bug in the code: 168 fail.
+   For 2 of them (fork PRs 177 and 205) gate 4 had used a slightly different bug that night.
+   See https://github.com/aryamanraj2/mutant-night/pull/38

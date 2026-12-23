@@ -1,8 +1,26 @@
 # Mutant Night
 
-Your tests have 100% coverage. Bugs still get past them.
+[![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=aryamanraj2_mutant-night&metric=alert_status)](https://sonarcloud.io/project/overview?id=aryamanraj2_mutant-night)
+[![Coverage](https://sonarcloud.io/api/project_badges/measure?project=aryamanraj2_mutant-night&metric=coverage)](https://sonarcloud.io/project/overview?id=aryamanraj2_mutant-night)
+[![CI](https://github.com/aryamanraj2/mutant-night/actions/workflows/ci.yml/badge.svg)](https://github.com/aryamanraj2/mutant-night/actions/workflows/ci.yml)
+
+**[Project page](https://aryamanraj2.github.io/mutant-night/)** · **[Morning report](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html)** · **[The night's log](runs/night2/night-shift.log)** · **[Pull the plug yourself](#pull-the-plug-yourself)**
+
+The tests of picomatch run 96.5% of the lines in `lib/parse.js`. We planted 2,023 small bugs in that file, one at a time, and 505 got past them. 474 of those 505 are on lines the tests already run, so a coverage report would not have shown them.
 
 Mutant Night is a crew of AI agents that works overnight. It plants small bugs in a codebase, finds the ones the test suite misses, has Tirion write a test that catches each one, and keeps a test only after an independent Auditor and the SonarQube quality gate approve it. The agents only add tests. They never change production code.
+
+[![The morning report: 168 of 505 lights are white, 22 are amber](docs/images/notch-finished.png)](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html)
+
+## Judges, start here
+
+| You score | Open this |
+|---|---|
+| Tirion and SonarQube | [SonarQube stopped us three times](#sonarqube-stopped-us-three-times), the [numbered prompts](docs/prompts/) Tirion built the crew from, and the gate on [`main`](https://sonarcloud.io/project/overview?id=aryamanraj2_mutant-night) |
+| Omega | [The 6-hour log](runs/night2/night-shift.log): 23 kills, 23 lines that say `picked up again`, no test accepted twice. [What each agent does](#how-it-works) |
+| The two together | Tirion writes every test, and a test is merged only after SonarQube passed that exact commit: [168 merged in the 6-hour run](https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged) |
+| Would a team leave it running? | The crew only adds tests and never touches production code. The [report](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html) starts with what went wrong, and we [asked bash](#cross-examining-the-tests) whether the new tests are right |
+| Pull the plug | [Three commands](#pull-the-plug-yourself), no keys and no accounts |
 
 ## Results of the 6-hour run
 
@@ -14,17 +32,45 @@ Mutant Night is a crew of AI agents that works overnight. It plants small bugs i
 | Stuck | 22 (the Hunter judged 20 of them equivalent, 2 were lost to permission stops) |
 | Still open at the deadline | 315: 1 in progress, 314 never started |
 | Insomnia kills | 23, each resumed |
-| Mutation score of `lib/parse.js` | 75.0% before, 83.3% after (1518, then 1686 of 2023 mutants caught) |
+| Mutation score of `lib/parse.js` | 75.0% before, 92.6% after (1518, then 1873 of 2023 mutants caught), [counted again after the night](#counted-again-after-the-night) |
 
 Every accepted test passed the SonarQube quality gate on its own pull request before it was merged. See the [merged pull requests](https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged). In this run SonarQube rejected no test.
 
-The log, its hash chain and the morning report the crew wrote at 06:00 are in [`runs/night2/`](runs/night2/). [`morning-report-lights.html`](runs/night2/morning-report-lights.html) is the new design of that report, made later from the same log. Download it and open it in a browser: it is one file and asks the network for nothing. Check the log with `node bin/verify-log.ts runs/night2/events.jsonl`: 1628 events, head `29f7d4e97c23`. The watchdog pushed the same head to the branch [`runs/2026-12-22-night2`](https://github.com/aryamanraj2/mutant-night/tree/runs/2026-12-22-night2) during the night.
+The log, its hash chain and the morning report the crew wrote at 06:00 are in [`runs/night2/`](runs/night2/). [The new design of that report](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html) was made later from the same log. It is [one file](runs/night2/morning-report-lights.html) and asks the network for nothing. Check the log with `node bin/verify-log.ts runs/night2/events.jsonl`: 1628 events, head `29f7d4e97c23`. The watchdog pushed the same head to the branch [`runs/2026-12-22-night2`](https://github.com/aryamanraj2/mutant-night/tree/runs/2026-12-22-night2) during the night.
+
+**Best catch.** Delete the line that handles `**/*.*`, and `isMatch('index.js', '**/*.*')` turns from `true` to `false`. All 1,998 original tests still pass. The crew's test fails. This one is on a line the old tests never ran, unlike 474 of the 505. Every command and its output: [`best-catch.txt`](runs/night2/best-catch.txt).
+
+## Counted again after the night
+
+The crew counts only the bugs it hunted: 1518 + 168 of 2023, or 83.3%. That is what the morning report says, as "at least". The next day we ran all 2,023 bugs against the new tests.
+
+| The 505 bugs that got past the old tests | Night's result | Caught by the new tests |
+|---|---|---|
+| Caught | 168 | 168 |
+| Need a person | 22 | 0 |
+| Still open | 315 | 187 |
+
+So the 168 tests catch 355 of the 505, and the score is 92.6%. The 22 that need a person still get past every test. The crew did not notice the 187 extra ones, because it does not check its queue again after a merge.
+
+We also ran each of the 168 tests alone, on the clean code and against its own bug: each passes on the first and fails on the second. This turned up a fault in gate 4, which had tested 2 of the 168 against a slightly different bug, because it pasted a swapped `&&` or `||` without brackets. Both tests catch the real bug too, and [the gate is fixed](https://github.com/aryamanraj2/mutant-night/pull/38).
+
+How we counted, and how to repeat it: [`recount.txt`](runs/night2/recount.txt).
+
+## SonarQube stopped us three times
+
+This happened while Tirion built the crew. The gate is the default Sonar way, and we never changed it. Each time Tirion got a prompt with SonarQube's finding, and we merged only when the gate passed.
+
+| PR | What SonarQube found | Failed | Passed |
+|---|---|---|---|
+| [3](https://github.com/aryamanraj2/mutant-night/pull/3) | One bug: the run log sorted its keys without a compare function, and the hash chain depends on that order | `876a6ed` | `f20cb6d` ([prompt](docs/prompts/04b-sonar-sort-fix.md)) |
+| [18](https://github.com/aryamanraj2/mutant-night/pull/18) | One vulnerability: the log anchor found `git` through the `PATH`. Tirion's first fix was not enough, and the gate failed again | `ff58770`, `9d919fa` | `b922a17` ([prompt](docs/prompts/19d-anchor-absolute-git.md)) |
+| [35](https://github.com/aryamanraj2/mutant-night/pull/35) | Five vulnerabilities: the cross-examination took a program and file paths from its command line | `4770c50` | `6bbd689` ([prompt](docs/prompts/39c-no-paths-from-arguments.md)) |
+
+On the fork, SonarQube has rejected none of the crew's tests so far. It is still the last check before every merge.
 
 ## The morning report
 
 505 bugs got past the old tests, so the report is 505 lights, in the order of the file. White means caught, amber needs you, dark is still open. The night plays back in 16 seconds. When the crew dies, the lit ones become outlines, and then they come back as they were. Under it, what went wrong comes first.
-
-![The night of Dec 23: 168 of 505 lights are white, 22 are amber](docs/images/notch-finished.png)
 
 The crew writes `night.json` at the end of every shift, and everything reads that one file, so the numbers cannot differ:
 
@@ -210,6 +256,8 @@ runs/           logs and reports of real runs
 ```
 
 ## Next steps
+
+The crew could test the rest of its queue again after each merge, and skip bugs that a new test already catches. In the 6-hour run that would have shown 187 more bugs as caught.
 
 A Prospector would look for bugs that already exist in the code where mutants survive. It adds something to the cross-examination: it would look for bugs in the original code itself, not only at the answers in the accepted tests. Something other than the code itself would have to judge what it finds. The Prospector is not built.
 

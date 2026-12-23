@@ -18,8 +18,9 @@ function page(over: Parameters<typeof night>[0] = {}): string {
 test("the notch and the lights come first, then the story in order, with one h1", () => {
   const html = page();
   const marks = [
-    'id="notch"', '<section class="night"', "Your tests pass.<br>These bugs got through anyway.", "We planted 40 small bugs.",
-    "Take one bug.", "Who does what.", "Pull the plug.", "06:00. Good morning.", "Then we counted again.", "Judges, start here.</h2>",
+    'id="notch"', '<section class="night"', "this comes out of the real notch", "Your tests pass.<br>These bugs got through anyway.",
+    "Judges, start here.</h2>", "What you are here to find out", "We planted 40 small bugs.",
+    "Take one bug.", "Who does what.", "Pull the plug.", "06:00. Good morning.", "Then we counted again.",
     "Built for the Night Shift hackathon by WeMakeDevs, Sonar and Future AGI.",
   ];
   const places = marks.map((m) => html.indexOf(m));
@@ -46,7 +47,7 @@ test("the numbers come from the night and the recount", () => {
     "We planted 40 small bugs.", "The old tests noticed 26.", "14 got past them.", "12 of those sit in tested code.", "The night caught 4.",
     "2 more need a person. The other 8 were still open at 06:00", "killed the whole crew 2 times", "ran all 40 against the new tests",
     "The score is 80.0% now. Before the night it was 65.0%.", '<span id="recount-count">6</span> of 14 caught', "2 need a person", "6 are still open",
-    "4 pull requests merged that night",
+    "4 pull requests merged that night", "2 are waiting for a person", "ran all 40 bugs again, and the new tests catch 6 of the 14",
   ]) {
     assert.ok(html.includes(text), text);
   }
@@ -107,7 +108,7 @@ test("the five roles and the judges' links are all there", () => {
   for (const role of ["Saboteur", "Hunter", "Auditor", "Coach", "Insomnia"]) {
     assert.ok(html.includes(`<dt>${role}</dt>`), role);
   }
-  for (const end of ["blob/main/runs/night2/night-shift.log", "2026-12-22T18%3A30%3A00Z..2026-12-23T00%3A31%3A00Z", "#sonarqube-stopped-us-three-times", "#cross-examining-the-tests", "#how-it-works", "#run-it", "morning-report-lights.html"]) {
+  for (const end of ["blob/main/runs/night2/night-shift.log", "2026-12-22T18%3A30%3A00Z..2026-12-23T00%3A31%3A00Z", "#sonarqube-stopped-us-three-times", "#sonarqube-rejects-a-test-a-drill", "#ai-tools-used", "#report-and-verify", "#cross-examining-the-tests", "#how-it-works", "#run-it", "morning-report-lights.html"]) {
     assert.ok(html.includes(`${end}"`), end);
   }
 });
@@ -120,6 +121,29 @@ test("every link inside the page and every file it loads exists", () => {
   const files = [...html.matchAll(/(?:src|poster|href)="((?:docs|runs)\/[^"#]+)"/g)].map((m) => m[1]);
   assert.ok(files.length >= 5);
   files.forEach((file) => assert.ok(existsSync(new URL(file, ROOT)), file));
+});
+
+test("every link into the README lands on one of its headings", () => {
+  const readme = readFileSync(new URL("README.md", ROOT), "utf8");
+  const headings = [...readme.matchAll(/^#+ (.+)$/gm)].map(([, h]) => h.toLowerCase().replace(/[^\w\s-]/g, "").trim().replace(/\s/g, "-"));
+  const wanted = [...page().matchAll(/github\.com\/aryamanraj2\/mutant-night#([^"]+)"/g)].map(([, id]) => id);
+  assert.ok(wanted.length >= 6);
+  wanted.forEach((id) => assert.ok(headings.includes(id), `#${id}`));
+});
+
+test("the guide has four steps, and every question has an answer and a proof", () => {
+  const guide = page().split('id="judges"')[1].split("</section>")[0];
+  assert.equal(guide.match(/<li><div class="picture"/g)?.length, 4);
+  const questions = guide.split('<ul class="judges">')[1].split("<li>").slice(1);
+  assert.equal(questions.length, 7);
+  questions.forEach((q) => assert.match(q, /<h3>.+\?<\/h3><div><p>.+<\/p><nav aria-label=".+"><a href=/));
+});
+
+test("drawings are hidden from screen readers and their words are not", () => {
+  const html = page();
+  const pens = html.match(/<svg class="pen[^>]*>/g) ?? [];
+  assert.ok(pens.length >= 8 && pens.every((p) => p.includes('aria-hidden="true"')));
+  assert.ok(html.includes("out of the Dynamic Island.") && html.includes("Every dot is a bug we planted"));
 });
 
 test("nothing loads from another host", () => {

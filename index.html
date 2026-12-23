@@ -58,9 +58,9 @@
 @media (prefers-contrast:more){.open{fill:#6e6e75}}
 @media print{.track,#replay{display:none}}
 
-:root{color-scheme:dark;--night:#17181b;--text:#f3f4f6;--quiet:#a0a6af;--line:#2d3035;--soft:#24262a;--open:linear(0,0.058,0.191,0.351,0.509,0.649,0.764,0.853,0.918,0.962,0.991,1.008,1.017,1.02,1.019,1.017,1.014,1.011,1.008,1.005,1.003,1.002,1.001,1,1,1,1,1,1,1,1,1,1);--ease:cubic-bezier(.23,1,.32,1)}
+:root{color-scheme:dark;--night:#17181b;--text:#f3f4f6;--quiet:#a0a6af;--line:#2d3035;--soft:#24262a;--open:linear(0,0.058,0.191,0.351,0.509,0.649,0.764,0.853,0.918,0.962,0.991,1.008,1.017,1.02,1.019,1.017,1.014,1.011,1.008,1.005,1.003,1.002,1.001,1,1,1,1,1,1,1,1,1,1);--warm:#ffc470;--ease:cubic-bezier(.23,1,.32,1)}
 *{box-sizing:border-box}
-html{-webkit-text-size-adjust:100%;scroll-behavior:smooth;scroll-padding-top:72px}
+html{-webkit-text-size-adjust:100%;scroll-padding-top:72px}
 body{margin:0;overflow-x:clip;background:var(--night);color:var(--text);font:19px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI Variable Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;-webkit-font-smoothing:antialiased}
 main h2{margin:0;font-family:-apple-system,BlinkMacSystemFont,"Segoe UI Variable Display","Segoe UI",Roboto,Helvetica,Arial,sans-serif;font-size:clamp(2.3rem,5.6vw,4.6rem);line-height:1.04;font-weight:680;letter-spacing:-.034em;text-wrap:balance}
 main h3{margin:0;font-size:1.3rem;line-height:1.25;font-weight:650;letter-spacing:-.015em}
@@ -71,7 +71,7 @@ main :is(a,button,pre):focus-visible,.menu a:focus-visible,#notch:focus-visible{
 .wide{max-width:1080px;margin:0 auto;padding:0 40px}
 .lead{max-width:37em;margin-top:22px!important;font-size:clamp(1.1rem,1.7vw,1.35rem);line-height:1.48;color:var(--quiet)}
 
-.menu{position:fixed;z-index:5;inset:0 0 auto;display:flex;gap:22px;height:32px;padding:0 20px;background:var(--night);font-size:13px;line-height:32px;font-weight:500;transition:background-color .35s,color .35s}
+.menu{position:fixed;z-index:5;inset:0 0 auto;display:flex;gap:22px;height:32px;padding:0 20px;background:var(--night);font-size:13px;line-height:32px;font-weight:500;transition:background-color .2s,color .2s}
 .menu:focus-within{z-index:8}
 .menu div{display:flex;gap:22px}.menu .right{margin-left:auto}
 .menu a{text-decoration:none}
@@ -79,10 +79,10 @@ main :is(a,button,pre):focus-visible,.menu a:focus-visible,#notch:focus-visible{
 #bar-clock{min-width:2.8em;text-align:right;font-variant-numeric:tabular-nums}
 .day .menu{background:#f4f5f7;color:#16181c}
 
-.menu a{transition:opacity .25s}
+.menu a{transition:opacity .16s}
 @media (max-width:1560px){.live:not(.small) .menu:not(:focus-within) .tuck{opacity:0;pointer-events:none}}
 body .night{z-index:6;max-width:880px}
-#notch{position:fixed;z-index:7;top:0;left:50%;width:185px;height:32px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;background:#000;border-radius:0 0 11px 11px;color:#fff;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;text-decoration:none;transform:translateX(-50%);transition:width .42s var(--ease)}
+#notch{position:fixed;z-index:7;top:0;left:50%;width:185px;height:32px;padding:0 12px;display:flex;align-items:center;justify-content:space-between;background:#000;border-radius:0 0 11px 11px;color:#fff;font-size:13px;font-weight:600;font-variant-numeric:tabular-nums;text-decoration:none;transform:translateX(-50%);transition:width .28s var(--ease)}
 #notch::before,#notch::after{content:"";position:absolute;top:0;width:7px;height:7px;background:radial-gradient(circle at 0 100%,transparent 6.5px,#000 7px)}
 #notch::before{right:100%}#notch::after{left:100%;transform:scaleX(-1)}
 #ear{display:flex;gap:4px}
@@ -90,10 +90,34 @@ body .night{z-index:6;max-width:880px}
 #ear .caught{color:#fff}#ear .needs-you{color:#ffab2e}#ear .open{color:#303034}
 #notch.down #ear i{background:transparent}
 #ear,#count{opacity:0;transition:opacity .15s}
-.small #notch{width:321px;transition:width 1s var(--open)}
-.small #ear,.small #count{opacity:1;transition:opacity .25s .22s}
+.small #notch{width:321px;transition:width .7s var(--open)}
+.small #ear,.small #count{opacity:1;transition:opacity .16s .1s}
 
-.hero{padding:76px 40px 150px;text-align:center}
+.hand{color:var(--warm);font-family:"Bradley Hand","Noteworthy","Segoe Print","Comic Sans MS",cursive;font-weight:700;font-size:1.32rem;line-height:1.22;text-wrap:balance}
+.pen{display:block;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.pen path{stroke-dasharray:1;stroke-dashoffset:1;animation:draw .55s calc(1.7s + var(--i)*.38s) var(--ease) forwards}
+.pen .ink{fill:currentColor;stroke:none;opacity:0;animation:show .2s 2.5s forwards}
+@keyframes draw{to{stroke-dashoffset:0}}
+@keyframes show{to{opacity:1}}
+.notch-note{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:330px;margin:20px auto 0;text-align:center}
+.notch-note .loop{transform:rotate(-52deg) scale(.8)}
+.notch-note p{display:flex;flex-direction:column;gap:6px;margin:0}
+.notch-note div{display:flex;align-items:flex-end;gap:16px;margin-top:8px}
+.hand:is(aside) p{opacity:0;animation:show .3s 1.6s forwards}
+.dots-note{display:none}.dots-note p{margin:0}
+@media (min-width:641px) and (max-width:1359px){
+.notch-note{flex-direction:row;justify-content:center;gap:22px;max-width:none;margin-top:14px;text-align:left}
+.notch-note .loop{width:84px;height:62px;transform:rotate(-40deg)}
+.notch-note div{margin-top:0}.hero{padding-top:44px}
+}
+@media (min-width:1360px){
+.notch-note,.dots-note{position:absolute;z-index:1;display:flex;width:216px;margin:0}
+.notch-note{top:52px;right:calc(50% + 448px);align-items:flex-start;text-align:left}
+.notch-note .loop{transform:none;align-self:flex-end}
+.dots-note{top:236px;left:calc(50% + 452px);flex-direction:column;gap:4px}
+}
+
+.hero{padding:76px 40px 110px;text-align:center}
 .hero .lead{margin-inline:auto}
 .actions{display:flex;flex-wrap:wrap;gap:12px;margin-top:34px}
 .hero .actions{justify-content:center}
@@ -106,18 +130,33 @@ body .night{z-index:6;max-width:880px}
 .step{max-width:1000px;margin:0 auto;padding:44px 40px;text-align:center}
 .step .lead{margin-inline:auto}
 .step h2{font-size:clamp(2rem,4.8vw,3.9rem)}
-.stage.live{height:760vh}
+.stage.live{height:480vh}
 .stage.live .pin{position:sticky;top:0;height:100vh;height:100svh;overflow:hidden}
 .stage.live canvas{position:absolute;inset:0;display:block;width:100%;height:100%}
 .stage.live .step{position:absolute;top:65%;left:0;right:0;padding-block:0;will-change:opacity,transform}
 
-.crew{padding-top:120px;padding-bottom:120px}
+.guide{padding-top:60px;padding-bottom:110px}
+.how{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:0;margin:52px -40px 0;padding:40px 12px 34px;border-radius:34px;background:#000;list-style:none}
+.how li{padding:0 28px}
+.how li+li{border-left:1px solid #26282c}
+.how p{margin-top:8px;color:#b4b9c1;font-size:1rem;line-height:1.42}
+.how .hand{display:flex;gap:8px;align-items:flex-end;margin-top:16px;color:var(--warm);font-size:1.12rem;line-height:1.15}
+.how .pen{flex:none;width:24px;height:30px}.how .pen path{animation-delay:0s;animation:none;stroke-dashoffset:0}
+.picture{display:flex;align-items:center;height:76px;margin-bottom:22px;font-size:1.36rem;font-weight:600;white-space:nowrap}
+.picture code{font-size:inherit;line-height:1.35;overflow-wrap:normal}
+.picture s{color:#6b7079}.picture b{color:var(--warm);font-weight:700}
+.how li:first-child .picture{font-size:1.7rem}.how li:nth-child(3) .picture{font-size:1.02rem}
+.row{display:flex;gap:9px}
+.row i{width:17px;height:17px;border-radius:50%;background:#303034}
+.row .on{background:#fff}.row .new{background:var(--warm);box-shadow:0 0 0 5px rgb(255 196 112/.22)}
+.ask{margin-top:84px!important;font-size:clamp(1.5rem,2.6vw,2.1rem)!important;letter-spacing:-.025em!important}
+.crew{padding-top:100px;padding-bottom:100px}
 .crew dl{margin:56px 0 0}
 .crew dl div{display:grid;grid-template-columns:minmax(0,14rem) minmax(0,1fr);gap:24px;align-items:baseline;padding:22px 0;border-top:1px solid var(--line)}
 .crew dt{font-size:1.65rem;font-weight:650;letter-spacing:-.02em}
 .crew dd{margin:0;color:var(--quiet)}
 
-.plug{padding-top:120px;padding-bottom:170px}
+.plug{padding-top:100px;padding-bottom:130px}
 .live .plug canvas{display:block;width:calc(100% + 48px);height:auto;aspect-ratio:46/11.6;margin:34px -24px 20px}
 .plug .actions{align-items:center;gap:22px}
 body:not(.live) :is(#kill,#copy,#films,.js){display:none}
@@ -147,13 +186,15 @@ body:not(.live) :is(#kill,#copy,#films,.js){display:none}
 .plate p{margin-top:26px;font-size:clamp(1.5rem,3.6vw,2.5rem);line-height:1.15;font-weight:650;letter-spacing:-.022em;font-variant-numeric:tabular-nums}
 .left{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:40px;margin:46px 0 0;padding:0;list-style:none}
 .left p{margin-top:8px;color:var(--quiet);font-size:1rem}
-.judges{margin:52px 0 0;padding:0;list-style:none}
-.judges li{display:grid;grid-template-columns:minmax(0,17rem) minmax(0,1fr);gap:8px 40px;padding:28px 0;border-top:1px solid var(--line)}
+.judges{margin:26px 0 0;padding:0;list-style:none}
+.judges li{display:grid;grid-template-columns:minmax(0,19rem) minmax(0,1fr);gap:8px 40px;padding:24px 0;border-top:1px solid var(--line)}
 .judges li:last-child{border-bottom:1px solid var(--line)}
+.judges p{color:var(--quiet)}
 .judges nav{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:12px;font-weight:600;font-size:1rem}
 footer.wide{padding-top:72px;color:var(--quiet);font-size:.9rem}
 footer p{max-width:46em!important}
 
+@media (max-width:1000px){.how{grid-template-columns:repeat(2,minmax(0,1fr));gap:40px 0}.how li:nth-child(3){border-left:0}}
 @media (max-width:900px){.menu .more{display:none}.left{grid-template-columns:minmax(0,1fr);gap:26px}.mac{width:100%}.phone{position:static;width:min(270px,64%);margin:44px auto 0;padding:7px;border-radius:42px}.phone video{border-radius:35px}.crew dl div,.judges li{grid-template-columns:minmax(0,1fr);gap:6px}}
 @media (max-width:640px){
 body{font-size:17px}.wide,.devices{padding-inline:20px}
@@ -168,9 +209,10 @@ body{font-size:17px}.wide,.devices{padding-inline:20px}
 .hero{padding:44px 20px 90px}.step{padding-inline:20px}
 .stage.live .step{top:61%}
 .live .plug canvas,.live .plate canvas{aspect-ratio:1/1}
+.guide{padding-top:30px;padding-bottom:70px}.how{grid-template-columns:minmax(0,1fr);gap:26px;margin:36px 0 0;padding:28px 0;border-radius:28px}.how li{padding:0 24px}.how li+li{border-left:0;border-top:1px solid #26282c;padding-top:26px}.picture{height:auto;min-height:44px;margin-bottom:12px}.ask{margin-top:60px!important}.notch-note{padding:0 20px}
 .crew,.plug{padding-block:80px}.morning{padding-top:84px}.block{padding-top:100px}.plate{padding:22px;border-radius:28px}
 }
-@media (prefers-reduced-motion:reduce){html{scroll-behavior:auto}#notch,.small #notch{transition:none}.button:active{transform:none}}
+@media (prefers-reduced-motion:reduce){.pen path{animation:none!important;stroke-dashoffset:0!important}.pen .ink,.hand p{animation:none!important;opacity:1!important}#notch,.small #notch{transition:none}.button:active{transform:none}}
 @media print{.menu,#notch,.stage canvas{display:none!important}}
 </style>
 </head><body>
@@ -738,12 +780,47 @@ body{font-size:17px}.wide,.devices{padding-inline:20px}
 </div>
 <div class="readout" id="readout"><p>Each light is a small bug planted in <code>lib/parse.js</code> that the old tests did not notice, in file order. White is caught, amber needs you, dark is still open. Pick one.</p></div>
 </section>
+<aside class="hand notch-note" aria-label="About the notch">
+<svg class="pen loop" viewBox="0 0 124 92" width="124" height="92" aria-hidden="true"><path pathLength="1" style="--i:0" d="M14 86C6 52 26 20 56 28C80 35 68 64 50 54C32 42 62 8 110 15"/><path pathLength="1" style="--i:1" d="M95 4L111 15L98 29"/></svg>
+<p><span>On your Mac, this comes out of the real notch.</span> <span>On your iPhone, out of the Dynamic Island.</span></p>
+<div><svg class="pen mac-pen" viewBox="0 0 111 70" width="111" height="70" aria-hidden="true"><path pathLength="1" style="--i:0" d="M17 54C16 38 16 22 17 8Q17 5 21 5L90 4Q94 4 94 8C95 22 95 38 94 53"/><path pathLength="1" style="--i:1" d="M5 55L106 54Q104 65 97 65L14 66Q7 65 5 55Z"/><path class="ink" d="M42 4L69 4L68 11Q68 14 64 14L47 14Q43 14 43 11Z"/><g class="ink"><circle cx="47" cy="23" r="2.6"/><circle cx="56" cy="27" r="3"/><circle cx="65" cy="22" r="2.6"/><circle cx="41" cy="33" r="3"/><circle cx="51" cy="38" r="3"/><circle cx="62" cy="36" r="3"/><circle cx="71" cy="32" r="3"/></g></svg><svg class="pen phone-pen" viewBox="0 0 45 71" width="45" height="71" aria-hidden="true"><path pathLength="1" style="--i:0" d="M11 4Q5 5 5 11L4 60Q4 67 11 67L33 67Q40 67 40 60L40 11Q40 4 33 4Z"/><path class="ink" d="M17 10H28Q31 10 31 13T28 16H17Q14 16 14 13T17 10Z"/><g class="ink"><circle cx="17" cy="25" r="2.4"/><circle cx="25" cy="28" r="2.6"/><circle cx="31" cy="24" r="2.2"/><circle cx="14" cy="35" r="2.6"/><circle cx="22" cy="38" r="2.6"/><circle cx="31" cy="35" r="2.6"/></g></svg></div>
+</aside>
+<aside class="hand dots-note" aria-label="About the lights">
+<svg class="pen sweep" viewBox="0 0 124 70" width="124" height="70" aria-hidden="true"><path pathLength="1" style="--i:0" d="M112 12C104 42 70 58 13 48"/><path pathLength="1" style="--i:1" d="M28 35L12 48L30 60"/></svg>
+<p>Every dot is a bug we planted and the old tests missed. Pick one.</p>
+</aside>
 <main>
 <section class="hero">
 <h2>Your tests pass.<br>These bugs got through anyway.</h2>
 <p class="lead">Mutant Night is a crew of AI agents that works while you sleep. It plants small bugs in your code, finds the ones your tests miss, and has Tirion write a test that catches each one. Nothing is merged until SonarQube passes it.</p>
-<div class="actions"><a class="button fill" href="runs/night2/morning-report-lights.html">Read the morning report</a><a class="button" href="#judges">Judges, start here</a></div>
+<div class="actions"><a class="button fill" href="#judges">Judges, start here</a><a class="button" href="runs/night2/morning-report-lights.html">Read the morning report</a></div>
 </section>
+<section class="wide guide" id="judges"><h2>Judges, start here.</h2>
+<p class="lead">The whole project in one minute. This is what happens to each bug, all night, with nobody at the keyboard.</p>
+<ol class="how">
+<li><div class="picture" aria-hidden="true"><code>a <s>&amp;&amp;</s> <b>||</b> b</code></div><h3>Plant a bug.</h3><p>The crew changes one small thing in your code.</p><p class="hand"><svg class="pen tick" viewBox="0 0 32 40" width="32" height="40" aria-hidden="true"><path pathLength="1" style="--i:0" d="M10 34C8 22 12 12 22 6"/><path pathLength="1" style="--i:1" d="M11 8L23 5L25 17"/></svg>just like a tired person would</p></li>
+<li><div class="picture" aria-hidden="true"><code>1998 passing</code></div><h3>Run the old tests.</h3><p>If they still pass, nobody would have noticed.</p><p class="hand"><svg class="pen tick" viewBox="0 0 32 40" width="32" height="40" aria-hidden="true"><path pathLength="1" style="--i:0" d="M10 34C8 22 12 12 22 6"/><path pathLength="1" style="--i:1" d="M11 8L23 5L25 17"/></svg>all green, and the bug is in</p></li>
+<li><div class="picture" aria-hidden="true"><code>bug in: <b>fails</b><br>bug out: passes</code></div><h3>Tirion writes a test.</h3><p>It must fail with the bug and pass without it.</p><p class="hand"><svg class="pen tick" viewBox="0 0 32 40" width="32" height="40" aria-hidden="true"><path pathLength="1" style="--i:0" d="M10 34C8 22 12 12 22 6"/><path pathLength="1" style="--i:1" d="M11 8L23 5L25 17"/></svg>one bug, one test</p></li>
+<li><div class="picture" aria-hidden="true"><span class="row"><i class="on"></i><i class="off"></i><i class="on"></i><i class="on"></i><i class="new"></i><i class="off"></i><i class="on"></i></span></div><h3>SonarQube decides.</h3><p>Only if it passes is the test merged. A light turns on.</p><p class="hand"><svg class="pen tick" viewBox="0 0 32 40" width="32" height="40" aria-hidden="true"><path pathLength="1" style="--i:0" d="M10 34C8 22 12 12 22 6"/><path pathLength="1" style="--i:1" d="M11 8L23 5L25 17"/></svg>the same rules every time</p></li>
+</ol>
+<h3 class="ask">What you are here to find out</h3>
+<ul class="judges">
+<li><h3>Is Tirion the main tool?</h3><div><p>Yes. Tirion built the crew from numbered prompts. At night the crew runs Tirion again, and it writes every test the crew keeps.</p><nav aria-label="Is Tirion the main tool?"><a href="https://github.com/aryamanraj2/mutant-night/tree/main/docs/prompts">The prompts</a>
+<a href="https://github.com/aryamanraj2/mutant-night#ai-tools-used">Every AI tool we used</a></nav></div></li>
+<li><h3>Does SonarQube really stop anything?</h3><div><p>It stopped three of our own pull requests with seven findings, and Tirion fixed them all. Later, in a drill, we planted a bad test. SonarQube rejected it, and Tirion wrote a better one.</p><nav aria-label="Does SonarQube really stop anything?"><a href="https://github.com/aryamanraj2/mutant-night#sonarqube-stopped-us-three-times">The three times</a>
+<a href="https://github.com/aryamanraj2/mutant-night#sonarqube-rejects-a-test-a-drill">The drill</a>
+<a href="https://sonarcloud.io/project/overview?id=aryamanraj2_mutant-night">Our SonarQube project</a></nav></div></li>
+<li><h3>What does Omega do?</h3><div><p>It passes the work from agent to agent and saves every step. A script killed the crew 23 times that night. It came back every time, and no test was accepted twice.</p><nav aria-label="What does Omega do?"><a href="#plug">Kill it yourself</a>
+<a href="https://github.com/aryamanraj2/mutant-night/blob/main/runs/night2/night-shift.log">The night&#39;s log</a>
+<a href="https://github.com/aryamanraj2/mutant-night#how-it-works">How the crew works</a></nav></div></li>
+<li><h3>How do they work together?</h3><div><p>Tirion writes, SonarQube decides. Each test gets its own pull request, and it is merged only after SonarQube passed that exact commit.</p><nav aria-label="How do they work together?"><a href="https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged+merged%3A2026-12-22T18%3A30%3A00Z..2026-12-23T00%3A31%3A00Z">168 pull requests merged that night</a></nav></div></li>
+<li><h3>Would a team leave it running?</h3><div><p>It only adds tests and never touches production code. When it cannot catch a bug it asks: 22 are waiting for a person.</p><nav aria-label="Would a team leave it running?"><a href="https://github.com/aryamanraj2/mutant-night#run-it">Run it on your code</a>
+<a href="https://github.com/aryamanraj2/mutant-night#cross-examining-the-tests">Are the new tests right? We asked bash</a></nav></div></li>
+<li><h3>Can you trust the numbers?</h3><div><p>Every line of the log is chained to the one before, so a change shows. The next day we ran all 2,023 bugs again, and the new tests catch 355 of the 505.</p><nav aria-label="Can you trust the numbers?"><a href="https://github.com/aryamanraj2/mutant-night#report-and-verify">Check the log</a>
+<a href="#recount">The second count</a></nav></div></li>
+<li><h3>And the morning report?</h3><div><p>It opens by itself when you come back to your Mac, and it starts with what went wrong.</p><nav aria-label="And the morning report?"><a href="runs/night2/morning-report-lights.html">Read it</a>
+<a href="#morning">See it on the Mac and the iPhone</a></nav></div></li>
+</ul></section>
 <div class="stage" id="stage"><div class="pin"><canvas id="stage-canvas" aria-hidden="true"></canvas>
 <section class="step"><h2>We planted 2,023 small bugs.</h2><p class="lead">One at a time, in <code>lib/parse.js</code>. Each dot is one of them, in the order of the file.</p></section>
 <section class="step"><h2>The old tests noticed 1,518.</h2><p class="lead">505 got past them.</p></section>
@@ -790,20 +867,6 @@ FAKE_STEP_MS=1000 WATCHDOG_RESTART_MS=5000 node bin/watchdog.ts --seed-fake 20</
 <li><h3>22 need a person</h3><p>No test of the night catches them. The Hunter thinks no test can catch 20 of them. Please check.</p></li>
 <li><h3>128 are still open</h3><p>Six hours were not enough. The crew goes on where it stopped.</p></li>
 <li><h3>2 were checked wrongly</h3><p>Check 4 used a slightly different bug for them. Both tests catch the right one too, and <a href="https://github.com/aryamanraj2/mutant-night/pull/38">the check is fixed</a>.</p></li>
-</ul></section>
-<section class="wide block" id="judges"><h2>Judges, start here.</h2>
-<ul class="judges">
-<li><h3>Tirion and SonarQube</h3><div><p>Tirion built the crew from numbered prompts. SonarQube stopped three of its pull requests with seven findings, and Tirion fixed them all.</p><nav aria-label="Tirion and SonarQube"><a href="https://github.com/aryamanraj2/mutant-night#sonarqube-stopped-us-three-times">Where SonarQube stopped us</a>
-<a href="https://github.com/aryamanraj2/mutant-night/tree/main/docs/prompts">The prompts</a>
-<a href="https://sonarcloud.io/project/overview?id=aryamanraj2_mutant-night">SonarQube project</a></nav></div></li>
-<li><h3>Omega</h3><div><p>Six hours without a person. 23 kills. It came back every time, and no test was accepted twice.</p><nav aria-label="Omega"><a href="https://github.com/aryamanraj2/mutant-night/blob/main/runs/night2/night-shift.log">The night&#39;s log</a>
-<a href="https://github.com/aryamanraj2/mutant-night#how-it-works">How the crew works</a></nav></div></li>
-<li><h3>The two together</h3><div><p>Tirion writes every test the crew keeps. Each one is merged only after SonarQube passed that exact commit.</p><nav aria-label="The two together"><a href="https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged+merged%3A2026-12-22T18%3A30%3A00Z..2026-12-23T00%3A31%3A00Z">168 pull requests merged that night</a></nav></div></li>
-<li><h3>Would a team leave it running?</h3><div><p>It only adds tests and never touches production code. The report starts with what went wrong.</p><nav aria-label="Would a team leave it running?"><a href="runs/night2/morning-report-lights.html">Morning report</a>
-<a href="https://github.com/aryamanraj2/mutant-night#cross-examining-the-tests">Are the new tests right? We asked bash</a>
-<a href="https://github.com/aryamanraj2/mutant-night#run-it">Run it on your code</a></nav></div></li>
-<li><h3>Pull the plug</h3><div><p>Three commands. No keys, no accounts.</p><nav aria-label="Pull the plug"><a href="#plug">Try it</a>
-<a href="https://github.com/aryamanraj2/mutant-night">Code on GitHub</a></nav></div></li>
 </ul></section>
 <footer class="wide"><p>Built for the Night Shift hackathon by WeMakeDevs, Sonar and Future AGI. Tirion built the crew, writes its tests and made the first version of this page. Claude Code designed this one, the report and the two apps.</p></footer>
 </div>
@@ -1941,13 +2004,21 @@ function startNotch(el      , night       )        {
   const dots = Array.from(el("ear").children);
   const count = el("count");
   const clock = el("bar-clock");
+  const caughtAt = night.lights.filter((l) => l.outcome === "caught" && l.at !== null).map((l) => Date.parse(l.at          ));
+  let shown = "";
   return {
     paint: (clockMs, dead) => {
+      // The page asks on every scroll, and mostly nothing has changed.
+      const now = `${clockMs} ${dead === null ? "" : Math.floor(dead)}`;
+      if (now === shown) {
+        return;
+      }
+      shown = now;
       const newest = newestAt(night.lights, clockMs, NOTCH_LIGHTS);
       dots.forEach((dot, i) => {
         dot.setAttribute("class", newest[i]?.outcome ?? "open");
       });
-      const caught = night.lights.filter((l) => l.outcome === "caught" && l.at !== null && Date.parse(l.at) <= clockMs).length;
+      const caught = caughtAt.filter((at) => at <= clockMs).length;
       count.textContent = dead === null ? String(caught) : `0:${String(Math.floor(dead)).padStart(2, "0")}`;
       ears.classList.toggle("down", dead !== null);
       clock.textContent = clockText(clockMs, night.timeZone);
@@ -1977,7 +2048,7 @@ function startStage(win        , el      , story       )       {
   };
   const wake = ticker(win, (seconds) => {
     const to = target();
-    at += (to - at) * (1 - Math.exp(-seconds * 11));
+    at += (to - at) * (1 - Math.exp(-seconds * 22));
     const moving = Math.abs(to - at) > 0.0005;
     at = moving ? at : to;
     paint();
@@ -2112,7 +2183,7 @@ function startSite(doc          , win        )       {
     body.classList.toggle("small", el("night").getBoundingClientRect().bottom < 40);
     body.classList.toggle("day", el("morning").getBoundingClientRect().top < 20);
     const plug = el("plug").getBoundingClientRect();
-    plugged = plug.top < win.innerHeight * 0.6 && plug.bottom > 0;
+    plugged = plug.top < win.innerHeight * 0.6 && plug.bottom > win.innerHeight * 0.4;
     if (plugged) {
       showPlug();
     } else {

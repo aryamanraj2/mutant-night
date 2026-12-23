@@ -3,37 +3,16 @@ import { escapeHtml } from "../report/escape.ts";
 import type { Light, Night } from "../report/night.ts";
 import { clockText } from "../report/lights.ts";
 import { browserSource, inlineJson, PANEL_CSS, panelScript, renderPanel } from "../report/panel.ts";
+import { crashNote, judges, link, n, notes, REPORT, REPO_URL } from "./guide.ts";
 import type { Recount } from "./site-client.ts";
 import { SITE_CSS } from "./style.ts";
 
 const SITE_URL = "https://aryamanraj2.github.io/mutant-night/";
-const REPO_URL = "https://github.com/aryamanraj2/mutant-night";
-const SONAR_URL = "https://sonarcloud.io/project/overview?id=aryamanraj2_mutant-night";
-const MERGED_URL = "https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged+merged%3A2026-12-22T18%3A30%3A00Z..2026-12-23T00%3A31%3A00Z";
-const REPORT = "runs/night2/morning-report-lights.html";
 const DESCRIPTION =
   "Mutant Night is a crew of AI agents that works while you sleep. It plants small bugs in your code, finds the ones your tests miss, and has Tirion write a test that catches each one.";
 
-function n(value: number): string {
-  return value.toLocaleString("en-GB");
-}
-
-function link(label: string, href: string): string {
-  return `<a href="${escapeHtml(href)}">${escapeHtml(label)}</a>`;
-}
-
 function button(label: string, href: string, fill = false): string {
   return `<a class="button${fill ? " fill" : ""}" href="${escapeHtml(href)}">${label}</a>`;
-}
-
-/** Only says what the night proves: every crash has a way back, and no test was accepted twice. */
-function crashNote(night: Night): string {
-  const back = night.crashes.length > 0 && night.crashes.every((c) => c.backAt !== null);
-  const once = night.acceptedTwice === 0;
-  if (back) {
-    return once ? "It came back every time, and no test was accepted twice." : "It came back every time.";
-  }
-  return once ? "No test was accepted twice." : "";
 }
 
 /** The menu bar of the Mac this page pretends to be, with the app running in its notch. */
@@ -57,7 +36,7 @@ function hero(): string {
     '<section class="hero">',
     "<h2>Your tests pass.<br>These bugs got through anyway.</h2>",
     '<p class="lead">Mutant Night is a crew of AI agents that works while you sleep. It plants small bugs in your code, finds the ones your tests miss, and has Tirion write a test that catches each one. Nothing is merged until SonarQube passes it.</p>',
-    `<div class="actions">${button("Read the morning report", REPORT, true)}${button("Judges, start here", "#judges")}</div>`,
+    `<div class="actions">${button("Judges, start here", "#judges", true)}${button("Read the morning report", REPORT)}</div>`,
     "</section>",
   ].join("\n");
 }
@@ -171,36 +150,6 @@ function counted(night: Night, recount: Recount): string {
   ].join("\n");
 }
 
-function judges(night: Night): string {
-  const rows: Array<[string, string, Array<[string, string]>]> = [
-    [
-      "Tirion and SonarQube",
-      "Tirion built the crew from numbered prompts. SonarQube stopped three of its pull requests with seven findings, and Tirion fixed them all.",
-      [["Where SonarQube stopped us", `${REPO_URL}#sonarqube-stopped-us-three-times`], ["The prompts", `${REPO_URL}/tree/main/docs/prompts`], ["SonarQube project", SONAR_URL]],
-    ],
-    [
-      "Omega",
-      `Six hours without a person. ${n(night.crashes.length)} kills. ${crashNote(night)}`,
-      [["The night's log", `${REPO_URL}/blob/main/runs/night2/night-shift.log`], ["How the crew works", `${REPO_URL}#how-it-works`]],
-    ],
-    [
-      "The two together",
-      "Tirion writes every test the crew keeps. Each one is merged only after SonarQube passed that exact commit.",
-      [[`${n(night.counts.caught)} pull requests merged that night`, MERGED_URL]],
-    ],
-    [
-      "Would a team leave it running?",
-      "It only adds tests and never touches production code. The report starts with what went wrong.",
-      [["Morning report", REPORT], ["Are the new tests right? We asked bash", `${REPO_URL}#cross-examining-the-tests`], ["Run it on your code", `${REPO_URL}#run-it`]],
-    ],
-    ["Pull the plug", "Three commands. No keys, no accounts.", [["Try it", "#plug"], ["Code on GitHub", REPO_URL]]],
-  ];
-  const items = rows.map(
-    ([name, text, links]) => `<li><h3>${name}</h3><div><p>${text}</p><nav aria-label="${name}">${links.map(([l, h]) => link(l, h)).join("\n")}</nav></div></li>`,
-  );
-  return `<section class="wide block" id="judges"><h2>Judges, start here.</h2>\n<ul class="judges">\n${items.join("\n")}\n</ul></section>`;
-}
-
 function head(): string {
   const description = escapeHtml(DESCRIPTION);
   return [
@@ -230,15 +179,16 @@ export function renderSite(night: Night, recount: Recount): string {
     `<html lang="en"><head>\n${head()}\n</head><body>`,
     menu(),
     renderPanel(night),
+    notes(),
     "<main>",
     hero(),
+    judges(night, recount),
     stage(night, recount),
     crew(),
     plug(night),
     '<div class="morning" id="morning">',
     morning(night),
     counted(night, recount),
-    judges(night),
     '<footer class="wide"><p>Built for the Night Shift hackathon by WeMakeDevs, Sonar and Future AGI. Tirion built the crew, writes its tests and made the first version of this page. Claude Code designed this one, the report and the two apps.</p></footer>',
     "</div>",
     "</main>",

@@ -247,6 +247,102 @@ test("verifyEvents accepts a full log and reports the head", () => {
   });
 });
 
+/** Writes a log of these messages, lets `damage` change its files, reopens it and returns both texts. */
+function reopened(
+  messages: string[],
+  damage: (humanFile: string, eventsFile: string) => void,
+): { complete: Buffer; after: Buffer; events: string } {
+  let out = { complete: Buffer.alloc(0), after: Buffer.alloc(0), events: "" };
+  withTmp((dir) => {
+    const humanFile = path.join(dir, "night-shift.log");
+    const eventsFile = path.join(dir, "events.jsonl");
+    const log = openRunLog(dir);
+    for (const message of messages) {
+      log.append("hunter", "t", message);
+    }
+    log.close();
+    const complete = readFileSync(humanFile);
+    damage(humanFile, eventsFile);
+    openRunLog(dir).close();
+    out = { complete, after: readFileSync(humanFile), events: readFileSync(eventsFile, "utf8") };
+  });
+  return out;
+}
+
+test("reopening restores a lost last readable line and leaves the events alone", () => {
+  let eventsBefore = "";
+  const { complete, after, events } = reopened(["one", "two"], (humanFile, eventsFile) => {
+    eventsBefore = readFileSync(eventsFile, "utf8");
+    const text = readFileSync(humanFile, "utf8");
+    writeFileSync(humanFile, text.slice(0, text.indexOf("\n") + 1));
+  });
+  assert.deepEqual(after, complete);
+  assert.equal(events, eventsBefore);
+});
+
+test("reopening completes a line cut inside a multi-byte character", () => {
+  const { complete, after } = reopened(["one", "survived → killed"], (humanFile) => {
+    const bytes = readFileSync(humanFile);
+    writeFileSync(humanFile, bytes.subarray(0, bytes.indexOf("→") + 1));
+  });
+  assert.deepEqual(after, complete);
+});
+
+test("reopening recreates a missing readable log", () => {
+  const { complete, after } = reopened(["one", "two"], (humanFile) => rmSync(humanFile));
+  assert.deepEqual(after, complete);
+});
+
+test("reopening completes a message with a line break", () => {
+  const { complete, after } = reopened(["one", "first half\nsecond half"], (humanFile) => {
+    const bytes = readFileSync(humanFile);
+    writeFileSync(humanFile, bytes.subarray(0, bytes.indexOf("second")));
+  });
+  assert.deepEqual(after, complete);
+});
+
+test("reopening a complete readable log changes nothing", () => {
+  const { complete, after } = reopened(["one", "two"], () => {
+    // No damage.
+  });
+  assert.deepEqual(after, complete);
+});
+
+test("reopening leaves an edited readable log alone", () => {
+  const edited = "00:00  hunter    edited\n";
+  const { after } = reopened(["one", "two"], (humanFile) => writeFileSync(humanFile, edited));
+  assert.equal(after.toString("utf8"), edited);
+});
+
+test("a torn event tail with a complete readable log only adds the torn-tail line", () => {
+  const partial = '{"half":';
+  const { complete, after } = reopened(["one", "two"], (_humanFile, eventsFile) => {
+    appendFileSync(eventsFile, partial);
+  });
+  assert.deepEqual(after.subarray(0, complete.length), complete);
+  assert.match(
+    after.subarray(complete.length).toString("utf8"),
+    /^\d\d:\d\d {2}system {4}dropped 8 bytes of an unfinished log line\n$/,
+  );
+});
+
+test("a damaged earlier event line still opens and leaves the readable log alone", () => {
+  const { after } = reopened(["one", "two"], (humanFile, eventsFile) => {
+    const lines = readFileSync(eventsFile, "utf8").split("\n");
+    lines[0] = "not json";
+    writeFileSync(eventsFile, lines.join("\n"));
+    writeFileSync(humanFile, "");
+  });
+  assert.equal(after.length, 0);
+});
+
+test("opening refuses a last event line that is not an event", () => {
+  withTmp((dir) => {
+    writeFileSync(path.join(dir, "events.jsonl"), "not json\n");
+    assert.throws(() => openRunLog(dir), /last line of events\.jsonl/);
+  });
+});
+
 test("mkdirSync helper sanity: logs land in the given dir", () => {
   withTmp((dir) => {
     const sub = path.join(dir, "runs");

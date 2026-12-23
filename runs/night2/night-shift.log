@@ -1,0 +1,1628 @@
+00:00  watchdog  watchdog started: crew --real
+00:00  saboteur  lib/parse.js: 2023 mutants, 505 survived
+00:00  saboteur  saboteur → hunter: 505 surviving mutants queued
+00:00  system    crew started: 505 mutants to hunt
+00:00  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+00:00  system    mutant 1401: start (stage: survived)
+00:00  hunter    mutant 0064c517: Tirion attempt 1
+00:00  hunter    mutant 0064c517: Tirion wrote 1 file(s) in 25s
+00:00  hunter    hunter → auditor: mutant 0064c517: test ready for the gates
+00:00  auditor   mutant 0064c517: gates 1-5 passed
+00:00  auditor   mutant 0064c517: PR #37 reused on aryamanraj2/picomatch
+00:01  auditor   mutant 0064c517: accepted, PR #37, quality gate PASSED, merged into master
+00:01  auditor   auditor → reporter: mutant 0064c517: accepted
+00:01  system    mutant 417: start (stage: survived)
+00:01  hunter    mutant 00b764bd: Tirion attempt 1
+00:02  hunter    mutant 00b764bd: Tirion wrote 1 file(s) in 24s
+00:02  hunter    hunter → auditor: mutant 00b764bd: test ready for the gates
+00:02  auditor   mutant 00b764bd: gates 1-5 passed
+00:02  auditor   mutant 00b764bd: PR #50 opened on aryamanraj2/picomatch
+00:03  auditor   mutant 00b764bd: accepted, PR #50, quality gate PASSED, merged into master
+00:03  auditor   auditor → reporter: mutant 00b764bd: accepted
+00:03  system    mutant 905: start (stage: survived)
+00:03  hunter    mutant 00cf6284: Tirion attempt 1
+00:04  hunter    mutant 00cf6284: Tirion wrote 1 file(s) in 32s
+00:04  hunter    hunter → auditor: mutant 00cf6284: test ready for the gates
+00:04  auditor   mutant 00cf6284: gates 1-5 passed
+00:04  auditor   mutant 00cf6284: PR #51 opened on aryamanraj2/picomatch
+00:05  auditor   mutant 00cf6284: accepted, PR #51, quality gate PASSED, merged into master
+00:05  auditor   auditor → reporter: mutant 00cf6284: accepted
+00:05  system    mutant 1132: start (stage: survived)
+00:05  hunter    mutant 01024009: Tirion attempt 1
+00:06  hunter    mutant 01024009: Tirion wrote 1 file(s) in 27s
+00:06  hunter    hunter → auditor: mutant 01024009: test ready for the gates
+00:06  auditor   mutant 01024009: gates 1-5 passed
+00:06  auditor   mutant 01024009: PR #52 opened on aryamanraj2/picomatch
+00:07  auditor   mutant 01024009: accepted, PR #52, quality gate PASSED, merged into master
+00:07  auditor   auditor → reporter: mutant 01024009: accepted
+00:07  system    mutant 83: start (stage: survived)
+00:07  hunter    mutant 011ba40b: Tirion attempt 1
+00:07  hunter    mutant 011ba40b: Tirion wrote 1 file(s) in 29s
+00:07  hunter    hunter → auditor: mutant 011ba40b: test ready for the gates
+00:07  auditor   mutant 011ba40b: gates 1-5 passed
+00:08  auditor   mutant 011ba40b: PR #53 opened on aryamanraj2/picomatch
+00:09  auditor   mutant 011ba40b: accepted, PR #53, quality gate PASSED, merged into master
+00:09  auditor   auditor → reporter: mutant 011ba40b: accepted
+00:09  system    mutant 1165: start (stage: survived)
+00:09  hunter    mutant 016b6354: Tirion attempt 1
+00:09  hunter    mutant 016b6354: Tirion wrote 1 file(s) in 27s
+00:09  hunter    hunter → auditor: mutant 016b6354: test ready for the gates
+00:09  auditor   mutant 016b6354: gates 1-5 passed
+00:09  auditor   mutant 016b6354: PR #54 opened on aryamanraj2/picomatch
+00:10  auditor   mutant 016b6354: accepted, PR #54, quality gate PASSED, merged into master
+00:10  auditor   auditor → reporter: mutant 016b6354: accepted
+00:10  system    mutant 126: start (stage: survived)
+00:10  hunter    mutant 019a8cb6: Tirion attempt 1
+00:11  hunter    mutant 019a8cb6: Tirion wrote 1 file(s) in 25s
+00:11  hunter    hunter → auditor: mutant 019a8cb6: test ready for the gates
+00:11  auditor   mutant 019a8cb6: gates 1-5 passed
+00:11  auditor   mutant 019a8cb6: PR #55 opened on aryamanraj2/picomatch
+00:12  auditor   mutant 019a8cb6: accepted, PR #55, quality gate PASSED, merged into master
+00:12  auditor   auditor → reporter: mutant 019a8cb6: accepted
+00:12  system    mutant 460: start (stage: survived)
+00:12  hunter    mutant 019cc840: Tirion attempt 1
+00:13  hunter    mutant 019cc840: Tirion wrote 1 file(s) in 28s
+00:13  hunter    hunter → auditor: mutant 019cc840: test ready for the gates
+00:13  auditor   mutant 019cc840: gates 1-5 passed
+00:13  auditor   mutant 019cc840: PR #56 opened on aryamanraj2/picomatch
+00:14  auditor   mutant 019cc840: accepted, PR #56, quality gate PASSED, merged into master
+00:14  auditor   auditor → reporter: mutant 019cc840: accepted
+00:14  system    mutant 752: start (stage: survived)
+00:14  hunter    mutant 01b48445: Tirion attempt 1
+00:19  hunter    mutant 01b48445: stuck: equivalent: line 752 is only reached right after `[` opens a bracket class, which requires a later `]`, so when `peek()` isn't `]` that `]` is in `remaining().slice(1)` and both the original and the mutant make `isLoneNegation` false.
+00:19  hunter    hunter → reporter: mutant 01b48445: stuck, needs you
+00:19  system    mutant 1347: start (stage: survived)
+00:19  hunter    mutant 0272b1a4: Tirion attempt 1
+00:20  hunter    mutant 0272b1a4: Tirion wrote 1 file(s) in 22s
+00:20  hunter    hunter → auditor: mutant 0272b1a4: test ready for the gates
+00:20  auditor   mutant 0272b1a4: gates 1-5 passed
+00:20  auditor   mutant 0272b1a4: PR #57 opened on aryamanraj2/picomatch
+00:20  chaos     killed the crew (kill 1 of the night)
+00:21  saboteur  lib/parse.js: 2023 mutants, 505 survived
+00:21  saboteur  saboteur → hunter: 505 surviving mutants queued
+00:21  system    picked up again from mutant 10 of 505 (stage: auditing)
+00:21  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+00:21  system    mutant 1347: start (stage: auditing)
+00:21  auditor   mutant 0272b1a4: accepted, PR #57, quality gate PASSED, merged into master
+00:21  auditor   auditor → reporter: mutant 0272b1a4: accepted
+00:21  system    mutant 1161: start (stage: survived)
+00:21  hunter    mutant 02b60993: Tirion attempt 1
+00:22  hunter    mutant 02b60993: Tirion wrote 1 file(s) in 34s
+00:22  hunter    hunter → auditor: mutant 02b60993: test ready for the gates
+00:22  auditor   mutant 02b60993: gates 1-5 passed
+00:22  auditor   mutant 02b60993: PR #58 opened on aryamanraj2/picomatch
+00:23  auditor   mutant 02b60993: accepted, PR #58, quality gate PASSED, merged into master
+00:23  auditor   auditor → reporter: mutant 02b60993: accepted
+00:23  system    mutant 606: start (stage: survived)
+00:23  hunter    mutant 02d55ad4: Tirion attempt 1
+00:24  hunter    mutant 02d55ad4: Tirion wrote 1 file(s) in 26s
+00:24  hunter    hunter → auditor: mutant 02d55ad4: test ready for the gates
+00:24  auditor   mutant 02d55ad4: gates 1-5 passed
+00:24  auditor   mutant 02d55ad4: PR #59 opened on aryamanraj2/picomatch
+00:25  auditor   mutant 02d55ad4: accepted, PR #59, quality gate PASSED, merged into master
+00:25  auditor   auditor → reporter: mutant 02d55ad4: accepted
+00:25  system    mutant 165: start (stage: survived)
+00:25  hunter    mutant 0305bc12: Tirion attempt 1
+00:25  hunter    mutant 0305bc12: Tirion wrote 1 file(s) in 27s
+00:25  hunter    hunter → auditor: mutant 0305bc12: test ready for the gates
+00:25  auditor   mutant 0305bc12: gates 1-5 passed
+00:25  auditor   mutant 0305bc12: PR #60 opened on aryamanraj2/picomatch
+00:27  auditor   mutant 0305bc12: accepted, PR #60, quality gate PASSED, merged into master
+00:27  auditor   auditor → reporter: mutant 0305bc12: accepted
+00:27  system    mutant 685: start (stage: survived)
+00:27  hunter    mutant 040023ae: Tirion attempt 1
+00:27  hunter    mutant 040023ae: Tirion wrote 1 file(s) in 28s
+00:27  hunter    hunter → auditor: mutant 040023ae: test ready for the gates
+00:27  auditor   mutant 040023ae: gates 1-5 passed
+00:27  auditor   mutant 040023ae: PR #61 opened on aryamanraj2/picomatch
+00:28  auditor   mutant 040023ae: accepted, PR #61, quality gate PASSED, merged into master
+00:28  auditor   auditor → reporter: mutant 040023ae: accepted
+00:28  system    mutant 1191: start (stage: survived)
+00:28  hunter    mutant 044d9088: Tirion attempt 1
+00:29  hunter    mutant 044d9088: Tirion wrote 1 file(s) in 22s
+00:29  hunter    hunter → auditor: mutant 044d9088: test ready for the gates
+00:29  auditor   mutant 044d9088: gates 1-5 passed
+00:29  auditor   mutant 044d9088: PR #62 opened on aryamanraj2/picomatch
+00:30  auditor   mutant 044d9088: accepted, PR #62, quality gate PASSED, merged into master
+00:30  auditor   auditor → reporter: mutant 044d9088: accepted
+00:30  system    mutant 496: start (stage: survived)
+00:30  hunter    mutant 058fc29f: Tirion attempt 1
+00:31  hunter    mutant 058fc29f: attempt 1 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+00:31  hunter    mutant 058fc29f: Tirion attempt 2
+00:31  hunter    mutant 058fc29f: attempt 2 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+00:31  hunter    mutant 058fc29f: Tirion attempt 3
+00:32  hunter    mutant 058fc29f: stuck: equivalent: no code in `lib/parse.js` ever creates a token with type `'pipe'` (a `|` is pushed as `type: 'text'`) or with type `""`, so `tok.type === 'pipe'` and `tok.type === ""` are both always false.
+00:32  hunter    hunter → reporter: mutant 058fc29f: stuck, needs you
+00:32  system    mutant 155: start (stage: survived)
+00:32  hunter    mutant 06245c6d: Tirion attempt 1
+00:32  hunter    mutant 06245c6d: attempt 1 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+00:32  hunter    mutant 06245c6d: Tirion attempt 2
+00:32  hunter    mutant 06245c6d: stuck: equivalent: the guard at line 151 only lets `a` and `b` through when both are non-empty repeats of the same character, so one is always a prefix of the other (or they are equal), and the condition at line 155 is true with either `===` or `!==`.
+00:32  hunter    hunter → reporter: mutant 06245c6d: stuck, needs you
+00:32  system    mutant 1166: start (stage: survived)
+00:32  hunter    mutant 06e1eada: Tirion attempt 1
+00:33  hunter    mutant 06e1eada: Tirion wrote 1 file(s) in 31s
+00:33  hunter    hunter → auditor: mutant 06e1eada: test ready for the gates
+00:33  auditor   mutant 06e1eada: gates 1-5 passed
+00:33  auditor   mutant 06e1eada: PR #63 opened on aryamanraj2/picomatch
+00:34  auditor   mutant 06e1eada: accepted, PR #63, quality gate PASSED, merged into master
+00:34  auditor   auditor → reporter: mutant 06e1eada: accepted
+00:34  system    mutant 1384: start (stage: survived)
+00:34  hunter    mutant 0743bc52: Tirion attempt 1
+00:34  hunter    mutant 0743bc52: attempt 1 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+00:34  hunter    mutant 0743bc52: Tirion attempt 2
+00:35  hunter    mutant 0743bc52: Tirion wrote 1 file(s) in 25s
+00:35  hunter    hunter → auditor: mutant 0743bc52: test ready for the gates
+00:35  auditor   mutant 0743bc52: gates 1-5 passed
+00:35  auditor   mutant 0743bc52: PR #64 opened on aryamanraj2/picomatch
+00:36  auditor   mutant 0743bc52: accepted, PR #64, quality gate PASSED, merged into master
+00:36  auditor   auditor → reporter: mutant 0743bc52: accepted
+00:36  system    mutant 511: start (stage: survived)
+00:36  hunter    mutant 092edca8: Tirion attempt 1
+00:36  chaos     killed the crew (kill 2 of the night)
+00:37  saboteur  lib/parse.js: 2023 mutants, 505 survived
+00:37  saboteur  saboteur → hunter: 505 surviving mutants queued
+00:37  system    picked up again from mutant 20 of 505 (stage: hunting)
+00:37  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+00:37  system    mutant 511: start (stage: hunting)
+00:37  hunter    mutant 092edca8: killed a Tirion left running by an earlier crew (pid 36443)
+00:37  hunter    mutant 092edca8: Tirion attempt 1
+00:37  hunter    mutant 092edca8: attempt 1 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+00:37  hunter    mutant 092edca8: Tirion attempt 2
+00:38  hunter    mutant 092edca8: stuck: equivalent: every token reaching line 511 has a string `value` (the character read, or `''`), so when both `value` and `output` are falsy, `append(tok)` only adds an empty string to `state.output` and `state.consumed`, which changes nothing.
+00:38  hunter    hunter → reporter: mutant 092edca8: stuck, needs you
+00:38  system    mutant 1166: start (stage: survived)
+00:38  hunter    mutant 0a4515a5: Tirion attempt 1
+00:39  hunter    mutant 0a4515a5: attempt 1 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+00:39  hunter    mutant 0a4515a5: Tirion attempt 2
+00:39  hunter    mutant 0a4515a5: attempt 2 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+00:39  hunter    mutant 0a4515a5: Tirion attempt 3
+00:40  hunter    mutant 0a4515a5: stuck: equivalent: No token is ever given the type `'pipe'` (`|` is pushed as `type: 'text'`), so `prior.type === 'pipe'` is always false and replacing it with `false` changes nothing.
+00:40  hunter    hunter → reporter: mutant 0a4515a5: stuck, needs you
+00:40  system    mutant 696: start (stage: survived)
+00:40  hunter    mutant 0a7f5808: Tirion attempt 1
+00:40  hunter    mutant 0a7f5808: Tirion wrote 1 file(s) in 20s
+00:40  hunter    hunter → auditor: mutant 0a7f5808: test ready for the gates
+00:40  auditor   mutant 0a7f5808: gates 1-5 passed
+00:40  auditor   mutant 0a7f5808: PR #65 opened on aryamanraj2/picomatch
+00:41  auditor   mutant 0a7f5808: accepted, PR #65, quality gate PASSED, merged into master
+00:41  auditor   auditor → reporter: mutant 0a7f5808: accepted
+00:41  system    mutant 1077: start (stage: survived)
+00:41  hunter    mutant 0b3410c7: Tirion attempt 1
+00:42  hunter    mutant 0b3410c7: Tirion wrote 1 file(s) in 26s
+00:42  hunter    hunter → auditor: mutant 0b3410c7: test ready for the gates
+00:42  auditor   mutant 0b3410c7: gates 1-5 passed
+00:42  auditor   mutant 0b3410c7: PR #66 opened on aryamanraj2/picomatch
+00:43  auditor   mutant 0b3410c7: accepted, PR #66, quality gate PASSED, merged into master
+00:43  auditor   auditor → reporter: mutant 0b3410c7: accepted
+00:43  system    mutant 183: start (stage: survived)
+00:43  hunter    mutant 0cca2d98: Tirion attempt 1
+00:44  hunter    mutant 0cca2d98: Tirion wrote 1 file(s) in 26s
+00:44  hunter    hunter → auditor: mutant 0cca2d98: test ready for the gates
+00:44  auditor   mutant 0cca2d98: gates 1-5 passed
+00:44  auditor   mutant 0cca2d98: PR #67 opened on aryamanraj2/picomatch
+00:45  auditor   mutant 0cca2d98: accepted, PR #67, quality gate PASSED, merged into master
+00:45  auditor   auditor → reporter: mutant 0cca2d98: accepted
+00:45  system    mutant 941: start (stage: survived)
+00:45  hunter    mutant 0d68ede1: Tirion attempt 1
+00:45  hunter    mutant 0d68ede1: Tirion wrote 1 file(s) in 22s
+00:45  hunter    hunter → auditor: mutant 0d68ede1: test ready for the gates
+00:45  auditor   mutant 0d68ede1: gates 1-5 passed
+00:45  chaos     killed the crew (kill 3 of the night)
+00:46  saboteur  lib/parse.js: 2023 mutants, 505 survived
+00:46  saboteur  saboteur → hunter: 505 surviving mutants queued
+00:46  system    picked up again from mutant 25 of 505 (stage: auditing)
+00:46  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+00:46  system    mutant 941: start (stage: auditing)
+00:46  auditor   mutant 0d68ede1: gates 1-5 passed
+00:46  auditor   mutant 0d68ede1: PR #68 opened on aryamanraj2/picomatch
+00:47  auditor   mutant 0d68ede1: accepted, PR #68, quality gate PASSED, merged into master
+00:47  auditor   auditor → reporter: mutant 0d68ede1: accepted
+00:47  system    mutant 201: start (stage: survived)
+00:47  hunter    mutant 0d751e79: Tirion attempt 1
+00:47  hunter    mutant 0d751e79: Tirion wrote 1 file(s) in 26s
+00:47  hunter    hunter → auditor: mutant 0d751e79: test ready for the gates
+00:47  auditor   mutant 0d751e79: gates 1-5 passed
+00:47  auditor   mutant 0d751e79: PR #69 opened on aryamanraj2/picomatch
+00:48  auditor   mutant 0d751e79: accepted, PR #69, quality gate PASSED, merged into master
+00:48  auditor   auditor → reporter: mutant 0d751e79: accepted
+00:48  system    mutant 931: start (stage: survived)
+00:48  hunter    mutant 0fa65a47: Tirion attempt 1
+00:48  hunter    mutant 0fa65a47: Tirion wrote 1 file(s) in 24s
+00:48  hunter    hunter → auditor: mutant 0fa65a47: test ready for the gates
+00:48  auditor   mutant 0fa65a47: gates 1-5 passed
+00:49  auditor   mutant 0fa65a47: PR #70 opened on aryamanraj2/picomatch
+00:50  auditor   mutant 0fa65a47: accepted, PR #70, quality gate PASSED, merged into master
+00:50  auditor   auditor → reporter: mutant 0fa65a47: accepted
+00:50  system    mutant 1105: start (stage: survived)
+00:50  hunter    mutant 101454ec: Tirion attempt 1
+00:51  hunter    mutant 101454ec: Tirion wrote 1 file(s) in 31s
+00:51  hunter    hunter → auditor: mutant 101454ec: test ready for the gates
+00:51  auditor   mutant 101454ec: gates 1-5 passed
+00:51  auditor   mutant 101454ec: PR #71 opened on aryamanraj2/picomatch
+00:52  auditor   mutant 101454ec: accepted, PR #71, quality gate PASSED, merged into master
+00:52  auditor   auditor → reporter: mutant 101454ec: accepted
+00:52  system    mutant 1012: start (stage: survived)
+00:52  hunter    mutant 10386919: Tirion attempt 1
+00:52  hunter    mutant 10386919: Tirion wrote 1 file(s) in 33s
+00:52  hunter    hunter → auditor: mutant 10386919: test ready for the gates
+00:52  auditor   mutant 10386919: gates 1-5 passed
+00:53  auditor   mutant 10386919: PR #72 opened on aryamanraj2/picomatch
+00:53  chaos     killed the crew (kill 4 of the night)
+00:54  saboteur  lib/parse.js: 2023 mutants, 505 survived
+00:54  saboteur  saboteur → hunter: 505 surviving mutants queued
+00:54  system    picked up again from mutant 29 of 505 (stage: auditing)
+00:54  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+00:54  system    mutant 1012: start (stage: auditing)
+00:54  auditor   mutant 10386919: accepted, PR #72, quality gate PASSED, merged into master
+00:54  auditor   auditor → reporter: mutant 10386919: accepted
+00:54  system    mutant 467: start (stage: survived)
+00:54  hunter    mutant 10411dd3: Tirion attempt 1
+00:54  hunter    mutant 10411dd3: stuck: equivalent: the only call to `negate()`, at `lib/parse.js:1066`, ignores its return value and runs `continue` either way, and the mutant still returns early before `state.negated` and `state.start` are updated, so no test can tell the difference.
+00:54  hunter    hunter → reporter: mutant 10411dd3: stuck, needs you
+00:54  system    mutant 564: start (stage: survived)
+00:54  hunter    mutant 10d5f1f1: Tirion attempt 1
+00:54  hunter    mutant 10d5f1f1: Tirion wrote 1 file(s) in 23s
+00:54  hunter    hunter → auditor: mutant 10d5f1f1: test ready for the gates
+00:54  auditor   mutant 10d5f1f1: gates 1-5 passed
+00:55  auditor   mutant 10d5f1f1: PR #73 opened on aryamanraj2/picomatch
+00:56  auditor   mutant 10d5f1f1: accepted, PR #73, quality gate PASSED, merged into master
+00:56  auditor   auditor → reporter: mutant 10d5f1f1: accepted
+00:56  system    mutant 495: start (stage: survived)
+00:56  hunter    mutant 12279ab9: Tirion attempt 1
+00:56  hunter    mutant 12279ab9: Tirion wrote 1 file(s) in 21s
+00:56  hunter    hunter → auditor: mutant 12279ab9: test ready for the gates
+00:56  auditor   mutant 12279ab9: gates 1-5 passed
+00:56  auditor   mutant 12279ab9: PR #74 opened on aryamanraj2/picomatch
+00:57  auditor   mutant 12279ab9: accepted, PR #74, quality gate PASSED, merged into master
+00:57  auditor   auditor → reporter: mutant 12279ab9: accepted
+00:57  system    mutant 1060: start (stage: survived)
+00:57  hunter    mutant 12589fe7: Tirion attempt 1
+00:58  hunter    mutant 12589fe7: Tirion wrote 1 file(s) in 30s
+00:58  hunter    hunter → auditor: mutant 12589fe7: test ready for the gates
+00:58  auditor   mutant 12589fe7: gates 1-5 passed
+00:58  auditor   mutant 12589fe7: PR #75 opened on aryamanraj2/picomatch
+00:59  auditor   mutant 12589fe7: accepted, PR #75, quality gate PASSED, merged into master
+00:59  auditor   auditor → reporter: mutant 12589fe7: accepted
+00:59  system    mutant 447: start (stage: survived)
+00:59  hunter    mutant 12737993: Tirion attempt 1
+01:00  hunter    mutant 12737993: attempt 1 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+01:00  hunter    mutant 12737993: Tirion attempt 2
+01:02  chaos     killed the crew (kill 5 of the night)
+01:03  saboteur  lib/parse.js: 2023 mutants, 505 survived
+01:03  saboteur  saboteur → hunter: 505 surviving mutants queued
+01:03  system    picked up again from mutant 34 of 505 (stage: hunting)
+01:03  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+01:03  system    mutant 447: start (stage: hunting)
+01:03  hunter    mutant 12737993: killed a Tirion left running by an earlier crew (pid 61263)
+01:03  hunter    mutant 12737993: Tirion attempt 2
+01:03  hunter    mutant 12737993: attempt 2 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+01:03  hunter    mutant 12737993: Tirion attempt 3
+01:04  hunter    mutant 12737993: attempt 3 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+01:04  hunter    mutant 12737993: stuck: Tirion failed 3 times: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+01:04  hunter    hunter → reporter: mutant 12737993: stuck, needs you
+01:04  system    mutant 616: start (stage: survived)
+01:04  hunter    mutant 133566c1: Tirion attempt 1
+01:05  hunter    mutant 133566c1: Tirion wrote 1 file(s) in 30s
+01:05  hunter    hunter → auditor: mutant 133566c1: test ready for the gates
+01:05  auditor   mutant 133566c1: gates 1-5 passed
+01:05  auditor   mutant 133566c1: PR #76 opened on aryamanraj2/picomatch
+01:06  auditor   mutant 133566c1: accepted, PR #76, quality gate PASSED, merged into master
+01:06  auditor   auditor → reporter: mutant 133566c1: accepted
+01:06  system    mutant 81: start (stage: survived)
+01:06  hunter    mutant 147c8e2d: Tirion attempt 1
+01:06  hunter    mutant 147c8e2d: Tirion wrote 1 file(s) in 32s
+01:06  hunter    hunter → auditor: mutant 147c8e2d: test ready for the gates
+01:06  auditor   mutant 147c8e2d: gates 1-5 passed
+01:06  auditor   mutant 147c8e2d: PR #77 opened on aryamanraj2/picomatch
+01:08  auditor   mutant 147c8e2d: accepted, PR #77, quality gate PASSED, merged into master
+01:08  auditor   auditor → reporter: mutant 147c8e2d: accepted
+01:08  system    mutant 1263: start (stage: survived)
+01:08  hunter    mutant 14b4a8cc: Tirion attempt 1
+01:08  hunter    mutant 14b4a8cc: Tirion wrote 1 file(s) in 21s
+01:08  hunter    hunter → auditor: mutant 14b4a8cc: test ready for the gates
+01:08  auditor   mutant 14b4a8cc: gates 1-5 passed
+01:08  auditor   mutant 14b4a8cc: PR #78 opened on aryamanraj2/picomatch
+01:09  auditor   mutant 14b4a8cc: accepted, PR #78, quality gate PASSED, merged into master
+01:09  auditor   auditor → reporter: mutant 14b4a8cc: accepted
+01:09  system    mutant 1405: start (stage: survived)
+01:09  hunter    mutant 154ec2fb: Tirion attempt 1
+01:09  hunter    mutant 154ec2fb: Tirion wrote 1 file(s) in 27s
+01:09  hunter    hunter → auditor: mutant 154ec2fb: test ready for the gates
+01:09  auditor   mutant 154ec2fb: gates 1-5 passed
+01:09  auditor   mutant 154ec2fb: PR #79 opened on aryamanraj2/picomatch
+01:11  auditor   mutant 154ec2fb: accepted, PR #79, quality gate PASSED, merged into master
+01:11  auditor   auditor → reporter: mutant 154ec2fb: accepted
+01:11  system    mutant 1100: start (stage: survived)
+01:11  hunter    mutant 15d230d1: Tirion attempt 1
+01:11  hunter    mutant 15d230d1: Tirion wrote 1 file(s) in 24s
+01:11  hunter    hunter → auditor: mutant 15d230d1: test ready for the gates
+01:11  auditor   mutant 15d230d1: gates 1-5 passed
+01:11  auditor   mutant 15d230d1: PR #80 opened on aryamanraj2/picomatch
+01:12  auditor   mutant 15d230d1: accepted, PR #80, quality gate PASSED, merged into master
+01:12  auditor   auditor → reporter: mutant 15d230d1: accepted
+01:12  system    mutant 929: start (stage: survived)
+01:12  hunter    mutant 167ce07c: Tirion attempt 1
+01:13  hunter    mutant 167ce07c: Tirion wrote 1 file(s) in 19s
+01:13  hunter    hunter → auditor: mutant 167ce07c: test ready for the gates
+01:13  auditor   mutant 167ce07c: gates 1-5 passed
+01:13  auditor   mutant 167ce07c: PR #81 opened on aryamanraj2/picomatch
+01:14  auditor   mutant 167ce07c: accepted, PR #81, quality gate PASSED, merged into master
+01:14  auditor   auditor → reporter: mutant 167ce07c: accepted
+01:14  system    mutant 177: start (stage: survived)
+01:14  hunter    mutant 169db57f: Tirion attempt 1
+01:15  hunter    mutant 169db57f: Tirion wrote 1 file(s) in 24s
+01:15  hunter    hunter → auditor: mutant 169db57f: test ready for the gates
+01:15  auditor   mutant 169db57f: gates 1-5 passed
+01:15  auditor   mutant 169db57f: PR #82 opened on aryamanraj2/picomatch
+01:16  auditor   mutant 169db57f: accepted, PR #82, quality gate PASSED, merged into master
+01:16  auditor   auditor → reporter: mutant 169db57f: accepted
+01:16  system    mutant 1235: start (stage: survived)
+01:16  hunter    mutant 172fd39e: Tirion attempt 1
+01:16  hunter    mutant 172fd39e: Tirion wrote 1 file(s) in 20s
+01:16  hunter    hunter → auditor: mutant 172fd39e: test ready for the gates
+01:16  auditor   mutant 172fd39e: gates 1-5 passed
+01:17  auditor   mutant 172fd39e: PR #83 opened on aryamanraj2/picomatch
+01:18  auditor   mutant 172fd39e: accepted, PR #83, quality gate PASSED, merged into master
+01:18  auditor   auditor → reporter: mutant 172fd39e: accepted
+01:18  system    mutant 664: start (stage: survived)
+01:18  hunter    mutant 18922b03: Tirion attempt 1
+01:18  hunter    mutant 18922b03: Tirion wrote 1 file(s) in 26s
+01:18  hunter    hunter → auditor: mutant 18922b03: test ready for the gates
+01:18  auditor   mutant 18922b03: gates 1-5 passed
+01:18  auditor   mutant 18922b03: PR #84 opened on aryamanraj2/picomatch
+01:20  auditor   mutant 18922b03: accepted, PR #84, quality gate PASSED, merged into master
+01:20  auditor   auditor → reporter: mutant 18922b03: accepted
+01:20  system    mutant 201: start (stage: survived)
+01:20  hunter    mutant 18978f62: Tirion attempt 1
+01:20  hunter    mutant 18978f62: Tirion wrote 1 file(s) in 28s
+01:20  hunter    hunter → auditor: mutant 18978f62: test ready for the gates
+01:20  auditor   mutant 18978f62: gates 1-5 passed
+01:20  auditor   mutant 18978f62: PR #85 opened on aryamanraj2/picomatch
+01:20  chaos     killed the crew (kill 6 of the night)
+01:21  saboteur  lib/parse.js: 2023 mutants, 505 survived
+01:21  saboteur  saboteur → hunter: 505 surviving mutants queued
+01:21  system    picked up again from mutant 44 of 505 (stage: auditing)
+01:21  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+01:21  system    mutant 201: start (stage: auditing)
+01:21  auditor   mutant 18978f62: accepted, PR #85, quality gate PASSED, merged into master
+01:21  auditor   auditor → reporter: mutant 18978f62: accepted
+01:21  system    mutant 70: start (stage: survived)
+01:21  hunter    mutant 193dcba5: Tirion attempt 1
+01:22  hunter    mutant 193dcba5: Tirion wrote 1 file(s) in 24s
+01:22  hunter    hunter → auditor: mutant 193dcba5: test ready for the gates
+01:22  auditor   mutant 193dcba5: gates 1-5 passed
+01:22  auditor   mutant 193dcba5: PR #86 opened on aryamanraj2/picomatch
+01:23  auditor   mutant 193dcba5: accepted, PR #86, quality gate PASSED, merged into master
+01:23  auditor   auditor → reporter: mutant 193dcba5: accepted
+01:23  system    mutant 1006: start (stage: survived)
+01:23  hunter    mutant 1a93c0b5: Tirion attempt 1
+01:24  hunter    mutant 1a93c0b5: Tirion wrote 1 file(s) in 41s
+01:24  hunter    hunter → auditor: mutant 1a93c0b5: test ready for the gates
+01:24  auditor   mutant 1a93c0b5: gates 1-5 passed
+01:24  auditor   mutant 1a93c0b5: PR #87 opened on aryamanraj2/picomatch
+01:25  auditor   mutant 1a93c0b5: accepted, PR #87, quality gate PASSED, merged into master
+01:25  auditor   auditor → reporter: mutant 1a93c0b5: accepted
+01:25  system    mutant 196: start (stage: survived)
+01:25  hunter    mutant 1b42d22f: Tirion attempt 1
+01:25  hunter    mutant 1b42d22f: Tirion wrote 1 file(s) in 24s
+01:25  hunter    hunter → auditor: mutant 1b42d22f: test ready for the gates
+01:26  auditor   mutant 1b42d22f: gates 1-5 passed
+01:26  auditor   mutant 1b42d22f: PR #88 opened on aryamanraj2/picomatch
+01:27  auditor   mutant 1b42d22f: accepted, PR #88, quality gate PASSED, merged into master
+01:27  auditor   auditor → reporter: mutant 1b42d22f: accepted
+01:27  system    mutant 57: start (stage: survived)
+01:27  hunter    mutant 1bc728cc: Tirion attempt 1
+01:27  hunter    mutant 1bc728cc: Tirion wrote 1 file(s) in 29s
+01:27  hunter    hunter → auditor: mutant 1bc728cc: test ready for the gates
+01:27  auditor   mutant 1bc728cc: gates 1-5 passed
+01:27  auditor   mutant 1bc728cc: PR #89 opened on aryamanraj2/picomatch
+01:28  chaos     killed the crew (kill 7 of the night)
+01:29  saboteur  lib/parse.js: 2023 mutants, 505 survived
+01:29  saboteur  saboteur → hunter: 505 surviving mutants queued
+01:29  system    picked up again from mutant 48 of 505 (stage: auditing)
+01:29  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+01:29  system    mutant 57: start (stage: auditing)
+01:29  auditor   mutant 1bc728cc: accepted, PR #89, quality gate PASSED, merged into master
+01:29  auditor   auditor → reporter: mutant 1bc728cc: accepted
+01:29  system    mutant 206: start (stage: survived)
+01:29  hunter    mutant 1c21ebcb: Tirion attempt 1
+01:29  hunter    mutant 1c21ebcb: Tirion wrote 1 file(s) in 27s
+01:29  hunter    hunter → auditor: mutant 1c21ebcb: test ready for the gates
+01:29  auditor   mutant 1c21ebcb: gates 1-5 passed
+01:29  auditor   mutant 1c21ebcb: PR #90 opened on aryamanraj2/picomatch
+01:31  auditor   mutant 1c21ebcb: accepted, PR #90, quality gate PASSED, merged into master
+01:31  auditor   auditor → reporter: mutant 1c21ebcb: accepted
+01:31  system    mutant 1404: start (stage: survived)
+01:31  hunter    mutant 1cb2332b: Tirion attempt 1
+01:31  hunter    mutant 1cb2332b: Tirion wrote 1 file(s) in 24s
+01:31  hunter    hunter → auditor: mutant 1cb2332b: test ready for the gates
+01:31  auditor   mutant 1cb2332b: gates 1-5 passed
+01:31  auditor   mutant 1cb2332b: PR #91 opened on aryamanraj2/picomatch
+01:32  auditor   mutant 1cb2332b: accepted, PR #91, quality gate PASSED, merged into master
+01:32  auditor   auditor → reporter: mutant 1cb2332b: accepted
+01:32  system    mutant 643: start (stage: survived)
+01:32  hunter    mutant 1cfd044a: Tirion attempt 1
+01:33  hunter    mutant 1cfd044a: stuck: equivalent: the `''` branch can never run, because `m` is a match of `/\\+/g` and so always holds at least one backslash, which makes it truthy whenever the odd-length side of the ternary is reached.
+01:33  hunter    hunter → reporter: mutant 1cfd044a: stuck, needs you
+01:33  system    mutant 182: start (stage: survived)
+01:33  hunter    mutant 1d54d947: Tirion attempt 1
+01:33  hunter    mutant 1d54d947: Tirion wrote 1 file(s) in 26s
+01:33  hunter    hunter → auditor: mutant 1d54d947: test ready for the gates
+01:33  auditor   mutant 1d54d947: gates 1-5 passed
+01:33  auditor   mutant 1d54d947: PR #92 opened on aryamanraj2/picomatch
+01:34  auditor   mutant 1d54d947: accepted, PR #92, quality gate PASSED, merged into master
+01:34  auditor   auditor → reporter: mutant 1d54d947: accepted
+01:34  system    mutant 1091: start (stage: survived)
+01:34  hunter    mutant 1db6d0ae: Tirion attempt 1
+01:35  hunter    mutant 1db6d0ae: Tirion wrote 1 file(s) in 27s
+01:35  hunter    hunter → auditor: mutant 1db6d0ae: test ready for the gates
+01:35  auditor   mutant 1db6d0ae: gates 1-5 passed
+01:35  auditor   mutant 1db6d0ae: PR #93 opened on aryamanraj2/picomatch
+01:36  auditor   mutant 1db6d0ae: accepted, PR #93, quality gate PASSED, merged into master
+01:36  auditor   auditor → reporter: mutant 1db6d0ae: accepted
+01:36  system    mutant 104: start (stage: survived)
+01:36  hunter    mutant 1dbd664b: Tirion attempt 1
+01:36  chaos     killed the crew (kill 8 of the night)
+01:37  saboteur  lib/parse.js: 2023 mutants, 505 survived
+01:37  saboteur  saboteur → hunter: 505 surviving mutants queued
+01:37  system    picked up again from mutant 54 of 505 (stage: hunting)
+01:37  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+01:37  system    mutant 104: start (stage: hunting)
+01:37  hunter    mutant 1dbd664b: Tirion attempt 1
+01:37  hunter    mutant 1dbd664b: Tirion wrote 1 file(s) in 14s
+01:37  hunter    hunter → auditor: mutant 1dbd664b: test ready for the gates
+01:37  auditor   mutant 1dbd664b: gates 1-5 passed
+01:37  auditor   mutant 1dbd664b: PR #94 opened on aryamanraj2/picomatch
+01:38  auditor   mutant 1dbd664b: accepted, PR #94, quality gate PASSED, merged into master
+01:38  auditor   auditor → reporter: mutant 1dbd664b: accepted
+01:38  system    mutant 131: start (stage: survived)
+01:38  hunter    mutant 1de1cdaf: Tirion attempt 1
+01:39  hunter    mutant 1de1cdaf: stuck: equivalent: the regex `^@\([^\\()[\]{}|]+\)$` allows no parentheses inside the wrapper, so the string left after `slice(2, -1)` can never match it again, and `changed = true` only adds one loop pass that does nothing.
+01:39  hunter    hunter → reporter: mutant 1de1cdaf: stuck, needs you
+01:39  system    mutant 188: start (stage: survived)
+01:39  hunter    mutant 1f8f9b53: Tirion attempt 1
+01:39  hunter    mutant 1f8f9b53: Tirion wrote 1 file(s) in 24s
+01:39  hunter    hunter → auditor: mutant 1f8f9b53: test ready for the gates
+01:39  auditor   mutant 1f8f9b53: gates 1-5 passed
+01:39  auditor   mutant 1f8f9b53: PR #95 opened on aryamanraj2/picomatch
+01:40  auditor   mutant 1f8f9b53: accepted, PR #95, quality gate PASSED, merged into master
+01:40  auditor   auditor → reporter: mutant 1f8f9b53: accepted
+01:40  system    mutant 648: start (stage: survived)
+01:40  hunter    mutant 1fc9a165: Tirion attempt 1
+01:41  hunter    mutant 1fc9a165: Tirion wrote 1 file(s) in 24s
+01:41  hunter    hunter → auditor: mutant 1fc9a165: test ready for the gates
+01:41  auditor   mutant 1fc9a165: gates 1-5 passed
+01:41  auditor   mutant 1fc9a165: PR #96 opened on aryamanraj2/picomatch
+01:42  auditor   mutant 1fc9a165: accepted, PR #96, quality gate PASSED, merged into master
+01:42  auditor   auditor → reporter: mutant 1fc9a165: accepted
+01:42  system    mutant 1161: start (stage: survived)
+01:42  hunter    mutant 1ff3b42c: Tirion attempt 1
+01:43  hunter    mutant 1ff3b42c: Tirion wrote 1 file(s) in 31s
+01:43  hunter    hunter → auditor: mutant 1ff3b42c: test ready for the gates
+01:43  auditor   mutant 1ff3b42c: gates 1-5 passed
+01:43  auditor   mutant 1ff3b42c: PR #97 opened on aryamanraj2/picomatch
+01:44  auditor   mutant 1ff3b42c: accepted, PR #97, quality gate PASSED, merged into master
+01:44  auditor   auditor → reporter: mutant 1ff3b42c: accepted
+01:44  system    mutant 834: start (stage: survived)
+01:44  hunter    mutant 20044fd2: Tirion attempt 1
+01:44  hunter    mutant 20044fd2: Tirion wrote 1 file(s) in 24s
+01:44  hunter    hunter → auditor: mutant 20044fd2: test ready for the gates
+01:44  auditor   mutant 20044fd2: gates 1-5 passed
+01:44  auditor   mutant 20044fd2: PR #98 opened on aryamanraj2/picomatch
+01:45  auditor   mutant 20044fd2: accepted, PR #98, quality gate PASSED, merged into master
+01:45  auditor   auditor → reporter: mutant 20044fd2: accepted
+01:45  system    mutant 192: start (stage: survived)
+01:45  hunter    mutant 200ca448: Tirion attempt 1
+01:46  hunter    mutant 200ca448: Tirion wrote 1 file(s) in 29s
+01:46  hunter    hunter → auditor: mutant 200ca448: test ready for the gates
+01:46  auditor   mutant 200ca448: gates 1-5 passed
+01:46  auditor   mutant 200ca448: PR #99 opened on aryamanraj2/picomatch
+01:47  auditor   mutant 200ca448: accepted, PR #99, quality gate PASSED, merged into master
+01:47  auditor   auditor → reporter: mutant 200ca448: accepted
+01:47  system    mutant 78: start (stage: survived)
+01:47  hunter    mutant 20c7b648: Tirion attempt 1
+01:47  hunter    mutant 20c7b648: Tirion wrote 1 file(s) in 25s
+01:47  hunter    hunter → auditor: mutant 20c7b648: test ready for the gates
+01:47  auditor   mutant 20c7b648: gates 1-5 passed
+01:48  auditor   mutant 20c7b648: PR #100 opened on aryamanraj2/picomatch
+01:49  auditor   mutant 20c7b648: accepted, PR #100, quality gate PASSED, merged into master
+01:49  auditor   auditor → reporter: mutant 20c7b648: accepted
+01:49  system    mutant 416: start (stage: survived)
+01:49  hunter    mutant 20e703f2: Tirion attempt 1
+01:49  hunter    mutant 20e703f2: Tirion wrote 1 file(s) in 22s
+01:49  hunter    hunter → auditor: mutant 20e703f2: test ready for the gates
+01:49  auditor   mutant 20e703f2: gates 1-5 passed
+01:49  auditor   mutant 20e703f2: PR #101 opened on aryamanraj2/picomatch
+01:50  auditor   mutant 20e703f2: accepted, PR #101, quality gate PASSED, merged into master
+01:50  auditor   auditor → reporter: mutant 20e703f2: accepted
+01:50  system    mutant 496: start (stage: survived)
+01:50  hunter    mutant 222b6a53: Tirion attempt 1
+01:51  hunter    mutant 222b6a53: attempt 1 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+01:51  hunter    mutant 222b6a53: Tirion attempt 2
+01:52  hunter    mutant 222b6a53: stuck: equivalent: the replaced `tok.type === 'paren'` only affects `isExtglob`, which is read only on line 498 after `tok.type !== 'paren'` has already been required, so paren tokens skip the block either way.
+01:52  hunter    hunter → reporter: mutant 222b6a53: stuck, needs you
+01:52  system    mutant 904: start (stage: survived)
+01:52  hunter    mutant 229c8ad2: Tirion attempt 1
+01:52  hunter    mutant 229c8ad2: Tirion wrote 1 file(s) in 23s
+01:52  hunter    hunter → auditor: mutant 229c8ad2: test ready for the gates
+01:52  auditor   mutant 229c8ad2: gates 1-5 passed
+01:52  auditor   mutant 229c8ad2: PR #102 opened on aryamanraj2/picomatch
+01:53  auditor   mutant 229c8ad2: accepted, PR #102, quality gate PASSED, merged into master
+01:53  auditor   auditor → reporter: mutant 229c8ad2: accepted
+01:53  system    mutant 462: start (stage: survived)
+01:53  hunter    mutant 22ff5ad1: Tirion attempt 1
+01:54  hunter    mutant 22ff5ad1: Tirion wrote 1 file(s) in 39s
+01:54  hunter    hunter → auditor: mutant 22ff5ad1: test ready for the gates
+01:54  auditor   mutant 22ff5ad1: gates 1-5 passed
+01:54  auditor   mutant 22ff5ad1: PR #103 opened on aryamanraj2/picomatch
+01:55  auditor   mutant 22ff5ad1: accepted, PR #103, quality gate PASSED, merged into master
+01:55  auditor   auditor → reporter: mutant 22ff5ad1: accepted
+01:55  system    mutant 563: start (stage: survived)
+01:55  hunter    mutant 23ae6ffb: Tirion attempt 1
+01:56  hunter    mutant 23ae6ffb: Tirion wrote 1 file(s) in 29s
+01:56  hunter    hunter → auditor: mutant 23ae6ffb: test ready for the gates
+01:56  auditor   mutant 23ae6ffb: gates 1-5 passed
+01:56  auditor   mutant 23ae6ffb: PR #104 opened on aryamanraj2/picomatch
+01:57  auditor   mutant 23ae6ffb: accepted, PR #104, quality gate PASSED, merged into master
+01:57  auditor   auditor → reporter: mutant 23ae6ffb: accepted
+01:57  system    mutant 357: start (stage: survived)
+01:57  hunter    mutant 23be9907: Tirion attempt 1
+01:57  hunter    mutant 23be9907: Tirion wrote 1 file(s) in 21s
+01:57  hunter    hunter → auditor: mutant 23be9907: test ready for the gates
+01:57  auditor   mutant 23be9907: gates 1-5 passed
+01:57  auditor   mutant 23be9907: PR #105 opened on aryamanraj2/picomatch
+01:59  auditor   mutant 23be9907: accepted, PR #105, quality gate PASSED, merged into master
+01:59  auditor   auditor → reporter: mutant 23be9907: accepted
+01:59  system    mutant 606: start (stage: survived)
+01:59  hunter    mutant 24d4df20: Tirion attempt 1
+01:59  hunter    mutant 24d4df20: attempt 1 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+01:59  hunter    mutant 24d4df20: Tirion attempt 2
+02:00  hunter    mutant 24d4df20: Tirion wrote 1 file(s) in 48s
+02:00  hunter    hunter → auditor: mutant 24d4df20: test ready for the gates
+02:00  auditor   mutant 24d4df20: gates 1-5 passed
+02:00  auditor   mutant 24d4df20: PR #106 opened on aryamanraj2/picomatch
+02:00  chaos     killed the crew (kill 9 of the night)
+02:00  saboteur  lib/parse.js: 2023 mutants, 505 survived
+02:00  saboteur  saboteur → hunter: 505 surviving mutants queued
+02:00  system    picked up again from mutant 68 of 505 (stage: auditing)
+02:00  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+02:01  system    mutant 606: start (stage: auditing)
+02:01  auditor   mutant 24d4df20: accepted, PR #106, quality gate PASSED, merged into master
+02:01  auditor   auditor → reporter: mutant 24d4df20: accepted
+02:01  system    mutant 472: start (stage: survived)
+02:01  hunter    mutant 24d82771: Tirion attempt 1
+02:01  hunter    mutant 24d82771: stuck: equivalent: line 472 is the `return true` of the private `negate()` helper, and its only caller (line 1066, `negate(); continue;`) ignores the return value, so returning `false` cannot change any behaviour.
+02:01  hunter    hunter → reporter: mutant 24d82771: stuck, needs you
+02:01  system    mutant 679: start (stage: survived)
+02:01  hunter    mutant 24ddc6ad: Tirion attempt 1
+02:01  hunter    mutant 24ddc6ad: Tirion wrote 1 file(s) in 25s
+02:01  hunter    hunter → auditor: mutant 24ddc6ad: test ready for the gates
+02:01  auditor   mutant 24ddc6ad: gates 1-5 passed
+02:02  auditor   mutant 24ddc6ad: PR #107 opened on aryamanraj2/picomatch
+02:03  auditor   mutant 24ddc6ad: accepted, PR #107, quality gate PASSED, merged into master
+02:03  auditor   auditor → reporter: mutant 24ddc6ad: accepted
+02:03  system    mutant 683: start (stage: survived)
+02:03  hunter    mutant 24e90564: Tirion attempt 1
+02:05  hunter    mutant 24e90564: Tirion wrote 1 file(s) in 152s
+02:05  hunter    hunter → auditor: mutant 24e90564: test ready for the gates
+02:05  auditor   mutant 24e90564: gates 1-5 passed
+02:05  auditor   mutant 24e90564: PR #108 opened on aryamanraj2/picomatch
+02:07  auditor   mutant 24e90564: accepted, PR #108, quality gate PASSED, merged into master
+02:07  auditor   auditor → reporter: mutant 24e90564: accepted
+02:07  system    mutant 1167: start (stage: survived)
+02:07  hunter    mutant 25d892e8: Tirion attempt 1
+02:07  hunter    mutant 25d892e8: Tirion wrote 1 file(s) in 28s
+02:07  hunter    hunter → auditor: mutant 25d892e8: test ready for the gates
+02:07  auditor   mutant 25d892e8: gates 1-5 passed
+02:07  auditor   mutant 25d892e8: PR #109 opened on aryamanraj2/picomatch
+02:08  auditor   mutant 25d892e8: accepted, PR #109, quality gate PASSED, merged into master
+02:08  auditor   auditor → reporter: mutant 25d892e8: accepted
+02:08  system    mutant 65: start (stage: survived)
+02:08  hunter    mutant 265f0fa9: Tirion attempt 1
+02:09  hunter    mutant 265f0fa9: Tirion wrote 1 file(s) in 26s
+02:09  hunter    hunter → auditor: mutant 265f0fa9: test ready for the gates
+02:09  auditor   mutant 265f0fa9: gates 1-5 passed
+02:09  auditor   mutant 265f0fa9: PR #110 opened on aryamanraj2/picomatch
+02:10  auditor   mutant 265f0fa9: accepted, PR #110, quality gate PASSED, merged into master
+02:10  auditor   auditor → reporter: mutant 265f0fa9: accepted
+02:10  system    mutant 1168: start (stage: survived)
+02:10  hunter    mutant 267be54b: Tirion attempt 1
+02:10  hunter    mutant 267be54b: Tirion wrote 1 file(s) in 24s
+02:10  hunter    hunter → auditor: mutant 267be54b: test ready for the gates
+02:10  auditor   mutant 267be54b: gates 1-5 passed
+02:11  auditor   mutant 267be54b: PR #111 opened on aryamanraj2/picomatch
+02:12  auditor   mutant 267be54b: accepted, PR #111, quality gate PASSED, merged into master
+02:12  auditor   auditor → reporter: mutant 267be54b: accepted
+02:12  system    mutant 1407: start (stage: survived)
+02:12  hunter    mutant 27da6bd1: Tirion attempt 1
+02:12  hunter    mutant 27da6bd1: Tirion wrote 1 file(s) in 24s
+02:12  hunter    hunter → auditor: mutant 27da6bd1: test ready for the gates
+02:12  auditor   mutant 27da6bd1: gates 1-5 passed
+02:12  auditor   mutant 27da6bd1: PR #112 opened on aryamanraj2/picomatch
+02:13  auditor   mutant 27da6bd1: accepted, PR #112, quality gate PASSED, merged into master
+02:13  auditor   auditor → reporter: mutant 27da6bd1: accepted
+02:13  system    mutant 1081: start (stage: survived)
+02:13  hunter    mutant 2876fa01: Tirion attempt 1
+02:14  hunter    mutant 2876fa01: Tirion wrote 1 file(s) in 21s
+02:14  hunter    hunter → auditor: mutant 2876fa01: test ready for the gates
+02:14  auditor   mutant 2876fa01: gates 1-5 passed
+02:14  auditor   mutant 2876fa01: PR #113 opened on aryamanraj2/picomatch
+02:15  auditor   mutant 2876fa01: accepted, PR #113, quality gate PASSED, merged into master
+02:15  auditor   auditor → reporter: mutant 2876fa01: accepted
+02:15  system    mutant 693: start (stage: survived)
+02:15  hunter    mutant 28c36d01: Tirion attempt 1
+02:16  hunter    mutant 28c36d01: attempt 1 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+02:16  hunter    mutant 28c36d01: Tirion attempt 2
+02:16  hunter    mutant 28c36d01: Tirion wrote 1 file(s) in 25s
+02:16  hunter    hunter → auditor: mutant 28c36d01: test ready for the gates
+02:16  auditor   mutant 28c36d01: gates 1-5 passed
+02:16  auditor   mutant 28c36d01: PR #114 opened on aryamanraj2/picomatch
+02:17  auditor   mutant 28c36d01: accepted, PR #114, quality gate PASSED, merged into master
+02:17  auditor   auditor → reporter: mutant 28c36d01: accepted
+02:17  system    mutant 57: start (stage: survived)
+02:17  hunter    mutant 28e613a3: Tirion attempt 1
+02:18  hunter    mutant 28e613a3: Tirion wrote 1 file(s) in 25s
+02:18  hunter    hunter → auditor: mutant 28e613a3: test ready for the gates
+02:18  auditor   mutant 28e613a3: gates 1-5 passed
+02:18  auditor   mutant 28e613a3: PR #115 opened on aryamanraj2/picomatch
+02:19  auditor   mutant 28e613a3: accepted, PR #115, quality gate PASSED, merged into master
+02:19  auditor   auditor → reporter: mutant 28e613a3: accepted
+02:19  system    mutant 496: start (stage: survived)
+02:19  hunter    mutant 293844d2: Tirion attempt 1
+02:20  chaos     killed the crew (kill 10 of the night)
+02:21  saboteur  lib/parse.js: 2023 mutants, 505 survived
+02:21  saboteur  saboteur → hunter: 505 surviving mutants queued
+02:21  system    picked up again from mutant 79 of 505 (stage: hunting)
+02:21  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+02:21  system    mutant 496: start (stage: hunting)
+02:21  hunter    mutant 293844d2: Tirion attempt 1
+02:21  hunter    mutant 293844d2: stuck: equivalent: line 498 already requires `tok.type !== 'paren'` and nothing in `lib/parse.js` pushes a `'pipe'` token (a literal `|` is pushed as `'text'`), so changing `||` to `&&` on line 496 cannot change the result of that `if`.
+02:21  hunter    hunter → reporter: mutant 293844d2: stuck, needs you
+02:21  system    mutant 555: start (stage: survived)
+02:21  hunter    mutant 2983bc23: Tirion attempt 1
+02:21  hunter    mutant 2983bc23: Tirion wrote 1 file(s) in 25s
+02:21  hunter    hunter → auditor: mutant 2983bc23: test ready for the gates
+02:21  auditor   mutant 2983bc23: gates 1-5 passed
+02:21  auditor   mutant 2983bc23: PR #116 opened on aryamanraj2/picomatch
+02:23  auditor   mutant 2983bc23: accepted, PR #116, quality gate PASSED, merged into master
+02:23  auditor   auditor → reporter: mutant 2983bc23: accepted
+02:23  system    mutant 1301: start (stage: survived)
+02:23  hunter    mutant 2a4dc999: Tirion attempt 1
+02:23  hunter    mutant 2a4dc999: Tirion wrote 1 file(s) in 37s
+02:23  hunter    hunter → auditor: mutant 2a4dc999: test ready for the gates
+02:23  auditor   mutant 2a4dc999: gates 1-5 passed
+02:23  auditor   mutant 2a4dc999: PR #117 opened on aryamanraj2/picomatch
+02:24  auditor   mutant 2a4dc999: accepted, PR #117, quality gate PASSED, merged into master
+02:24  auditor   auditor → reporter: mutant 2a4dc999: accepted
+02:24  system    mutant 109: start (stage: survived)
+02:24  hunter    mutant 2a79bbe6: Tirion attempt 1
+02:25  hunter    mutant 2a79bbe6: Tirion wrote 1 file(s) in 37s
+02:25  hunter    hunter → auditor: mutant 2a79bbe6: test ready for the gates
+02:25  auditor   mutant 2a79bbe6: gates 1-5 passed
+02:25  auditor   mutant 2a79bbe6: PR #118 opened on aryamanraj2/picomatch
+02:26  auditor   mutant 2a79bbe6: accepted, PR #118, quality gate PASSED, merged into master
+02:26  auditor   auditor → reporter: mutant 2a79bbe6: accepted
+02:26  system    mutant 434: start (stage: survived)
+02:26  hunter    mutant 2ac6e4c4: Tirion attempt 1
+02:27  hunter    mutant 2ac6e4c4: Tirion wrote 1 file(s) in 30s
+02:27  hunter    hunter → auditor: mutant 2ac6e4c4: test ready for the gates
+02:27  auditor   mutant 2ac6e4c4: sent back (gate 4: the new test does not kill the mutant)
+02:27  auditor   auditor → coach: mutant 2ac6e4c4: sent back, asking for advice
+02:27  coach     coach → hunter: mutant 2ac6e4c4: Use a stray closing brace with no opener, with default options (not `nobrace`): `assert.strictEqual(isMatch('a}', 'a}'), true)`. The rejected `(a|b)` likely never reads `braces`. I infer, since the `}
+02:27  hunter    mutant 2ac6e4c4: Tirion attempt 2
+02:28  hunter    mutant 2ac6e4c4: Tirion wrote 1 file(s) in 34s
+02:28  hunter    hunter → auditor: mutant 2ac6e4c4: test ready for the gates
+02:28  auditor   mutant 2ac6e4c4: gates 1-5 passed
+02:28  auditor   mutant 2ac6e4c4: PR #119 opened on aryamanraj2/picomatch
+02:29  auditor   mutant 2ac6e4c4: accepted, PR #119, quality gate PASSED, merged into master
+02:29  auditor   auditor → reporter: mutant 2ac6e4c4: accepted
+02:29  system    mutant 648: start (stage: survived)
+02:29  hunter    mutant 2b6f0007: Tirion attempt 1
+02:29  hunter    mutant 2b6f0007: Tirion wrote 1 file(s) in 32s
+02:29  hunter    hunter → auditor: mutant 2b6f0007: test ready for the gates
+02:29  auditor   mutant 2b6f0007: gates 1-5 passed
+02:29  auditor   mutant 2b6f0007: PR #120 opened on aryamanraj2/picomatch
+02:30  auditor   mutant 2b6f0007: accepted, PR #120, quality gate PASSED, merged into master
+02:30  auditor   auditor → reporter: mutant 2b6f0007: accepted
+02:30  system    mutant 399: start (stage: survived)
+02:30  hunter    mutant 2b6f82aa: Tirion attempt 1
+02:31  hunter    mutant 2b6f82aa: Tirion wrote 1 file(s) in 28s
+02:31  hunter    hunter → auditor: mutant 2b6f82aa: test ready for the gates
+02:31  auditor   mutant 2b6f82aa: gates 1-5 passed
+02:31  auditor   mutant 2b6f82aa: PR #121 opened on aryamanraj2/picomatch
+02:32  auditor   mutant 2b6f82aa: accepted, PR #121, quality gate PASSED, merged into master
+02:32  auditor   auditor → reporter: mutant 2b6f82aa: accepted
+02:32  system    mutant 1027: start (stage: survived)
+02:32  hunter    mutant 2bfdd69d: Tirion attempt 1
+02:33  hunter    mutant 2bfdd69d: Tirion wrote 1 file(s) in 28s
+02:33  hunter    hunter → auditor: mutant 2bfdd69d: test ready for the gates
+02:33  auditor   mutant 2bfdd69d: gates 1-5 passed
+02:33  auditor   mutant 2bfdd69d: PR #122 opened on aryamanraj2/picomatch
+02:33  chaos     killed the crew (kill 11 of the night)
+02:34  saboteur  lib/parse.js: 2023 mutants, 505 survived
+02:34  saboteur  saboteur → hunter: 505 surviving mutants queued
+02:34  system    picked up again from mutant 86 of 505 (stage: auditing)
+02:34  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+02:34  system    mutant 1027: start (stage: auditing)
+02:34  auditor   mutant 2bfdd69d: accepted, PR #122, quality gate PASSED, merged into master
+02:34  auditor   auditor → reporter: mutant 2bfdd69d: accepted
+02:34  system    mutant 936: start (stage: survived)
+02:34  hunter    mutant 2d234308: Tirion attempt 1
+02:34  hunter    mutant 2d234308: Tirion wrote 1 file(s) in 40s
+02:35  hunter    hunter → auditor: mutant 2d234308: test ready for the gates
+02:35  auditor   mutant 2d234308: gates 1-5 passed
+02:35  auditor   mutant 2d234308: PR #123 opened on aryamanraj2/picomatch
+02:36  auditor   mutant 2d234308: accepted, PR #123, quality gate PASSED, merged into master
+02:36  auditor   auditor → reporter: mutant 2d234308: accepted
+02:36  system    mutant 1300: start (stage: survived)
+02:36  hunter    mutant 2d30a1b9: Tirion attempt 1
+02:36  hunter    mutant 2d30a1b9: Tirion wrote 1 file(s) in 28s
+02:36  hunter    hunter → auditor: mutant 2d30a1b9: test ready for the gates
+02:37  auditor   mutant 2d30a1b9: gates 1-5 passed
+02:37  auditor   mutant 2d30a1b9: PR #124 opened on aryamanraj2/picomatch
+02:37  auditor   mutant 2d30a1b9: accepted, PR #124, quality gate PASSED, merged into master
+02:37  auditor   auditor → reporter: mutant 2d30a1b9: accepted
+02:37  system    mutant 69: start (stage: survived)
+02:37  hunter    mutant 2f3068bf: Tirion attempt 1
+02:38  hunter    mutant 2f3068bf: Tirion wrote 1 file(s) in 28s
+02:38  hunter    hunter → auditor: mutant 2f3068bf: test ready for the gates
+02:38  auditor   mutant 2f3068bf: gates 1-5 passed
+02:38  auditor   mutant 2f3068bf: PR #125 opened on aryamanraj2/picomatch
+02:39  auditor   mutant 2f3068bf: accepted, PR #125, quality gate PASSED, merged into master
+02:39  auditor   auditor → reporter: mutant 2f3068bf: accepted
+02:39  system    mutant 1408: start (stage: survived)
+02:39  hunter    mutant 2f6ad50b: Tirion attempt 1
+02:40  hunter    mutant 2f6ad50b: Tirion wrote 1 file(s) in 28s
+02:40  hunter    hunter → auditor: mutant 2f6ad50b: test ready for the gates
+02:40  auditor   mutant 2f6ad50b: gates 1-5 passed
+02:40  auditor   mutant 2f6ad50b: PR #126 opened on aryamanraj2/picomatch
+02:41  auditor   mutant 2f6ad50b: accepted, PR #126, quality gate PASSED, merged into master
+02:41  auditor   auditor → reporter: mutant 2f6ad50b: accepted
+02:41  system    mutant 1193: start (stage: survived)
+02:41  hunter    mutant 315ae8da: Tirion attempt 1
+02:42  hunter    mutant 315ae8da: Tirion wrote 1 file(s) in 23s
+02:42  hunter    hunter → auditor: mutant 315ae8da: test ready for the gates
+02:42  auditor   mutant 315ae8da: gates 1-5 passed
+02:42  auditor   mutant 315ae8da: PR #127 opened on aryamanraj2/picomatch
+02:42  chaos     killed the crew (kill 12 of the night)
+02:42  saboteur  lib/parse.js: 2023 mutants, 505 survived
+02:42  saboteur  saboteur → hunter: 505 surviving mutants queued
+02:42  system    picked up again from mutant 91 of 505 (stage: auditing)
+02:42  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+02:42  system    mutant 1193: start (stage: auditing)
+02:43  auditor   mutant 315ae8da: accepted, PR #127, quality gate PASSED, merged into master
+02:43  auditor   auditor → reporter: mutant 315ae8da: accepted
+02:43  system    mutant 419: start (stage: survived)
+02:43  hunter    mutant 31e5b71c: Tirion attempt 1
+02:43  hunter    mutant 31e5b71c: Tirion wrote 1 file(s) in 26s
+02:43  hunter    hunter → auditor: mutant 31e5b71c: test ready for the gates
+02:43  auditor   mutant 31e5b71c: gates 1-5 passed
+02:43  auditor   mutant 31e5b71c: PR #128 opened on aryamanraj2/picomatch
+02:45  auditor   mutant 31e5b71c: accepted, PR #128, quality gate PASSED, merged into master
+02:45  auditor   auditor → reporter: mutant 31e5b71c: accepted
+02:45  system    mutant 950: start (stage: survived)
+02:45  hunter    mutant 31f8fc14: Tirion attempt 1
+02:46  hunter    mutant 31f8fc14: Tirion wrote 1 file(s) in 31s
+02:46  hunter    hunter → auditor: mutant 31f8fc14: test ready for the gates
+02:46  auditor   mutant 31f8fc14: gates 1-5 passed
+02:46  auditor   mutant 31f8fc14: PR #129 opened on aryamanraj2/picomatch
+02:47  auditor   mutant 31f8fc14: accepted, PR #129, quality gate PASSED, merged into master
+02:47  auditor   auditor → reporter: mutant 31f8fc14: accepted
+02:47  system    mutant 496: start (stage: survived)
+02:47  hunter    mutant 3203df27: Tirion attempt 1
+02:48  hunter    mutant 3203df27: Tirion wrote 1 file(s) in 47s
+02:48  hunter    hunter → auditor: mutant 3203df27: test ready for the gates
+02:48  auditor   mutant 3203df27: gates 1-5 passed
+02:48  auditor   mutant 3203df27: PR #130 opened on aryamanraj2/picomatch
+02:49  auditor   mutant 3203df27: accepted, PR #130, quality gate PASSED, merged into master
+02:49  auditor   auditor → reporter: mutant 3203df27: accepted
+02:49  system    mutant 1191: start (stage: survived)
+02:49  hunter    mutant 325ad43c: Tirion attempt 1
+02:50  hunter    mutant 325ad43c: Tirion wrote 1 file(s) in 34s
+02:50  hunter    hunter → auditor: mutant 325ad43c: test ready for the gates
+02:50  auditor   mutant 325ad43c: gates 1-5 passed
+02:50  auditor   mutant 325ad43c: PR #131 opened on aryamanraj2/picomatch
+02:51  auditor   mutant 325ad43c: accepted, PR #131, quality gate PASSED, merged into master
+02:51  auditor   auditor → reporter: mutant 325ad43c: accepted
+02:51  system    mutant 54: start (stage: survived)
+02:51  hunter    mutant 350ba8e5: Tirion attempt 1
+02:51  hunter    mutant 350ba8e5: Tirion wrote 1 file(s) in 27s
+02:51  hunter    hunter → auditor: mutant 350ba8e5: test ready for the gates
+02:51  auditor   mutant 350ba8e5: gates 1-5 passed
+02:51  auditor   mutant 350ba8e5: PR #132 opened on aryamanraj2/picomatch
+02:53  auditor   mutant 350ba8e5: accepted, PR #132, quality gate PASSED, merged into master
+02:53  auditor   auditor → reporter: mutant 350ba8e5: accepted
+02:53  system    mutant 201: start (stage: survived)
+02:53  hunter    mutant 3516453d: Tirion attempt 1
+02:53  hunter    mutant 3516453d: Tirion wrote 1 file(s) in 36s
+02:53  hunter    hunter → auditor: mutant 3516453d: test ready for the gates
+02:53  auditor   mutant 3516453d: gates 1-5 passed
+02:54  auditor   mutant 3516453d: PR #133 opened on aryamanraj2/picomatch
+02:55  auditor   mutant 3516453d: accepted, PR #133, quality gate PASSED, merged into master
+02:55  auditor   auditor → reporter: mutant 3516453d: accepted
+02:55  system    mutant 496: start (stage: survived)
+02:55  hunter    mutant 355083d7: Tirion attempt 1
+02:55  hunter    mutant 355083d7: stuck: equivalent: `isExtglob` is read only on line 498, which already requires `tok.type !== 'paren'`, so changing the `'paren'` comparison on line 496 to `""` (a type no token ever has) can't change the outcome of that condition.
+02:55  hunter    hunter → reporter: mutant 355083d7: stuck, needs you
+02:55  system    mutant 1145: start (stage: survived)
+02:55  hunter    mutant 3568dc71: Tirion attempt 1
+02:56  hunter    mutant 3568dc71: Tirion wrote 1 file(s) in 43s
+02:56  hunter    hunter → auditor: mutant 3568dc71: test ready for the gates
+02:56  auditor   mutant 3568dc71: gates 1-5 passed
+02:56  auditor   mutant 3568dc71: PR #134 opened on aryamanraj2/picomatch
+02:57  auditor   mutant 3568dc71: accepted, PR #134, quality gate PASSED, merged into master
+02:57  auditor   auditor → reporter: mutant 3568dc71: accepted
+02:57  system    mutant 675: start (stage: survived)
+02:57  hunter    mutant 35751f4c: Tirion attempt 1
+02:58  hunter    mutant 35751f4c: Tirion wrote 1 file(s) in 30s
+02:58  hunter    hunter → auditor: mutant 35751f4c: test ready for the gates
+02:58  auditor   mutant 35751f4c: gates 1-5 passed
+02:58  auditor   mutant 35751f4c: PR #135 opened on aryamanraj2/picomatch
+02:59  auditor   mutant 35751f4c: accepted, PR #135, quality gate PASSED, merged into master
+02:59  auditor   auditor → reporter: mutant 35751f4c: accepted
+02:59  system    mutant 834: start (stage: survived)
+02:59  hunter    mutant 35de4463: Tirion attempt 1
+03:02  chaos     killed the crew (kill 13 of the night)
+03:02  saboteur  lib/parse.js: 2023 mutants, 505 survived
+03:02  saboteur  saboteur → hunter: 505 surviving mutants queued
+03:02  system    picked up again from mutant 101 of 505 (stage: hunting)
+03:02  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+03:02  system    mutant 834: start (stage: hunting)
+03:02  hunter    mutant 35de4463: killed a Tirion left running by an earlier crew (pid 95610)
+03:02  hunter    mutant 35de4463: Tirion attempt 1
+03:08  hunter    mutant 35de4463: stuck: equivalent: line 834's `prev.type === 'bracket' && prev.value.length === 1` can never be true when reached, because a one-character `[` token only exists while `state.brackets > 0`, where the earlier character-class branch (line 718) takes the `]` first and `continue`s.
+03:08  hunter    hunter → reporter: mutant 35de4463: stuck, needs you
+03:08  system    mutant 1207: start (stage: survived)
+03:08  hunter    mutant 371eb10e: Tirion attempt 1
+03:08  hunter    mutant 371eb10e: Tirion wrote 1 file(s) in 27s
+03:08  hunter    hunter → auditor: mutant 371eb10e: test ready for the gates
+03:08  auditor   mutant 371eb10e: gates 1-5 passed
+03:09  auditor   mutant 371eb10e: PR #136 opened on aryamanraj2/picomatch
+03:10  auditor   mutant 371eb10e: accepted, PR #136, quality gate PASSED, merged into master
+03:10  auditor   auditor → reporter: mutant 371eb10e: accepted
+03:10  system    mutant 1040: start (stage: survived)
+03:10  hunter    mutant 37d6d727: Tirion attempt 1
+03:10  hunter    mutant 37d6d727: Tirion wrote 1 file(s) in 27s
+03:10  hunter    hunter → auditor: mutant 37d6d727: test ready for the gates
+03:10  auditor   mutant 37d6d727: gates 1-5 passed
+03:10  auditor   mutant 37d6d727: PR #137 opened on aryamanraj2/picomatch
+03:12  auditor   mutant 37d6d727: accepted, PR #137, quality gate PASSED, merged into master
+03:12  auditor   auditor → reporter: mutant 37d6d727: accepted
+03:12  system    mutant 799: start (stage: survived)
+03:12  hunter    mutant 39050f9b: Tirion attempt 1
+03:12  hunter    mutant 39050f9b: Tirion wrote 1 file(s) in 25s
+03:12  hunter    hunter → auditor: mutant 39050f9b: test ready for the gates
+03:12  auditor   mutant 39050f9b: gates 1-5 passed
+03:12  auditor   mutant 39050f9b: PR #138 opened on aryamanraj2/picomatch
+03:13  auditor   mutant 39050f9b: accepted, PR #138, quality gate PASSED, merged into master
+03:13  auditor   auditor → reporter: mutant 39050f9b: accepted
+03:13  system    mutant 1312: start (stage: survived)
+03:13  hunter    mutant 3912d40c: Tirion attempt 1
+03:14  hunter    mutant 3912d40c: Tirion wrote 1 file(s) in 29s
+03:14  hunter    hunter → auditor: mutant 3912d40c: test ready for the gates
+03:14  auditor   mutant 3912d40c: gates 1-5 passed
+03:14  auditor   mutant 3912d40c: PR #139 opened on aryamanraj2/picomatch
+03:15  chaos     killed the crew (kill 14 of the night)
+03:15  saboteur  lib/parse.js: 2023 mutants, 505 survived
+03:15  saboteur  saboteur → hunter: 505 surviving mutants queued
+03:15  system    picked up again from mutant 105 of 505 (stage: auditing)
+03:15  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+03:15  system    mutant 1312: start (stage: auditing)
+03:15  auditor   mutant 3912d40c: accepted, PR #139, quality gate PASSED, merged into master
+03:15  auditor   auditor → reporter: mutant 3912d40c: accepted
+03:15  system    mutant 192: start (stage: survived)
+03:15  hunter    mutant 39676d73: Tirion attempt 1
+03:16  hunter    mutant 39676d73: Tirion wrote 1 file(s) in 31s
+03:16  hunter    hunter → auditor: mutant 39676d73: test ready for the gates
+03:16  auditor   mutant 39676d73: gates 1-5 passed
+03:16  auditor   mutant 39676d73: PR #140 opened on aryamanraj2/picomatch
+03:17  auditor   mutant 39676d73: accepted, PR #140, quality gate PASSED, merged into master
+03:17  auditor   auditor → reporter: mutant 39676d73: accepted
+03:17  system    mutant 416: start (stage: survived)
+03:17  hunter    mutant 39da0fe4: Tirion attempt 1
+03:18  hunter    mutant 39da0fe4: Tirion wrote 1 file(s) in 23s
+03:18  hunter    hunter → auditor: mutant 39da0fe4: test ready for the gates
+03:18  auditor   mutant 39da0fe4: gates 1-5 passed
+03:18  auditor   mutant 39da0fe4: PR #141 opened on aryamanraj2/picomatch
+03:19  auditor   mutant 39da0fe4: accepted, PR #141, quality gate PASSED, merged into master
+03:19  auditor   auditor → reporter: mutant 39da0fe4: accepted
+03:19  system    mutant 860: start (stage: survived)
+03:19  hunter    mutant 3b2ebaac: Tirion attempt 1
+03:20  hunter    mutant 3b2ebaac: Tirion wrote 1 file(s) in 41s
+03:20  hunter    hunter → auditor: mutant 3b2ebaac: test ready for the gates
+03:20  auditor   mutant 3b2ebaac: gates 1-5 passed
+03:20  auditor   mutant 3b2ebaac: PR #142 opened on aryamanraj2/picomatch
+03:21  auditor   mutant 3b2ebaac: accepted, PR #142, quality gate PASSED, merged into master
+03:21  auditor   auditor → reporter: mutant 3b2ebaac: accepted
+03:21  system    mutant 301: start (stage: survived)
+03:21  hunter    mutant 3c2d4ac0: Tirion attempt 1
+03:22  hunter    mutant 3c2d4ac0: Tirion wrote 1 file(s) in 29s
+03:22  hunter    hunter → auditor: mutant 3c2d4ac0: test ready for the gates
+03:22  auditor   mutant 3c2d4ac0: gates 1-5 passed
+03:22  auditor   mutant 3c2d4ac0: PR #143 opened on aryamanraj2/picomatch
+03:23  auditor   mutant 3c2d4ac0: accepted, PR #143, quality gate PASSED, merged into master
+03:23  auditor   auditor → reporter: mutant 3c2d4ac0: accepted
+03:23  system    mutant 986: start (stage: survived)
+03:23  hunter    mutant 3ca18d57: Tirion attempt 1
+03:23  hunter    mutant 3ca18d57: Tirion wrote 1 file(s) in 34s
+03:23  hunter    hunter → auditor: mutant 3ca18d57: test ready for the gates
+03:23  auditor   mutant 3ca18d57: gates 1-5 passed
+03:24  auditor   mutant 3ca18d57: PR #144 opened on aryamanraj2/picomatch
+03:24  chaos     killed the crew (kill 15 of the night)
+03:25  saboteur  lib/parse.js: 2023 mutants, 505 survived
+03:25  saboteur  saboteur → hunter: 505 surviving mutants queued
+03:25  system    picked up again from mutant 110 of 505 (stage: auditing)
+03:25  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+03:25  system    mutant 986: start (stage: auditing)
+03:25  auditor   mutant 3ca18d57: accepted, PR #144, quality gate PASSED, merged into master
+03:25  auditor   auditor → reporter: mutant 3ca18d57: accepted
+03:25  system    mutant 182: start (stage: survived)
+03:25  hunter    mutant 3cabaa59: Tirion attempt 1
+03:25  hunter    mutant 3cabaa59: Tirion wrote 1 file(s) in 28s
+03:25  hunter    hunter → auditor: mutant 3cabaa59: test ready for the gates
+03:25  auditor   mutant 3cabaa59: gates 1-5 passed
+03:26  auditor   mutant 3cabaa59: PR #145 opened on aryamanraj2/picomatch
+03:26  auditor   mutant 3cabaa59: accepted, PR #145, quality gate PASSED, merged into master
+03:26  auditor   auditor → reporter: mutant 3cabaa59: accepted
+03:26  system    mutant 496: start (stage: survived)
+03:26  hunter    mutant 3cfbed2b: Tirion attempt 1
+03:27  hunter    mutant 3cfbed2b: Tirion wrote 1 file(s) in 34s
+03:27  hunter    hunter → auditor: mutant 3cfbed2b: test ready for the gates
+03:27  auditor   mutant 3cfbed2b: gates 1-5 passed
+03:27  auditor   mutant 3cfbed2b: PR #146 opened on aryamanraj2/picomatch
+03:28  auditor   mutant 3cfbed2b: accepted, PR #146, quality gate PASSED, merged into master
+03:28  auditor   auditor → reporter: mutant 3cfbed2b: accepted
+03:28  system    mutant 34: start (stage: survived)
+03:28  hunter    mutant 3d0f5535: Tirion attempt 1
+03:29  hunter    mutant 3d0f5535: Tirion wrote 1 file(s) in 26s
+03:29  hunter    hunter → auditor: mutant 3d0f5535: test ready for the gates
+03:29  auditor   mutant 3d0f5535: gates 1-5 passed
+03:29  auditor   mutant 3d0f5535: PR #147 opened on aryamanraj2/picomatch
+03:30  auditor   mutant 3d0f5535: accepted, PR #147, quality gate PASSED, merged into master
+03:30  auditor   auditor → reporter: mutant 3d0f5535: accepted
+03:30  system    mutant 1160: start (stage: survived)
+03:30  hunter    mutant 3d37ca1d: Tirion attempt 1
+03:31  hunter    mutant 3d37ca1d: Tirion wrote 1 file(s) in 32s
+03:31  hunter    hunter → auditor: mutant 3d37ca1d: test ready for the gates
+03:31  auditor   mutant 3d37ca1d: gates 1-5 passed
+03:31  auditor   mutant 3d37ca1d: PR #148 opened on aryamanraj2/picomatch
+03:32  auditor   mutant 3d37ca1d: accepted, PR #148, quality gate PASSED, merged into master
+03:32  auditor   auditor → reporter: mutant 3d37ca1d: accepted
+03:32  system    mutant 1345: start (stage: survived)
+03:32  hunter    mutant 3d75487f: Tirion attempt 1
+03:32  hunter    mutant 3d75487f: Tirion wrote 1 file(s) in 27s
+03:32  hunter    hunter → auditor: mutant 3d75487f: test ready for the gates
+03:33  auditor   mutant 3d75487f: gates 1-5 passed
+03:33  auditor   mutant 3d75487f: PR #149 opened on aryamanraj2/picomatch
+03:34  auditor   mutant 3d75487f: accepted, PR #149, quality gate PASSED, merged into master
+03:34  auditor   auditor → reporter: mutant 3d75487f: accepted
+03:34  system    mutant 885: start (stage: survived)
+03:34  hunter    mutant 3dec5681: Tirion attempt 1
+03:34  hunter    mutant 3dec5681: Tirion wrote 1 file(s) in 32s
+03:34  hunter    hunter → auditor: mutant 3dec5681: test ready for the gates
+03:34  auditor   mutant 3dec5681: gates 1-5 passed
+03:34  auditor   mutant 3dec5681: PR #150 opened on aryamanraj2/picomatch
+03:36  auditor   mutant 3dec5681: accepted, PR #150, quality gate PASSED, merged into master
+03:36  auditor   auditor → reporter: mutant 3dec5681: accepted
+03:36  system    mutant 301: start (stage: survived)
+03:36  hunter    mutant 3ecfcf8f: Tirion attempt 1
+03:36  hunter    mutant 3ecfcf8f: Tirion wrote 1 file(s) in 25s
+03:36  hunter    hunter → auditor: mutant 3ecfcf8f: test ready for the gates
+03:36  auditor   mutant 3ecfcf8f: gates 1-5 passed
+03:36  auditor   mutant 3ecfcf8f: PR #151 opened on aryamanraj2/picomatch
+03:37  auditor   mutant 3ecfcf8f: accepted, PR #151, quality gate PASSED, merged into master
+03:37  auditor   auditor → reporter: mutant 3ecfcf8f: accepted
+03:37  system    mutant 984: start (stage: survived)
+03:37  hunter    mutant 3f216062: Tirion attempt 1
+03:38  hunter    mutant 3f216062: Tirion wrote 1 file(s) in 25s
+03:38  hunter    hunter → auditor: mutant 3f216062: test ready for the gates
+03:38  auditor   mutant 3f216062: gates 1-5 passed
+03:38  auditor   mutant 3f216062: PR #152 opened on aryamanraj2/picomatch
+03:39  auditor   mutant 3f216062: accepted, PR #152, quality gate PASSED, merged into master
+03:39  auditor   auditor → reporter: mutant 3f216062: accepted
+03:39  system    mutant 275: start (stage: survived)
+03:39  hunter    mutant 3fac2e33: Tirion attempt 1
+03:40  hunter    mutant 3fac2e33: stuck: equivalent: `repeatedExtglobRecursion` is only called from `analyzeRepeatedExtglob` (line 335), with a `branch` that was already trimmed by `splitTopLevel(body).map(branch => branch.trim())`, so the extra `pattern.trim()` never changes anything.
+03:40  hunter    hunter → reporter: mutant 3fac2e33: stuck, needs you
+03:40  system    mutant 1408: start (stage: survived)
+03:40  hunter    mutant 416a2d86: Tirion attempt 1
+03:40  hunter    mutant 416a2d86: Tirion wrote 1 file(s) in 33s
+03:40  hunter    hunter → auditor: mutant 416a2d86: test ready for the gates
+03:40  auditor   mutant 416a2d86: gates 1-5 passed
+03:40  auditor   mutant 416a2d86: PR #153 opened on aryamanraj2/picomatch
+03:42  auditor   mutant 416a2d86: accepted, PR #153, quality gate PASSED, merged into master
+03:42  auditor   auditor → reporter: mutant 416a2d86: accepted
+03:42  system    mutant 625: start (stage: survived)
+03:42  hunter    mutant 41e26a04: Tirion attempt 1
+03:42  hunter    mutant 41e26a04: Tirion wrote 1 file(s) in 28s
+03:42  hunter    hunter → auditor: mutant 41e26a04: test ready for the gates
+03:42  auditor   mutant 41e26a04: gates 1-5 passed
+03:42  auditor   mutant 41e26a04: PR #154 opened on aryamanraj2/picomatch
+03:42  chaos     killed the crew (kill 16 of the night)
+03:43  saboteur  lib/parse.js: 2023 mutants, 505 survived
+03:43  saboteur  saboteur → hunter: 505 surviving mutants queued
+03:43  system    picked up again from mutant 121 of 505 (stage: auditing)
+03:43  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+03:43  system    mutant 625: start (stage: auditing)
+03:43  auditor   mutant 41e26a04: accepted, PR #154, quality gate PASSED, merged into master
+03:43  auditor   auditor → reporter: mutant 41e26a04: accepted
+03:43  system    mutant 1165: start (stage: survived)
+03:43  hunter    mutant 4292e863: Tirion attempt 1
+03:44  hunter    mutant 4292e863: Tirion wrote 1 file(s) in 28s
+03:44  hunter    hunter → auditor: mutant 4292e863: test ready for the gates
+03:44  auditor   mutant 4292e863: gates 1-5 passed
+03:44  auditor   mutant 4292e863: PR #155 opened on aryamanraj2/picomatch
+03:45  auditor   mutant 4292e863: accepted, PR #155, quality gate PASSED, merged into master
+03:45  auditor   auditor → reporter: mutant 4292e863: accepted
+03:45  system    mutant 187: start (stage: survived)
+03:45  hunter    mutant 42dada2d: Tirion attempt 1
+03:46  hunter    mutant 42dada2d: Tirion wrote 1 file(s) in 32s
+03:46  hunter    hunter → auditor: mutant 42dada2d: test ready for the gates
+03:46  auditor   mutant 42dada2d: gates 1-5 passed
+03:46  auditor   mutant 42dada2d: PR #156 opened on aryamanraj2/picomatch
+03:47  auditor   mutant 42dada2d: accepted, PR #156, quality gate PASSED, merged into master
+03:47  auditor   auditor → reporter: mutant 42dada2d: accepted
+03:47  system    mutant 648: start (stage: survived)
+03:47  hunter    mutant 4351d2e1: Tirion attempt 1
+03:47  hunter    mutant 4351d2e1: Tirion wrote 1 file(s) in 26s
+03:47  hunter    hunter → auditor: mutant 4351d2e1: test ready for the gates
+03:48  auditor   mutant 4351d2e1: gates 1-5 passed
+03:48  auditor   mutant 4351d2e1: PR #157 opened on aryamanraj2/picomatch
+03:49  auditor   mutant 4351d2e1: accepted, PR #157, quality gate PASSED, merged into master
+03:49  auditor   auditor → reporter: mutant 4351d2e1: accepted
+03:49  system    mutant 719: start (stage: survived)
+03:49  hunter    mutant 44eda32a: Tirion attempt 1
+03:49  hunter    mutant 44eda32a: Tirion wrote 1 file(s) in 26s
+03:49  hunter    hunter → auditor: mutant 44eda32a: test ready for the gates
+03:49  auditor   mutant 44eda32a: gates 1-5 passed
+03:49  auditor   mutant 44eda32a: PR #158 opened on aryamanraj2/picomatch
+03:51  auditor   mutant 44eda32a: accepted, PR #158, quality gate PASSED, merged into master
+03:51  auditor   auditor → reporter: mutant 44eda32a: accepted
+03:51  system    mutant 155: start (stage: survived)
+03:51  hunter    mutant 456c5957: Tirion attempt 1
+03:51  hunter    mutant 456c5957: stuck: equivalent: line 151 only lets execution reach line 155 when `a` and `b` are both non-empty repetitions of the same character (empty values are removed by `filter(Boolean)`), so one is always a prefix of the other and the condition is already always true.
+03:51  hunter    hunter → reporter: mutant 456c5957: stuck, needs you
+03:51  system    mutant 301: start (stage: survived)
+03:51  hunter    mutant 45bcd1ee: Tirion attempt 1
+03:52  hunter    mutant 45bcd1ee: Tirion wrote 1 file(s) in 27s
+03:52  hunter    hunter → auditor: mutant 45bcd1ee: test ready for the gates
+03:52  auditor   mutant 45bcd1ee: gates 1-5 passed
+03:52  auditor   mutant 45bcd1ee: PR #159 opened on aryamanraj2/picomatch
+03:52  chaos     killed the crew (kill 17 of the night)
+03:53  saboteur  lib/parse.js: 2023 mutants, 505 survived
+03:53  saboteur  saboteur → hunter: 505 surviving mutants queued
+03:53  system    picked up again from mutant 127 of 505 (stage: auditing)
+03:53  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+03:53  system    mutant 301: start (stage: auditing)
+03:53  auditor   mutant 45bcd1ee: accepted, PR #159, quality gate PASSED, merged into master
+03:53  auditor   auditor → reporter: mutant 45bcd1ee: accepted
+03:53  system    mutant 648: start (stage: survived)
+03:53  hunter    mutant 460a0c2a: Tirion attempt 1
+03:54  hunter    mutant 460a0c2a: Tirion wrote 1 file(s) in 38s
+03:54  hunter    hunter → auditor: mutant 460a0c2a: test ready for the gates
+03:54  auditor   mutant 460a0c2a: gates 1-5 passed
+03:54  auditor   mutant 460a0c2a: PR #160 opened on aryamanraj2/picomatch
+03:55  auditor   mutant 460a0c2a: accepted, PR #160, quality gate PASSED, merged into master
+03:55  auditor   auditor → reporter: mutant 460a0c2a: accepted
+03:55  system    mutant 987: start (stage: survived)
+03:55  hunter    mutant 461267b9: Tirion attempt 1
+03:56  hunter    mutant 461267b9: Tirion wrote 1 file(s) in 29s
+03:56  hunter    hunter → auditor: mutant 461267b9: test ready for the gates
+03:56  auditor   mutant 461267b9: gates 1-5 passed
+03:56  auditor   mutant 461267b9: PR #161 opened on aryamanraj2/picomatch
+03:57  auditor   mutant 461267b9: accepted, PR #161, quality gate PASSED, merged into master
+03:57  auditor   auditor → reporter: mutant 461267b9: accepted
+03:57  system    mutant 598: start (stage: survived)
+03:57  hunter    mutant 472809e0: Tirion attempt 1
+03:58  hunter    mutant 472809e0: Tirion wrote 1 file(s) in 37s
+03:58  hunter    hunter → auditor: mutant 472809e0: test ready for the gates
+03:58  auditor   mutant 472809e0: gates 1-5 passed
+03:58  auditor   mutant 472809e0: PR #162 opened on aryamanraj2/picomatch
+03:59  auditor   mutant 472809e0: accepted, PR #162, quality gate PASSED, merged into master
+03:59  auditor   auditor → reporter: mutant 472809e0: accepted
+03:59  system    mutant 155: start (stage: survived)
+03:59  hunter    mutant 476b27bc: Tirion attempt 1
+03:59  hunter    mutant 476b27bc: stuck: equivalent: at line 155, `a` and `b` have already been checked to be non-empty repeats of the same character (`a[0]`), so `b.startsWith(a)` and `b.endsWith(a)` are both true exactly when `b.length >= a.length`.
+03:59  hunter    hunter → reporter: mutant 476b27bc: stuck, needs you
+03:59  system    mutant 648: start (stage: survived)
+03:59  hunter    mutant 47e2abee: Tirion attempt 1
+04:00  hunter    mutant 47e2abee: Tirion wrote 1 file(s) in 25s
+04:00  hunter    hunter → auditor: mutant 47e2abee: test ready for the gates
+04:00  auditor   mutant 47e2abee: gates 1-5 passed
+04:00  auditor   mutant 47e2abee: PR #163 opened on aryamanraj2/picomatch
+04:01  auditor   mutant 47e2abee: accepted, PR #163, quality gate PASSED, merged into master
+04:01  auditor   auditor → reporter: mutant 47e2abee: accepted
+04:01  system    mutant 1165: start (stage: survived)
+04:01  hunter    mutant 48d99477: Tirion attempt 1
+04:01  hunter    mutant 48d99477: Tirion wrote 1 file(s) in 36s
+04:01  hunter    hunter → auditor: mutant 48d99477: test ready for the gates
+04:01  auditor   mutant 48d99477: gates 1-5 passed
+04:02  auditor   mutant 48d99477: PR #164 opened on aryamanraj2/picomatch
+04:03  auditor   mutant 48d99477: accepted, PR #164, quality gate PASSED, merged into master
+04:03  auditor   auditor → reporter: mutant 48d99477: accepted
+04:03  system    mutant 1312: start (stage: survived)
+04:03  hunter    mutant 49fba762: Tirion attempt 1
+04:03  hunter    mutant 49fba762: Tirion wrote 1 file(s) in 26s
+04:03  hunter    hunter → auditor: mutant 49fba762: test ready for the gates
+04:03  auditor   mutant 49fba762: gates 1-5 passed
+04:03  auditor   mutant 49fba762: PR #165 opened on aryamanraj2/picomatch
+04:05  auditor   mutant 49fba762: accepted, PR #165, quality gate PASSED, merged into master
+04:05  auditor   auditor → reporter: mutant 49fba762: accepted
+04:05  system    mutant 110: start (stage: survived)
+04:05  hunter    mutant 4a5175e5: Tirion attempt 1
+04:05  hunter    mutant 4a5175e5: Tirion wrote 1 file(s) in 30s
+04:05  hunter    hunter → auditor: mutant 4a5175e5: test ready for the gates
+04:05  auditor   mutant 4a5175e5: gates 1-5 passed
+04:05  auditor   mutant 4a5175e5: PR #166 opened on aryamanraj2/picomatch
+04:06  chaos     killed the crew (kill 18 of the night)
+04:06  saboteur  lib/parse.js: 2023 mutants, 505 survived
+04:06  saboteur  saboteur → hunter: 505 surviving mutants queued
+04:06  system    picked up again from mutant 135 of 505 (stage: auditing)
+04:06  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+04:06  system    mutant 110: start (stage: auditing)
+04:07  auditor   mutant 4a5175e5: accepted, PR #166, quality gate PASSED, merged into master
+04:07  auditor   auditor → reporter: mutant 4a5175e5: accepted
+04:07  system    mutant 374: start (stage: survived)
+04:07  hunter    mutant 4ac989c3: Tirion attempt 1
+04:07  hunter    mutant 4ac989c3: Tirion wrote 1 file(s) in 23s
+04:07  hunter    hunter → auditor: mutant 4ac989c3: test ready for the gates
+04:07  auditor   mutant 4ac989c3: gates 1-5 passed
+04:07  auditor   mutant 4ac989c3: PR #167 opened on aryamanraj2/picomatch
+04:08  auditor   mutant 4ac989c3: accepted, PR #167, quality gate PASSED, merged into master
+04:08  auditor   auditor → reporter: mutant 4ac989c3: accepted
+04:08  system    mutant 78: start (stage: survived)
+04:08  hunter    mutant 4b199c99: Tirion attempt 1
+04:09  hunter    mutant 4b199c99: Tirion wrote 1 file(s) in 29s
+04:09  hunter    hunter → auditor: mutant 4b199c99: test ready for the gates
+04:09  auditor   mutant 4b199c99: gates 1-5 passed
+04:09  auditor   mutant 4b199c99: PR #168 opened on aryamanraj2/picomatch
+04:10  auditor   mutant 4b199c99: accepted, PR #168, quality gate PASSED, merged into master
+04:10  auditor   auditor → reporter: mutant 4b199c99: accepted
+04:10  system    mutant 1165: start (stage: survived)
+04:10  hunter    mutant 4b3be19b: Tirion attempt 1
+04:11  hunter    mutant 4b3be19b: Tirion wrote 1 file(s) in 32s
+04:11  hunter    hunter → auditor: mutant 4b3be19b: test ready for the gates
+04:11  auditor   mutant 4b3be19b: gates 1-5 passed
+04:11  auditor   mutant 4b3be19b: PR #169 opened on aryamanraj2/picomatch
+04:12  auditor   mutant 4b3be19b: accepted, PR #169, quality gate PASSED, merged into master
+04:12  auditor   auditor → reporter: mutant 4b3be19b: accepted
+04:12  system    mutant 135: start (stage: survived)
+04:12  hunter    mutant 4b4e4f3c: Tirion attempt 1
+04:13  hunter    mutant 4b4e4f3c: Tirion wrote 1 file(s) in 27s
+04:13  hunter    hunter → auditor: mutant 4b4e4f3c: test ready for the gates
+04:13  auditor   mutant 4b4e4f3c: gates 1-5 passed
+04:13  auditor   mutant 4b4e4f3c: PR #170 opened on aryamanraj2/picomatch
+04:14  auditor   mutant 4b4e4f3c: accepted, PR #170, quality gate PASSED, merged into master
+04:14  auditor   auditor → reporter: mutant 4b4e4f3c: accepted
+04:14  system    mutant 201: start (stage: survived)
+04:14  hunter    mutant 4b74da20: Tirion attempt 1
+04:14  hunter    mutant 4b74da20: Tirion wrote 1 file(s) in 28s
+04:14  hunter    hunter → auditor: mutant 4b74da20: test ready for the gates
+04:14  auditor   mutant 4b74da20: gates 1-5 passed
+04:14  auditor   mutant 4b74da20: PR #171 opened on aryamanraj2/picomatch
+04:15  auditor   mutant 4b74da20: accepted, PR #171, quality gate PASSED, merged into master
+04:15  auditor   auditor → reporter: mutant 4b74da20: accepted
+04:15  system    mutant 561: start (stage: survived)
+04:15  hunter    mutant 4bb1be7b: Tirion attempt 1
+04:16  hunter    mutant 4bb1be7b: Tirion wrote 1 file(s) in 66s
+04:16  hunter    hunter → auditor: mutant 4bb1be7b: test ready for the gates
+04:16  auditor   mutant 4bb1be7b: gates 1-5 passed
+04:17  auditor   mutant 4bb1be7b: PR #172 opened on aryamanraj2/picomatch
+04:18  auditor   mutant 4bb1be7b: accepted, PR #172, quality gate PASSED, merged into master
+04:18  auditor   auditor → reporter: mutant 4bb1be7b: accepted
+04:18  system    mutant 1227: start (stage: survived)
+04:18  hunter    mutant 4d800cf2: Tirion attempt 1
+04:18  hunter    mutant 4d800cf2: Tirion wrote 1 file(s) in 33s
+04:18  hunter    hunter → auditor: mutant 4d800cf2: test ready for the gates
+04:18  auditor   mutant 4d800cf2: gates 1-5 passed
+04:18  auditor   mutant 4d800cf2: PR #173 opened on aryamanraj2/picomatch
+04:20  auditor   mutant 4d800cf2: accepted, PR #173, quality gate PASSED, merged into master
+04:20  auditor   auditor → reporter: mutant 4d800cf2: accepted
+04:20  system    mutant 1402: start (stage: survived)
+04:20  hunter    mutant 4f5d2ef7: Tirion attempt 1
+04:20  hunter    mutant 4f5d2ef7: Tirion wrote 1 file(s) in 28s
+04:20  hunter    hunter → auditor: mutant 4f5d2ef7: test ready for the gates
+04:20  auditor   mutant 4f5d2ef7: gates 1-5 passed
+04:20  auditor   mutant 4f5d2ef7: PR #174 opened on aryamanraj2/picomatch
+04:21  auditor   mutant 4f5d2ef7: accepted, PR #174, quality gate PASSED, merged into master
+04:21  auditor   auditor → reporter: mutant 4f5d2ef7: accepted
+04:21  system    mutant 1270: start (stage: survived)
+04:21  hunter    mutant 4fd5564a: Tirion attempt 1
+04:22  hunter    mutant 4fd5564a: Tirion wrote 1 file(s) in 26s
+04:22  hunter    hunter → auditor: mutant 4fd5564a: test ready for the gates
+04:22  auditor   mutant 4fd5564a: gates 1-5 passed
+04:22  auditor   mutant 4fd5564a: PR #175 opened on aryamanraj2/picomatch
+04:23  auditor   mutant 4fd5564a: accepted, PR #175, quality gate PASSED, merged into master
+04:23  auditor   auditor → reporter: mutant 4fd5564a: accepted
+04:23  system    mutant 747: start (stage: survived)
+04:23  hunter    mutant 4ff59e9e: Tirion attempt 1
+04:29  hunter    mutant 4ff59e9e: stuck: equivalent: line 747 is only reached with `value === ']'` when the guard on line 718 has already required `prev.value` to be `'['` or `'[^'`, and nothing in between changes either one when the value is `]`, so replacing that condition with `true` can't change behaviour.
+04:29  hunter    hunter → reporter: mutant 4ff59e9e: stuck, needs you
+04:29  system    mutant 1299: start (stage: survived)
+04:29  hunter    mutant 509ccb01: Tirion attempt 1
+04:29  hunter    mutant 509ccb01: Tirion wrote 1 file(s) in 26s
+04:29  hunter    hunter → auditor: mutant 509ccb01: test ready for the gates
+04:29  auditor   mutant 509ccb01: gates 1-5 passed
+04:29  auditor   mutant 509ccb01: PR #176 opened on aryamanraj2/picomatch
+04:30  chaos     killed the crew (kill 19 of the night)
+04:30  saboteur  lib/parse.js: 2023 mutants, 505 survived
+04:30  saboteur  saboteur → hunter: 505 surviving mutants queued
+04:30  system    picked up again from mutant 146 of 505 (stage: auditing)
+04:30  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+04:30  system    mutant 1299: start (stage: auditing)
+04:30  auditor   mutant 509ccb01: accepted, PR #176, quality gate PASSED, merged into master
+04:30  auditor   auditor → reporter: mutant 509ccb01: accepted
+04:30  system    mutant 1166: start (stage: survived)
+04:30  hunter    mutant 50cd728c: Tirion attempt 1
+04:31  hunter    mutant 50cd728c: attempt 1 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+04:31  hunter    mutant 50cd728c: Tirion attempt 2
+04:32  hunter    mutant 50cd728c: attempt 2 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+04:32  hunter    mutant 50cd728c: Tirion attempt 3
+04:33  hunter    mutant 50cd728c: attempt 3 failed: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+04:33  hunter    mutant 50cd728c: stuck: Tirion failed 3 times: Tirion exited with 1: non-interactive prompt requested permission; this permission needs an explicit non-interactive choice; --prompt-permission-mode allow-and-record allows this request once and records it, --prompt-permission-mode auto-approve-ask allows each request once without saving rules, and a matching Permission
+04:33  hunter    hunter → reporter: mutant 50cd728c: stuck, needs you
+04:33  system    mutant 1186: start (stage: survived)
+04:33  hunter    mutant 526fde26: Tirion attempt 1
+04:34  hunter    mutant 526fde26: Tirion wrote 1 file(s) in 32s
+04:34  hunter    hunter → auditor: mutant 526fde26: test ready for the gates
+04:34  auditor   mutant 526fde26: gates 1-5 passed
+04:34  auditor   mutant 526fde26: PR #177 opened on aryamanraj2/picomatch
+04:35  auditor   mutant 526fde26: accepted, PR #177, quality gate PASSED, merged into master
+04:35  auditor   auditor → reporter: mutant 526fde26: accepted
+04:35  system    mutant 771: start (stage: survived)
+04:35  hunter    mutant 52a27630: Tirion attempt 1
+04:36  hunter    mutant 52a27630: Tirion wrote 1 file(s) in 43s
+04:36  hunter    hunter → auditor: mutant 52a27630: test ready for the gates
+04:36  auditor   mutant 52a27630: gates 1-5 passed
+04:36  auditor   mutant 52a27630: PR #178 opened on aryamanraj2/picomatch
+04:37  auditor   mutant 52a27630: accepted, PR #178, quality gate PASSED, merged into master
+04:37  auditor   auditor → reporter: mutant 52a27630: accepted
+04:37  system    mutant 416: start (stage: survived)
+04:37  hunter    mutant 52ad0569: Tirion attempt 1
+04:37  hunter    mutant 52ad0569: Tirion wrote 1 file(s) in 25s
+04:37  hunter    hunter → auditor: mutant 52ad0569: test ready for the gates
+04:37  auditor   mutant 52ad0569: gates 1-5 passed
+04:37  auditor   mutant 52ad0569: PR #179 opened on aryamanraj2/picomatch
+04:38  chaos     killed the crew (kill 20 of the night)
+04:38  saboteur  lib/parse.js: 2023 mutants, 505 survived
+04:38  saboteur  saboteur → hunter: 505 surviving mutants queued
+04:38  system    picked up again from mutant 150 of 505 (stage: auditing)
+04:38  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+04:38  system    mutant 416: start (stage: auditing)
+04:39  auditor   mutant 52ad0569: accepted, PR #179, quality gate PASSED, merged into master
+04:39  auditor   auditor → reporter: mutant 52ad0569: accepted
+04:39  system    mutant 495: start (stage: survived)
+04:39  hunter    mutant 52baa40e: Tirion attempt 1
+04:39  hunter    mutant 52baa40e: Tirion wrote 1 file(s) in 28s
+04:39  hunter    hunter → auditor: mutant 52baa40e: test ready for the gates
+04:39  auditor   mutant 52baa40e: gates 1-5 passed
+04:40  auditor   mutant 52baa40e: PR #180 opened on aryamanraj2/picomatch
+04:41  auditor   mutant 52baa40e: accepted, PR #180, quality gate PASSED, merged into master
+04:41  auditor   auditor → reporter: mutant 52baa40e: accepted
+04:41  system    mutant 1300: start (stage: survived)
+04:41  hunter    mutant 5310f3e2: Tirion attempt 1
+04:41  hunter    mutant 5310f3e2: Tirion wrote 1 file(s) in 26s
+04:41  hunter    hunter → auditor: mutant 5310f3e2: test ready for the gates
+04:41  auditor   mutant 5310f3e2: gates 1-5 passed
+04:41  auditor   mutant 5310f3e2: PR #181 opened on aryamanraj2/picomatch
+04:43  auditor   mutant 5310f3e2: accepted, PR #181, quality gate PASSED, merged into master
+04:43  auditor   auditor → reporter: mutant 5310f3e2: accepted
+04:43  system    mutant 266: start (stage: survived)
+04:43  hunter    mutant 53b172ac: Tirion attempt 1
+04:43  hunter    mutant 53b172ac: Tirion wrote 1 file(s) in 27s
+04:43  hunter    hunter → auditor: mutant 53b172ac: test ready for the gates
+04:43  auditor   mutant 53b172ac: gates 1-5 passed
+04:43  auditor   mutant 53b172ac: PR #182 opened on aryamanraj2/picomatch
+04:44  auditor   mutant 53b172ac: accepted, PR #182, quality gate PASSED, merged into master
+04:44  auditor   auditor → reporter: mutant 53b172ac: accepted
+04:44  system    mutant 820: start (stage: survived)
+04:44  hunter    mutant 55daaa86: Tirion attempt 1
+04:45  hunter    mutant 55daaa86: Tirion wrote 1 file(s) in 26s
+04:45  hunter    hunter → auditor: mutant 55daaa86: test ready for the gates
+04:45  auditor   mutant 55daaa86: gates 1-5 passed
+04:45  auditor   mutant 55daaa86: PR #183 opened on aryamanraj2/picomatch
+04:46  auditor   mutant 55daaa86: accepted, PR #183, quality gate PASSED, merged into master
+04:46  auditor   auditor → reporter: mutant 55daaa86: accepted
+04:46  system    mutant 1166: start (stage: survived)
+04:46  hunter    mutant 564a8579: Tirion attempt 1
+04:47  hunter    mutant 564a8579: Tirion wrote 1 file(s) in 45s
+04:47  hunter    hunter → auditor: mutant 564a8579: test ready for the gates
+04:47  auditor   mutant 564a8579: gates 1-5 passed
+04:47  auditor   mutant 564a8579: PR #184 opened on aryamanraj2/picomatch
+04:48  auditor   mutant 564a8579: accepted, PR #184, quality gate PASSED, merged into master
+04:48  auditor   auditor → reporter: mutant 564a8579: accepted
+04:48  system    mutant 63: start (stage: survived)
+04:48  hunter    mutant 56a974e9: Tirion attempt 1
+04:49  hunter    mutant 56a974e9: Tirion wrote 1 file(s) in 29s
+04:49  hunter    hunter → auditor: mutant 56a974e9: test ready for the gates
+04:49  auditor   mutant 56a974e9: gates 1-5 passed
+04:49  auditor   mutant 56a974e9: PR #185 opened on aryamanraj2/picomatch
+04:50  auditor   mutant 56a974e9: accepted, PR #185, quality gate PASSED, merged into master
+04:50  auditor   auditor → reporter: mutant 56a974e9: accepted
+04:50  system    mutant 297: start (stage: survived)
+04:50  hunter    mutant 56da020c: Tirion attempt 1
+04:51  hunter    mutant 56da020c: Tirion wrote 1 file(s) in 26s
+04:51  hunter    hunter → auditor: mutant 56da020c: test ready for the gates
+04:51  auditor   mutant 56da020c: gates 1-5 passed
+04:51  auditor   mutant 56da020c: PR #186 opened on aryamanraj2/picomatch
+04:52  auditor   mutant 56da020c: accepted, PR #186, quality gate PASSED, merged into master
+04:52  auditor   auditor → reporter: mutant 56da020c: accepted
+04:52  system    mutant 426: start (stage: survived)
+04:52  hunter    mutant 57e3e9d2: Tirion attempt 1
+04:52  hunter    mutant 57e3e9d2: Tirion wrote 1 file(s) in 21s
+04:52  hunter    hunter → auditor: mutant 57e3e9d2: test ready for the gates
+04:52  auditor   mutant 57e3e9d2: gates 1-5 passed
+04:52  auditor   mutant 57e3e9d2: PR #187 opened on aryamanraj2/picomatch
+04:53  auditor   mutant 57e3e9d2: accepted, PR #187, quality gate PASSED, merged into master
+04:53  auditor   auditor → reporter: mutant 57e3e9d2: accepted
+04:53  system    mutant 1312: start (stage: survived)
+04:53  hunter    mutant 5806c766: Tirion attempt 1
+04:54  hunter    mutant 5806c766: Tirion wrote 1 file(s) in 25s
+04:54  hunter    hunter → auditor: mutant 5806c766: test ready for the gates
+04:54  auditor   mutant 5806c766: gates 1-5 passed
+04:54  auditor   mutant 5806c766: PR #188 opened on aryamanraj2/picomatch
+04:55  auditor   mutant 5806c766: accepted, PR #188, quality gate PASSED, merged into master
+04:55  auditor   auditor → reporter: mutant 5806c766: accepted
+04:55  system    mutant 1201: start (stage: survived)
+04:55  hunter    mutant 58f1a81f: Tirion attempt 1
+04:55  hunter    mutant 58f1a81f: Tirion wrote 1 file(s) in 31s
+04:55  hunter    hunter → auditor: mutant 58f1a81f: test ready for the gates
+04:55  auditor   mutant 58f1a81f: gates 1-5 passed
+04:55  auditor   mutant 58f1a81f: PR #189 opened on aryamanraj2/picomatch
+04:57  auditor   mutant 58f1a81f: accepted, PR #189, quality gate PASSED, merged into master
+04:57  auditor   auditor → reporter: mutant 58f1a81f: accepted
+04:57  system    mutant 266: start (stage: survived)
+04:57  hunter    mutant 58f4ce40: Tirion attempt 1
+04:57  hunter    mutant 58f4ce40: Tirion wrote 1 file(s) in 32s
+04:57  hunter    hunter → auditor: mutant 58f4ce40: test ready for the gates
+04:57  auditor   mutant 58f4ce40: gates 1-5 passed
+04:57  auditor   mutant 58f4ce40: PR #190 opened on aryamanraj2/picomatch
+04:58  auditor   mutant 58f4ce40: accepted, PR #190, quality gate PASSED, merged into master
+04:58  auditor   auditor → reporter: mutant 58f4ce40: accepted
+04:58  system    mutant 885: start (stage: survived)
+04:58  hunter    mutant 594d03c4: Tirion attempt 1
+04:59  hunter    mutant 594d03c4: Tirion wrote 1 file(s) in 24s
+04:59  hunter    hunter → auditor: mutant 594d03c4: test ready for the gates
+04:59  auditor   mutant 594d03c4: gates 1-5 passed
+04:59  auditor   mutant 594d03c4: PR #191 opened on aryamanraj2/picomatch
+05:00  auditor   mutant 594d03c4: accepted, PR #191, quality gate PASSED, merged into master
+05:00  auditor   auditor → reporter: mutant 594d03c4: accepted
+05:00  system    mutant 83: start (stage: survived)
+05:00  hunter    mutant 599ccc3d: Tirion attempt 1
+05:01  hunter    mutant 599ccc3d: Tirion wrote 1 file(s) in 31s
+05:01  hunter    hunter → auditor: mutant 599ccc3d: test ready for the gates
+05:01  auditor   mutant 599ccc3d: gates 1-5 passed
+05:01  auditor   mutant 599ccc3d: PR #192 opened on aryamanraj2/picomatch
+05:02  auditor   mutant 599ccc3d: accepted, PR #192, quality gate PASSED, merged into master
+05:02  auditor   auditor → reporter: mutant 599ccc3d: accepted
+05:02  system    mutant 187: start (stage: survived)
+05:02  hunter    mutant 59a8e9d9: Tirion attempt 1
+05:03  hunter    mutant 59a8e9d9: Tirion wrote 1 file(s) in 33s
+05:03  hunter    hunter → auditor: mutant 59a8e9d9: test ready for the gates
+05:03  auditor   mutant 59a8e9d9: gates 1-5 passed
+05:03  auditor   mutant 59a8e9d9: PR #193 opened on aryamanraj2/picomatch
+05:03  chaos     killed the crew (kill 21 of the night)
+05:04  saboteur  lib/parse.js: 2023 mutants, 505 survived
+05:04  saboteur  saboteur → hunter: 505 surviving mutants queued
+05:04  system    picked up again from mutant 164 of 505 (stage: auditing)
+05:04  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+05:04  system    mutant 187: start (stage: auditing)
+05:04  auditor   mutant 59a8e9d9: accepted, PR #193, quality gate PASSED, merged into master
+05:04  auditor   auditor → reporter: mutant 59a8e9d9: accepted
+05:04  system    mutant 844: start (stage: survived)
+05:04  hunter    mutant 5a099eee: Tirion attempt 1
+05:04  hunter    mutant 5a099eee: Tirion wrote 1 file(s) in 28s
+05:04  hunter    hunter → auditor: mutant 5a099eee: test ready for the gates
+05:05  auditor   mutant 5a099eee: gates 1-5 passed
+05:05  auditor   mutant 5a099eee: PR #194 opened on aryamanraj2/picomatch
+05:06  auditor   mutant 5a099eee: accepted, PR #194, quality gate PASSED, merged into master
+05:06  auditor   auditor → reporter: mutant 5a099eee: accepted
+05:06  system    mutant 1396: start (stage: survived)
+05:06  hunter    mutant 5a3a8d37: Tirion attempt 1
+05:06  hunter    mutant 5a3a8d37: Tirion wrote 1 file(s) in 27s
+05:06  hunter    hunter → auditor: mutant 5a3a8d37: test ready for the gates
+05:06  auditor   mutant 5a3a8d37: gates 1-5 passed
+05:06  auditor   mutant 5a3a8d37: PR #195 opened on aryamanraj2/picomatch
+05:08  auditor   mutant 5a3a8d37: accepted, PR #195, quality gate PASSED, merged into master
+05:08  auditor   auditor → reporter: mutant 5a3a8d37: accepted
+05:08  system    mutant 448: start (stage: survived)
+05:08  hunter    mutant 5bdbf05f: Tirion attempt 1
+05:08  hunter    mutant 5bdbf05f: Tirion wrote 1 file(s) in 24s
+05:08  hunter    hunter → auditor: mutant 5bdbf05f: test ready for the gates
+05:08  auditor   mutant 5bdbf05f: gates 1-5 passed
+05:08  auditor   mutant 5bdbf05f: PR #196 opened on aryamanraj2/picomatch
+05:09  auditor   mutant 5bdbf05f: accepted, PR #196, quality gate PASSED, merged into master
+05:09  auditor   auditor → reporter: mutant 5bdbf05f: accepted
+05:09  system    mutant 1229: start (stage: survived)
+05:09  hunter    mutant 5c4a60ea: Tirion attempt 1
+05:10  hunter    mutant 5c4a60ea: Tirion wrote 1 file(s) in 31s
+05:10  hunter    hunter → auditor: mutant 5c4a60ea: test ready for the gates
+05:10  auditor   mutant 5c4a60ea: gates 1-5 passed
+05:10  auditor   mutant 5c4a60ea: PR #197 opened on aryamanraj2/picomatch
+05:11  auditor   mutant 5c4a60ea: accepted, PR #197, quality gate PASSED, merged into master
+05:11  auditor   auditor → reporter: mutant 5c4a60ea: accepted
+05:11  system    mutant 966: start (stage: survived)
+05:11  hunter    mutant 5c92b732: Tirion attempt 1
+05:12  hunter    mutant 5c92b732: Tirion wrote 1 file(s) in 25s
+05:12  hunter    hunter → auditor: mutant 5c92b732: test ready for the gates
+05:12  auditor   mutant 5c92b732: gates 1-5 passed
+05:12  auditor   mutant 5c92b732: PR #198 opened on aryamanraj2/picomatch
+05:13  auditor   mutant 5c92b732: accepted, PR #198, quality gate PASSED, merged into master
+05:13  auditor   auditor → reporter: mutant 5c92b732: accepted
+05:13  system    mutant 648: start (stage: survived)
+05:13  hunter    mutant 5c9d2043: Tirion attempt 1
+05:14  hunter    mutant 5c9d2043: Tirion wrote 1 file(s) in 34s
+05:14  hunter    hunter → auditor: mutant 5c9d2043: test ready for the gates
+05:14  auditor   mutant 5c9d2043: gates 1-5 passed
+05:14  auditor   mutant 5c9d2043: PR #199 opened on aryamanraj2/picomatch
+05:14  auditor   mutant 5c9d2043: accepted, PR #199, quality gate PASSED, merged into master
+05:14  auditor   auditor → reporter: mutant 5c9d2043: accepted
+05:14  system    mutant 135: start (stage: survived)
+05:14  hunter    mutant 5d041843: Tirion attempt 1
+05:15  hunter    mutant 5d041843: Tirion wrote 1 file(s) in 26s
+05:15  hunter    hunter → auditor: mutant 5d041843: test ready for the gates
+05:15  auditor   mutant 5d041843: gates 1-5 passed
+05:15  auditor   mutant 5d041843: PR #200 opened on aryamanraj2/picomatch
+05:16  auditor   mutant 5d041843: accepted, PR #200, quality gate PASSED, merged into master
+05:16  auditor   auditor → reporter: mutant 5d041843: accepted
+05:16  system    mutant 1372: start (stage: survived)
+05:16  hunter    mutant 5d1cb2d4: Tirion attempt 1
+05:17  hunter    mutant 5d1cb2d4: Tirion wrote 1 file(s) in 25s
+05:17  hunter    hunter → auditor: mutant 5d1cb2d4: test ready for the gates
+05:17  auditor   mutant 5d1cb2d4: gates 1-5 passed
+05:17  auditor   mutant 5d1cb2d4: PR #201 opened on aryamanraj2/picomatch
+05:18  auditor   mutant 5d1cb2d4: accepted, PR #201, quality gate PASSED, merged into master
+05:18  auditor   auditor → reporter: mutant 5d1cb2d4: accepted
+05:18  system    mutant 1165: start (stage: survived)
+05:18  hunter    mutant 5d749087: Tirion attempt 1
+05:19  hunter    mutant 5d749087: Tirion wrote 1 file(s) in 30s
+05:19  hunter    hunter → auditor: mutant 5d749087: test ready for the gates
+05:19  auditor   mutant 5d749087: gates 1-5 passed
+05:19  auditor   mutant 5d749087: PR #202 opened on aryamanraj2/picomatch
+05:20  auditor   mutant 5d749087: accepted, PR #202, quality gate PASSED, merged into master
+05:20  auditor   auditor → reporter: mutant 5d749087: accepted
+05:20  system    mutant 367: start (stage: survived)
+05:20  hunter    mutant 5df8ad30: Tirion attempt 1
+05:20  hunter    mutant 5df8ad30: Tirion wrote 1 file(s) in 26s
+05:20  hunter    hunter → auditor: mutant 5df8ad30: test ready for the gates
+05:20  auditor   mutant 5df8ad30: gates 1-5 passed
+05:20  auditor   mutant 5df8ad30: PR #203 opened on aryamanraj2/picomatch
+05:21  auditor   mutant 5df8ad30: accepted, PR #203, quality gate PASSED, merged into master
+05:21  auditor   auditor → reporter: mutant 5df8ad30: accepted
+05:21  system    mutant 460: start (stage: survived)
+05:21  hunter    mutant 5ebed905: Tirion attempt 1
+05:22  hunter    mutant 5ebed905: Tirion wrote 1 file(s) in 28s
+05:22  hunter    hunter → auditor: mutant 5ebed905: test ready for the gates
+05:22  auditor   mutant 5ebed905: gates 1-5 passed
+05:22  auditor   mutant 5ebed905: PR #204 opened on aryamanraj2/picomatch
+05:23  auditor   mutant 5ebed905: accepted, PR #204, quality gate PASSED, merged into master
+05:23  auditor   auditor → reporter: mutant 5ebed905: accepted
+05:23  system    mutant 1270: start (stage: survived)
+05:23  hunter    mutant 5f6428e7: Tirion attempt 1
+05:23  hunter    mutant 5f6428e7: Tirion wrote 1 file(s) in 29s
+05:23  hunter    hunter → auditor: mutant 5f6428e7: test ready for the gates
+05:24  auditor   mutant 5f6428e7: gates 1-5 passed
+05:24  auditor   mutant 5f6428e7: PR #205 opened on aryamanraj2/picomatch
+05:25  auditor   mutant 5f6428e7: accepted, PR #205, quality gate PASSED, merged into master
+05:25  auditor   auditor → reporter: mutant 5f6428e7: accepted
+05:25  system    mutant 936: start (stage: survived)
+05:25  hunter    mutant 5f885066: Tirion attempt 1
+05:25  hunter    mutant 5f885066: Tirion wrote 1 file(s) in 26s
+05:25  hunter    hunter → auditor: mutant 5f885066: test ready for the gates
+05:25  auditor   mutant 5f885066: gates 1-5 passed
+05:25  auditor   mutant 5f885066: PR #206 opened on aryamanraj2/picomatch
+05:26  auditor   mutant 5f885066: accepted, PR #206, quality gate PASSED, merged into master
+05:26  auditor   auditor → reporter: mutant 5f885066: accepted
+05:26  system    mutant 1208: start (stage: survived)
+05:26  hunter    mutant 5f998acf: Tirion attempt 1
+05:27  hunter    mutant 5f998acf: Tirion wrote 1 file(s) in 26s
+05:27  hunter    hunter → auditor: mutant 5f998acf: test ready for the gates
+05:27  auditor   mutant 5f998acf: gates 1-5 passed
+05:27  auditor   mutant 5f998acf: PR #207 opened on aryamanraj2/picomatch
+05:28  chaos     killed the crew (kill 22 of the night)
+05:28  saboteur  lib/parse.js: 2023 mutants, 505 survived
+05:28  saboteur  saboteur → hunter: 505 surviving mutants queued
+05:28  system    picked up again from mutant 178 of 505 (stage: auditing)
+05:28  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+05:28  system    mutant 1208: start (stage: auditing)
+05:28  auditor   mutant 5f998acf: accepted, PR #207, quality gate PASSED, merged into master
+05:28  auditor   auditor → reporter: mutant 5f998acf: accepted
+05:28  system    mutant 155: start (stage: survived)
+05:28  hunter    mutant 5fcbafb6: Tirion attempt 1
+05:29  hunter    mutant 5fcbafb6: Tirion wrote 1 file(s) in 26s
+05:29  hunter    hunter → auditor: mutant 5fcbafb6: test ready for the gates
+05:29  auditor   mutant 5fcbafb6: gates 1-5 passed
+05:29  auditor   mutant 5fcbafb6: PR #208 opened on aryamanraj2/picomatch
+05:30  auditor   mutant 5fcbafb6: accepted, PR #208, quality gate PASSED, merged into master
+05:30  auditor   auditor → reporter: mutant 5fcbafb6: accepted
+05:30  system    mutant 1369: start (stage: survived)
+05:30  hunter    mutant 6016bc17: Tirion attempt 1
+05:31  hunter    mutant 6016bc17: stuck: equivalent: `state` is local to `parse.fastpaths`, is never returned, and is only passed to `utils.removePrefix`, which writes `prefix` but never reads it (nothing reads `negated` here either), so `{}` gives the same output as the original.
+05:31  hunter    hunter → reporter: mutant 6016bc17: stuck, needs you
+05:31  system    mutant 83: start (stage: survived)
+05:31  hunter    mutant 603290fd: Tirion attempt 1
+05:31  hunter    mutant 603290fd: Tirion wrote 1 file(s) in 34s
+05:31  hunter    hunter → auditor: mutant 603290fd: test ready for the gates
+05:31  auditor   mutant 603290fd: gates 1-5 passed
+05:31  auditor   mutant 603290fd: PR #209 opened on aryamanraj2/picomatch
+05:33  auditor   mutant 603290fd: accepted, PR #209, quality gate PASSED, merged into master
+05:33  auditor   auditor → reporter: mutant 603290fd: accepted
+05:33  system    mutant 1132: start (stage: survived)
+05:33  hunter    mutant 60382c10: Tirion attempt 1
+05:33  hunter    mutant 60382c10: Tirion wrote 1 file(s) in 31s
+05:33  hunter    hunter → auditor: mutant 60382c10: test ready for the gates
+05:33  auditor   mutant 60382c10: gates 1-5 passed
+05:33  auditor   mutant 60382c10: PR #210 opened on aryamanraj2/picomatch
+05:34  auditor   mutant 60382c10: accepted, PR #210, quality gate PASSED, merged into master
+05:34  auditor   auditor → reporter: mutant 60382c10: accepted
+05:34  system    mutant 33: start (stage: survived)
+05:34  hunter    mutant 603c30a4: Tirion attempt 1
+05:35  hunter    mutant 603c30a4: Tirion wrote 1 file(s) in 26s
+05:35  hunter    hunter → auditor: mutant 603c30a4: test ready for the gates
+05:35  auditor   mutant 603c30a4: gates 1-5 passed
+05:35  auditor   mutant 603c30a4: PR #211 opened on aryamanraj2/picomatch
+05:36  auditor   mutant 603c30a4: accepted, PR #211, quality gate PASSED, merged into master
+05:36  auditor   auditor → reporter: mutant 603c30a4: accepted
+05:36  system    mutant 1234: start (stage: survived)
+05:36  hunter    mutant 610349c8: Tirion attempt 1
+05:36  hunter    mutant 610349c8: Tirion wrote 1 file(s) in 28s
+05:36  hunter    hunter → auditor: mutant 610349c8: test ready for the gates
+05:36  auditor   mutant 610349c8: gates 1-5 passed
+05:36  auditor   mutant 610349c8: PR #212 opened on aryamanraj2/picomatch
+05:38  auditor   mutant 610349c8: accepted, PR #212, quality gate PASSED, merged into master
+05:38  auditor   auditor → reporter: mutant 610349c8: accepted
+05:38  system    mutant 333: start (stage: survived)
+05:38  hunter    mutant 6127d6b0: Tirion attempt 1
+05:38  hunter    mutant 6127d6b0: Tirion wrote 1 file(s) in 25s
+05:38  hunter    hunter → auditor: mutant 6127d6b0: test ready for the gates
+05:38  auditor   mutant 6127d6b0: gates 1-5 passed
+05:38  auditor   mutant 6127d6b0: PR #213 opened on aryamanraj2/picomatch
+05:39  auditor   mutant 6127d6b0: accepted, PR #213, quality gate PASSED, merged into master
+05:39  auditor   auditor → reporter: mutant 6127d6b0: accepted
+05:39  system    mutant 123: start (stage: survived)
+05:39  hunter    mutant 61788393: Tirion attempt 1
+05:40  hunter    mutant 61788393: stuck: equivalent: `normalizeSimpleBranch` is internal, and all its inputs (lines 143, 257 and 327 of `lib/parse.js`) come from `splitTopLevel(...).map(branch => branch.trim())`, so the second `trim()` on line 123 never changes anything.
+05:40  hunter    hunter → reporter: mutant 61788393: stuck, needs you
+05:40  system    mutant 869: start (stage: survived)
+05:40  hunter    mutant 623e257f: Tirion attempt 1
+05:41  hunter    mutant 623e257f: Tirion wrote 1 file(s) in 37s
+05:41  hunter    hunter → auditor: mutant 623e257f: test ready for the gates
+05:41  auditor   mutant 623e257f: gates 1-5 passed
+05:41  auditor   mutant 623e257f: PR #214 opened on aryamanraj2/picomatch
+05:42  auditor   mutant 623e257f: accepted, PR #214, quality gate PASSED, merged into master
+05:42  auditor   auditor → reporter: mutant 623e257f: accepted
+05:42  system    mutant 495: start (stage: survived)
+05:42  hunter    mutant 6248cc61: Tirion attempt 1
+05:42  hunter    mutant 6248cc61: Tirion wrote 1 file(s) in 30s
+05:42  hunter    hunter → auditor: mutant 6248cc61: test ready for the gates
+05:42  auditor   mutant 6248cc61: gates 1-5 passed
+05:42  auditor   mutant 6248cc61: PR #215 opened on aryamanraj2/picomatch
+05:43  auditor   mutant 6248cc61: accepted, PR #215, quality gate PASSED, merged into master
+05:43  auditor   auditor → reporter: mutant 6248cc61: accepted
+05:43  system    mutant 155: start (stage: survived)
+05:43  hunter    mutant 62c8e443: Tirion attempt 1
+05:44  hunter    mutant 62c8e443: stuck: equivalent: `a === b` implies `a.startsWith(b)` for the strings compared here, so replacing it with `false` leaves the whole `||` condition unchanged for every input.
+05:44  hunter    hunter → reporter: mutant 62c8e443: stuck, needs you
+05:44  system    mutant 69: start (stage: survived)
+05:44  hunter    mutant 63c8f61d: Tirion attempt 1
+05:44  hunter    mutant 63c8f61d: Tirion wrote 1 file(s) in 32s
+05:44  hunter    hunter → auditor: mutant 63c8f61d: test ready for the gates
+05:44  auditor   mutant 63c8f61d: gates 1-5 passed
+05:44  auditor   mutant 63c8f61d: PR #216 opened on aryamanraj2/picomatch
+05:46  auditor   mutant 63c8f61d: accepted, PR #216, quality gate PASSED, merged into master
+05:46  auditor   auditor → reporter: mutant 63c8f61d: accepted
+05:46  system    mutant 1132: start (stage: survived)
+05:46  hunter    mutant 63fb8053: Tirion attempt 1
+05:46  hunter    mutant 63fb8053: Tirion wrote 1 file(s) in 30s
+05:46  hunter    hunter → auditor: mutant 63fb8053: test ready for the gates
+05:46  auditor   mutant 63fb8053: gates 1-5 passed
+05:46  auditor   mutant 63fb8053: PR #217 opened on aryamanraj2/picomatch
+05:49  chaos     killed the crew (kill 23 of the night)
+05:49  saboteur  lib/parse.js: 2023 mutants, 505 survived
+05:49  saboteur  saboteur → hunter: 505 surviving mutants queued
+05:49  system    picked up again from mutant 191 of 505 (stage: auditing)
+05:49  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+05:49  system    mutant 1132: start (stage: auditing)
+06:00  watchdog  night over: stopped the crew at the time limit
+06:00  reporter  morning report written (168 accepted, 22 need you)

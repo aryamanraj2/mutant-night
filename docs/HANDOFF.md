@@ -63,11 +63,36 @@ An independent read-only review found no code change needed before the run. `~/n
 
 If `crew died` repeats with `index.lock` in the output, a kill left a stale git lock: stop and restart the run while there is time.
 
-After the run, ask Aryaman before starting any of these:
+Aryaman approved these on Dec 23, 02:40, to start once night2 has ended and been checked:
 1. `src/git/worktree.ts`: delete a stale `index.lock` when a worktree is reused.
 2. `src/agents/auditor.ts`: run gates 1 and 2 again just before the commit, because files written while the tests run are committed unchecked.
 3. `src/agents/auditor.ts` gate 2: reject new tests that read the source file (`readFileSync`, `child_process`). Search the PRs merged by night2 for these.
 4. README: prompts go to 32; `verify-log` alone does not notice lines cut off the end, only the comparison with the pushed head does.
 5. SonarQube has rejected no test so far (59 accepted in day1h and short1). Say "nothing merges without it", not "it catches bad tests", unless night2 shows a rejection.
+6. Found during night2: some Tirion calls exit 1 with "non-interactive prompt requested permission". Most recover on the next attempt, but mutant 12737993 used all 3 and went stuck. Find out which permission it asks for. Do not switch to a mode that allows everything.
+7. Found during night2: most stuck mutants are ones the Hunter calls equivalent. Check a sample by hand before the README or report repeats that claim.
 
 Not a problem: with no network Tirion exits 1 with "provider stream failed", which the Hunter already treats as temporary (tried on Dec 22).
+
+## Kill page (approved Dec 23, only after every fix above)
+
+A public page where anyone can kill the practice crew (`--seed-fake`, no real agents) and watch it resume.
+
+- Shows the live log, a Kill button, a kill counter and "tests accepted twice: 0", counted from the log. Do not write "steps repeated: 0": a kill during a Tirion attempt repeats that attempt.
+- Labelled as a demo, next to a replay of the real night2 log.
+- Runs on a small always-on server, never on Aryaman's Mac, with none of our keys on it. Aryaman creates the hosting account.
+- Limit the clicks so one person cannot keep the crew dead. The button takes no input beyond the click.
+- No public Kill button on a real crew: it uses the Claude plan and merges into the fork.
+- Built by Tirion. If it does not work by 15:00 on Dec 23, drop it. The video, README and submission come first.
+
+## night2 result (checked Dec 23, 06:00 to 06:30)
+
+- 00:00 to 06:00 on `lib/parse.js`, unattended. 168 accepted, 168 merged, none twice, 0 rejected, 1 sent back (Coach advised, next try accepted), 22 stuck, 1 still in the audit at the deadline (PR 217, GitHub never started its scan).
+- 23 kills by Insomnia, 23 resumes. `verify-log` OK, 1628 events, head 29f7d4e97c23, equal to the head pushed to `runs/2026-12-22-night2`. No processes left.
+- Mutants of `lib/parse.js` caught: 1518 of 2023 (75.0%) before, 1686 of 2023 (83.3%) after.
+- All 168 PRs add exactly one new test file. None reads source files, starts processes, skips or uses `.only`. The fork's master passes its 2200 tests in a fresh copy, and `lib/` is unchanged.
+- Stuck: 20 claimed equivalent, 2 lost to permission stops. 14 of the 20 confirmed by reading the code. A comparison on 25,000 random patterns showed no difference for any of the 22, but that check only notices 10 of 40 known-caught mutants, so it is weak evidence. Do not write "impossible to catch"; write "the Hunter judged them equivalent".
+- Cause of the permission stops: Tirion deletes its own probe scripts with `rm`, which `fail-on-ask` refuses (15 of 16 stops). Prompt 34.
+- `events.jsonl` has one absolute home path (its last line, `report.written`). It cannot be edited without breaking the hash chain. Ask Aryaman before publishing it to `runs/night2/`.
+
+Fixes running: prompt 33 (`~/mn-holes`, `fix/auditor-holes`), then prompt 34 (`~/mn-repairlog`, `fix/log-repair`), one at a time. After that stop and wait for Aryaman: crash at every save, README numbers, Job A, Auditor self-scan, kill page. Details in `docs/PLANNED.md`. Stop building at 16:00.

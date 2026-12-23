@@ -95,4 +95,11 @@ A public page where anyone can kill the practice crew (`--seed-fake`, no real ag
 - Cause of the permission stops: Tirion deletes its own probe scripts with `rm`, which `fail-on-ask` refuses (15 of 16 stops). Prompt 34.
 - `events.jsonl` has one absolute home path (its last line, `report.written`). It cannot be edited without breaking the hash chain. Ask Aryaman before publishing it to `runs/night2/`.
 
-Fixes running: prompt 33 (`~/mn-holes`, `fix/auditor-holes`), then prompt 34 (`~/mn-repairlog`, `fix/log-repair`), then prompt 35 (`~/mn-orphans`, `fix/orphan-children`), one at a time. Run long checks under `caffeinate -is`: the Mac slept during one and a watchdog test failed for that reason only. After that stop and wait for Aryaman: crash at every save, README numbers, Job A, Auditor self-scan, kill page. Details in `docs/PLANNED.md`. Stop building at 16:00.
+Fixes done and merged on Dec 23, each with CI and SonarQube green and 0 issues; main passes 368 tests:
+- PR 29 (prompt 33): gates 1 and 2 again before the commit, no source-reading tests, stale git lock cleared.
+- PR 30 (prompts 34, 34b): lost log lines restored once after a crash, the Hunter told not to delete files or use command substitution, README corrections. Whether the prompt rules end the permission stops is only known after another real run.
+- PR 31 (prompt 35): commands an orphaned Tirion left running are killed. Tried with a real Tirion: 1 process left before, 0 after.
+
+Now waiting for Aryaman, nothing is running. To decide: which extras (`docs/PLANNED.md`; proposed order: crash at every save, README numbers, Job A, Auditor self-scan, kill page) and whether to publish night2's log with the home path in it. Stop building at 16:00.
+
+Working notes: run long checks under `caffeinate -is`, because the Mac sleeps otherwise and time-limited tests fail. The suite is fastest in three parallel parts: every file but `watchdog.test.ts`, then that file with `--test-name-pattern chaos` and with `--test-skip-pattern chaos`. Tirion's sandbox blocks `/bin/ps`, so it cannot run `test/tirion-runner.test.ts` itself.

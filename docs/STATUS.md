@@ -56,7 +56,8 @@ Wave 5 (15 and 18 in parallel, no shared files; 17 after 15 merges):
 - [x] 31 Settings example and README match the code (Tirion on Sonnet 5.6; PR #27 merged: CI green, gate OK, 0 issues)
 - [x] 32 Wait out a used-up plan limit, local times in the report (Tirion on Sonnet 5.6; PR #28 merged: 354 tests, CI green, gate OK, new coverage 100%, 0 issues; not tried against a real used-up limit)
 - [x] Short real test (Dec 22, 18:58 to 19:41, `~/nightshift-runs/short1`, `lib/picomatch.js`, Sonnet 5.6): 26 accepted, all 26 squash-merged into the fork, 0 rejected, 0 stuck, none twice; mutation score 71.0% to 81.9%. Closed by SIGHUP twice (once while waiting for SonarQube, once with Tirion mid-task) and killed 3 times by Insomnia: every restart resumed, 1 orphaned Tirion killed. 1 send-back: the Coach advised, the next try was accepted. No lesson was saved: that happens at the next rejection, and there was none. verify-log OK (257 events), anchor head matches, no leftover processes, the fork's merged master passes all 2024 tests. The summary used the numbers fallback (Bedrock still throttled). Demo PR picomatch#1 was merged by this run. The 80 earlier mutant branches are kept in the clone under `refs/backup/before-short1/`
-- [ ] night2: 6 hours, Hunter on `claude-plan` / `claude-sonnet-5-6`
+- [x] night2 (Dec 23, 00:00 to 06:00, `~/nightshift-runs/night2`, `lib/parse.js`, Sonnet 5.6): 168 accepted, all merged into the fork, none twice, 0 rejected, 1 sent back, 22 stuck, 23 kills and 23 resumes, log verified (1628 events). Details in HANDOFF.md
+- [x] 33 Three holes around the Auditor (PR #29), 34 and 34b lost log lines and prompt rules (PR #30), 35 leftover commands of an orphaned Tirion (PR #31). All by Tirion on Sonnet 5.6; CI green, gate OK, 0 issues; 368 tests on main
 - [ ] Backup 6-hour run if needed
 - [ ] Pick tests to upstream
 

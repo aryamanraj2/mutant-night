@@ -1,4 +1,4 @@
-# Orchestrator handoff (Wed Dec 23, 15:50 IST)
+# Orchestrator handoff (Wed Dec 23, 17:35 IST)
 
 You are the orchestrator for Mutant Night (Night Shift hackathon). Read CLAUDE.md, then this file, docs/STATUS.md and docs/DEMO.md. **Submission deadline: today, Wed Dec 23, 11:59 PM IST. No new building after 20:30** (Aryaman's decision at 15:05; it replaces the 16:00 stop).
 
@@ -7,7 +7,9 @@ You are the orchestrator for Mutant Night (Night Shift hackathon). Read CLAUDE.m
 Where CLAUDE.md is older, this file is right: sections 4 and 9 describe Dec 19, and the orchestrator now runs Tirion headless itself and merges PRs itself.
 
 ## Where things stand
-- Merged: everything up to PR 35; PR 36, the morning report in lights (`night.json` at the end of every shift, the page, `bin/feed.ts` for the live state); PR 37, `apps/Lights` (shared Swift), `apps/notch` (Mac), `apps/phone` (iPhone, Lock Screen, Dynamic Island), `bin/serve.ts`.
+- Merged: everything up to PR 35; PR 36, the morning report in lights (`night.json` at the end of every shift, the page, `bin/feed.ts` for the live state); PR 37, `apps/Lights` (shared Swift), `apps/notch` (Mac), `apps/phone` (iPhone, Lock Screen, Dynamic Island), `bin/serve.ts`; PR 38, the gate 4 bracket fix; PR 39, the README for judges and the recount; PR 40, the project page.
+- The project page is live: https://aryamanraj2.github.io/mutant-night/ (GitHub Pages, `main`, root). `index.html` is built by `node bin/site.ts` from `runs/night2/night.json` and `recount.json`; never edit it by hand. Its code is in `src/site/`. Tirion built the first version, Claude Code redesigned it.
+- The design language that the page, the apps and the video share is in `docs/VIDEO.md`.
 - Recordings and stills: `~/Movies/mutant-night/`.
 - The 6-hour run (night2) is done, checked and published. We can qualify on it.
 - Not done: the demo video, the feedback form, the posts, the submission. Aryaman records, posts and submits.
@@ -25,8 +27,8 @@ Where CLAUDE.md is older, this file is right: sections 4 and 9 describe Dec 19, 
 - Replies: short, plain English. Verdict, next step, what they must do by hand. Use they/them for people unless told otherwise.
 
 ## Do next, in order
-1. Aryaman looks at the page, the notch recording and the stills. Fix movement before detail.
-2. Record the video from `docs/DEMO.md`. Drafts for the form and both posts are in `docs/SUBMISSION.md`.
+1. Aryaman looks at the project page. Fix what feels off before 20:30.
+2. The video: Aryaman sends the voice recordings and the Tirion recording, the orchestrator records the other clips and edits them, from `docs/DEMO.md` and in the style of `docs/VIDEO.md`. Drafts for the form and both posts are in `docs/SUBMISSION.md`.
 3. No real run is needed before the deadline: the 1-hour run was stopped and not restarted. The pull-the-plug clip uses the practice crew, labelled on screen, and night2's log.
 4. **After submitting**: `gh workflow enable test.yml --repo aryamanraj2/picomatch`.
 
@@ -44,7 +46,7 @@ By hand, Aryaman: star Omega; check that everyone is registered on the hackathon
 
 - 00:00 to 06:00 on `lib/parse.js`, unattended. 168 accepted, 168 merged, none twice, 0 rejected, 1 sent back (Coach advised, next try accepted), 22 stuck, 1 still in the audit at the deadline (PR 217, GitHub never started its scan).
 - 23 kills by Insomnia, 23 resumes. `verify-log` OK, 1628 events, head 29f7d4e97c23, equal to the head pushed to `runs/2026-12-22-night2`. No crew left, but 3 probe scripts Tirion had started were still running, each on a full core (stopped at 06:44, prompt 35).
-- Mutants of `lib/parse.js` caught: 1518 of 2023 (75.0%) before, 1686 of 2023 (83.3%) after.
+- Mutants of `lib/parse.js` caught: 1518 of 2023 (75.0%) before, 1686 of 2023 (83.3%) after, counting only the bugs the crew hunted. Full recount on Dec 23: the 168 tests catch 355 of the 505, so 1873 of 2023 (92.6%). Details in `runs/night2/recount.txt`.
 - All 168 PRs add exactly one new test file. None reads source files, starts processes, skips or uses `.only`. The fork's master passes its 2200 tests in a fresh copy, and `lib/` is unchanged.
 - Stuck: 20 claimed equivalent, 2 lost to permission stops. 14 of the 20 confirmed by reading the code. A comparison on 25,000 random patterns showed no difference for any of the 22, but that check only notices 10 of 40 known-caught mutants, so it is weak evidence. Do not write "impossible to catch"; write "the Hunter judged them equivalent".
 - Cause of the permission stops: Tirion deletes its own probe scripts with `rm`, which `fail-on-ask` refuses (15 of 16 stops). Prompt 34.

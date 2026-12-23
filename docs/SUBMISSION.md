@@ -5,6 +5,7 @@ Aryaman sends all of these. Nothing here has been posted. Deadline: Wed Dec 23, 
 ## Checklist
 
 - [ ] Repo: https://github.com/aryamanraj2/mutant-night
+- [ ] Project page: https://aryamanraj2.github.io/mutant-night/
 - [ ] SonarQube Cloud: https://sonarcloud.io/project/overview?id=aryamanraj2_mutant-night (gate passing on `main`)
 - [ ] 6-hour log: `runs/night2/` (00:00 to 06:00 IST, Dec 23), and the branch `runs/2026-12-22-night2` with its head hash
 - [ ] Demo video, 3 minutes or less
@@ -20,6 +21,10 @@ It plants small bugs in a codebase, one at a time. When the tests do not notice,
 
 In a 6-hour unattended run on `lib/parse.js` of our picomatch fork, 505 of 2,023 planted bugs got past the old tests. The crew caught 168 of them. 22 need a person and 315 are still open. A script killed the crew 23 times that night. It picked up its work 23 times, and no test was accepted twice.
 
+The next day we ran all 2,023 bugs against the new tests. They catch 355 of the 505, not only the 168 the crew hunted. The mutation score went from 75.0% to 92.6%.
+
+See it: https://aryamanraj2.github.io/mutant-night/
+
 ## Feedback form
 
 ### Tirion: what worked
@@ -27,7 +32,7 @@ In a 6-hour unattended run on `lib/parse.js` of our picomatch fork, 505 of 2,023
 - Running it without a window is what made this project possible. `tirion --prompt` with `--format result-json` behaves like any other command, so our Hunter could call it 211 times in one night. The exit codes are clear. Code 75 for a dropped connection told us exactly what to retry.
 - Resuming a session by id. A crew that dies in the middle of a hunt continues the same session, with everything it had already read.
 - Choosing the model per run. We compared two models on the same 6 bugs by changing two flags.
-- It follows long, exact prompts well. The crew was built from 40 numbered prompts.
+- It follows long, exact prompts well. The crew was built from about 40 numbered prompts.
 
 ### Tirion: what broke
 
@@ -82,7 +87,7 @@ Each light is one bug. White: caught. Amber: needs you. When the crew dies, the 
 
 Tirion writes each test. Omega keeps the crew going. Nothing merges until SonarQube passes it.
 
-github.com/aryamanraj2/mutant-night
+aryamanraj2.github.io/mutant-night
 ```
 
 ## LinkedIn post
@@ -104,7 +109,9 @@ What we woke up to is in the video. One light per bug:
 
 The dark ones come first in the report. A morning report that only shows the wins is not much use at 7 a.m.
 
+The next day we ran all 2,023 bugs again. The new tests catch 355 of the 505, because many of them catch more than the one bug they were written for.
+
 Built for the Night Shift hackathon by @WeMakeDevs with @Sonar and @Future AGI.
 
-github.com/aryamanraj2/mutant-night
+aryamanraj2.github.io/mutant-night
 ```

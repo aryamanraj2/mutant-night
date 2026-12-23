@@ -73,6 +73,9 @@ Builds run on Sonnet 5.6 with `--reasoning-effort high` from here on (Aryaman's 
 - [x] Morning report, the Mac notch and the iPhone (`apps/`), live feed, `bin/serve.ts` (450 tests; PR #37 merged: CI green, gate OK, new coverage 96.5%, 0 issues, 0 hotspots; the Swift code is not scanned)
 - [x] Drafts: `docs/DEMO.md` for night2, `docs/SUBMISSION.md` with the feedback form and both posts
 - [x] 1-hour run on `lib/scan.js`: started 16:30, stopped by the orchestrator 16:42 and not restarted (night2 is enough). GitHub has started no scan on the picomatch fork since 00:16 UTC on Dec 23, so gate 6 could not finish: PR 217 at the end of night2 and PR 218 here. Cause unknown; Actions is on and `sonar.yml` is active. 1 test waits in the audit, nothing was accepted or rejected
+- [x] Gate 4 put replacements into the code without their brackets for 2 of the 168 tests. Tirion fixed it (prompt 42), PR #38 merged. Both tests also catch the real bug
+- [x] README for judges, and the full recount: 355 of 505, 92.6%. PR #39 merged
+- [x] Project page, live on GitHub Pages: built by Tirion (prompt 41), redesigned by Claude Code. PR #40 merged. `docs/VIDEO.md` holds the shared design language
 - [ ] Demo video (3 min or less)
 - [ ] Submit by evening (deadline 11:59 PM IST)
 

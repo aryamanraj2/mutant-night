@@ -48,7 +48,7 @@ export interface ReportOptions {
   original?: (m: ReportMutant) => string | undefined;
 }
 
-interface EventLine {
+export interface EventLine {
   ts: string;
   agent: string;
   type: string;
@@ -68,7 +68,7 @@ const SURVIVED_STRYKER: readonly MutantStatus[] = [
 // Pick order for the headline mutant: the best story first.
 const SCARIEST_ORDER: readonly MutantStatus[] = ["accepted", "stuck", "rejected", "survived"];
 
-const END_TYPES: readonly string[] = [
+export const END_TYPES: readonly string[] = [
   "watchdog.done",
   "watchdog.deadline",
   "watchdog.stopped",
@@ -108,7 +108,7 @@ function readText(file: string): string | undefined {
 }
 
 /** Reads the events file leniently: lines that are not events are skipped, never thrown on. */
-function readEvents(eventsFile: string): EventLine[] {
+export function readEvents(eventsFile: string): EventLine[] {
   const text = readText(eventsFile);
   const events: EventLine[] = [];
   for (const line of text === undefined ? [] : text.split("\n")) {
@@ -120,7 +120,7 @@ function readEvents(eventsFile: string): EventLine[] {
   return events;
 }
 
-function checkLog(eventsFile: string): ReportData["log"] {
+export function checkLog(eventsFile: string): ReportData["log"] {
   if (!existsSync(eventsFile)) {
     return { ok: false, events: 0, head: null, error: "no events file" };
   }
@@ -160,7 +160,7 @@ function percent(numerator: number, denominator: number): number {
   return Math.round((numerator / denominator) * 1000) / 10;
 }
 
-function computeScore(counts: Record<MutantStatus, number>): ReportData["score"] {
+export function computeScore(counts: Record<MutantStatus, number>): ReportData["score"] {
   let survivedStryker = 0;
   for (const status of SURVIVED_STRYKER) {
     survivedStryker += counts[status];
@@ -227,7 +227,7 @@ function buildSentence(m: ReportMutant, original: string | undefined, fixedAt: s
   return `If anyone ${describeChange(m, original)}, every test would still have passed. ${closing(m, fixedAt)}`;
 }
 
-function stringField(data: Record<string, unknown>, field: string): string | undefined {
+export function stringField(data: Record<string, unknown>, field: string): string | undefined {
   const value = data[field];
   return typeof value === "string" ? value : undefined;
 }

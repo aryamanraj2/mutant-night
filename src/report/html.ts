@@ -1,154 +1,330 @@
-import { hhmm, type ReportData, type ReportMutant } from "./data.ts";
+import type { ReportData } from "./data.ts";
+import { escapeHtml } from "./escape.ts";
+import { clockText } from "./lights.ts";
+import type { Light, Night, SentBack } from "./night.ts";
+import { inlineJson, PANEL_CSS, panelScript, renderPanel } from "./panel.ts";
+import { localDate } from "./time.ts";
 
 const CSS = `
-:root{color-scheme:light dark;--bg:#fafaf7;--fg:#1c1c1a;--mute:#6b6b66;--card:#fff;--line:#e3e3dc;--good:#1a7f45;--bad:#b3261e;--warn:#9a6700}
-@media (prefers-color-scheme:dark){:root{--bg:#121413;--fg:#ececE6;--mute:#9a9a92;--card:#1b1d1c;--line:#2f322f;--good:#4cc27f;--bad:#ff7b72;--warn:#e3b341}}
+:root{color-scheme:light dark;--bg:#f4f5f7;--fg:#16181c;--mute:#5a616b;--line:#dcdfe5;--amber:#8a5200;--code:#e9ebef}
+@media (prefers-color-scheme:dark){:root{--bg:#17181b;--fg:#e9eaec;--mute:#a0a6af;--line:#2d3035;--amber:#ffb340;--code:#24262a}}
 *{box-sizing:border-box}
-body{margin:0;background:var(--bg);color:var(--fg);font:16px/1.5 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
-main{max-width:760px;margin:0 auto;padding:20px 16px 48px}
-h1{font-size:1.5rem;line-height:1.3;margin:0 0 8px}
-h2{font-size:1.05rem;margin:28px 0 8px}
-.card{background:var(--card);border:1px solid var(--line);border-radius:10px;padding:12px 14px;margin:8px 0}
-.mute{color:var(--mute);font-size:.9rem}
-.score{font-size:1.8rem;font-weight:700}
-.counts{display:flex;flex-wrap:wrap;gap:8px;margin:12px 0}
-.counts div{flex:1 1 110px;background:var(--card);border:1px solid var(--line);border-radius:10px;padding:8px 10px}
-.counts b{display:block;font-size:1.4rem}
-.good{color:var(--good)}.bad{color:var(--bad)}.warn{color:var(--warn)}
-code{font:.9em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
-table{width:100%;border-collapse:collapse;font-size:.88rem}
-td{padding:3px 6px 3px 0;vertical-align:top;border-bottom:1px solid var(--line)}
-td:last-child{overflow-wrap:anywhere}
-a{color:inherit}
-footer{margin-top:32px}
+html{-webkit-text-size-adjust:100%}
+body{margin:0;overflow-x:clip;background:var(--bg);color:var(--fg);font:17px/1.55 -apple-system,BlinkMacSystemFont,"Segoe UI",Roboto,Helvetica,Arial,sans-serif}
+main{max-width:760px;margin:0 auto;padding:52px 24px 72px}
+.lead{margin:0;font-size:1.2rem;line-height:1.5;text-wrap:pretty}
+.said{margin:16px 0 0;color:var(--mute)}
+h2{margin:56px 0 14px;font-size:1.45rem;line-height:1.2;font-weight:650;letter-spacing:-.015em}
+h3{margin:32px 0 10px;font-size:1.05rem;font-weight:650}
+p{margin:0 0 12px;text-wrap:pretty}
+a{color:inherit;text-underline-offset:.18em;text-decoration-thickness:1px}
+a:focus-visible,summary:focus-visible{outline:2px solid #2f7de1;outline-offset:3px;border-radius:3px}
+.mute{color:var(--mute)}
+.rail{display:grid;grid-template-columns:5rem minmax(0,1fr);margin:0;border-top:1px solid var(--line)}
+.rail dt,.rail dd{margin:0;padding:12px 0;border-bottom:1px solid var(--line)}
+.rail dt{font-variant-numeric:tabular-nums;font-weight:650}
+.rail p:last-child{margin:0}
+.big dt{font-size:1.7rem;line-height:1.35;letter-spacing:-.02em}
+.ask dt{color:var(--amber)}
+code{padding:.1em .3em;border-radius:4px;background:var(--code);font:.86em ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
+.swap{margin:0 0 4px;line-height:1.7}.swap del{color:var(--mute);text-decoration-thickness:1px}.swap ins{text-decoration:none}
+pre{margin:0 0 14px;padding:14px 16px;white-space:pre-wrap;overflow-wrap:anywhere;border-radius:8px;background:var(--code);font:.84rem/1.55 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace}
+details{margin-top:14px;border-top:1px solid var(--line);padding-top:14px}
+summary{cursor:pointer;font-weight:650}
+table{width:100%;margin-top:12px;border-collapse:collapse;font-size:.86rem;font-variant-numeric:tabular-nums}
+td{padding:4px 12px 4px 0;vertical-align:top;border-bottom:1px solid var(--line)}
+td:last-child{padding-right:0;overflow-wrap:anywhere}
+footer{margin-top:56px;padding-top:18px;border-top:1px solid var(--line);color:var(--mute);font-size:.9rem}
+.bad{color:var(--amber);font-weight:650}
+@media (max-width:640px){main{padding:36px 16px 56px}.lead{font-size:1.1rem}.rail{grid-template-columns:3.9rem minmax(0,1fr)}.big dt{font-size:1.45rem}h2{margin-top:44px}}
 `;
 
 const GITHUB_PREFIX = "https://github.com/";
+const MADE_LATER_MS = 600_000;
 
-export function escapeHtml(text: string): string {
-  return text
-    .replaceAll("&", "&amp;")
-    .replaceAll("<", "&lt;")
-    .replaceAll(">", "&gt;")
-    .replaceAll('"', "&quot;")
-    .replaceAll("'", "&#39;");
+export { escapeHtml } from "./escape.ts";
+
+function n(value: number): string {
+  return value.toLocaleString("en-GB");
 }
 
-function percent(value: number | null): string {
-  return value === null ? "n/a" : `${value.toFixed(1)}%`;
+function count(value: number, one: string, many: string): string {
+  return `${n(value)} ${value === 1 ? one : many}`;
 }
 
-function where(m: ReportMutant): string {
-  return `<code>${escapeHtml(m.file)}:${m.line}</code> ${escapeHtml(m.mutatorName)} → <code>${escapeHtml(m.replacement)}</code>`;
+/** Escapes text and turns its `backticks` into code. */
+function prose(text: string): string {
+  return escapeHtml(text).replace(/`([^`]+)`/g, "<code>$1</code>");
 }
 
-function link(url: string): string {
-  const text = escapeHtml(url);
-  return url.startsWith(GITHUB_PREFIX) ? `<a href="${text}">${text}</a>` : text;
+function sentence(text: string): string {
+  const clean = text.trim();
+  const full = /[.!?]$/.test(clean) ? clean : `${clean}.`;
+  return prose(full.charAt(0).toUpperCase() + full.slice(1));
 }
 
-function headline(data: ReportData, summary: string | undefined): string {
-  const sentence =
-    data.scariest === null ? "No mutant survived the test suite, so there is nothing to report." : data.scariest.sentence;
-  const target = data.target === null ? "" : `${data.target.repo} @ ${data.target.commit.slice(0, 10)}`;
-  const lead = summary === undefined || summary === "" ? "" : `\n<div class="card">${escapeHtml(summary)}</div>`;
-  return `<h1>${escapeHtml(sentence)}</h1>\n<p class="mute">${escapeHtml(target)}</p>${lead}`;
+function pullRequest(url: string | null): string {
+  if (url?.startsWith(GITHUB_PREFIX) !== true) {
+    return url === null ? "no pull request" : escapeHtml(url);
+  }
+  return `<a href="${escapeHtml(url)}">pull request ${escapeHtml(url.split("/").at(-1) ?? "")}</a>`;
 }
 
-function scoreSection(data: ReportData): string {
-  const { before, after } = data.score;
-  return `<h2>Mutation score</h2>\n<p class="score">${percent(before)} → <span class="good">${percent(after)}</span></p>`;
+function time(ts: string | null, night: Night): string {
+  const ms = Date.parse(ts ?? "");
+  return Number.isNaN(ms) ? escapeHtml(ts ?? "") : clockText(ms, night.timeZone);
 }
 
-function countsSection(data: ReportData): string {
-  const c = data.counts;
-  const survived = c.survived + c.hunting + c.auditing + c.accepted + c.rejected + c.stuck;
-  const open = c.survived + c.hunting + c.auditing;
-  const cells: Array<[string, number]> = [
-    ["survived", survived],
-    ["killed by new tests", c.accepted],
-    ["stuck", c.stuck],
-    ["rejected", c.rejected],
-    ["still open", open],
-  ];
-  const html = cells.map(([label, n]) => `<div><b>${n}</b>${label}</div>`).join("");
-  return `<div class="counts">${html}</div>`;
+function swap(light: Light): string {
+  const from = light.source === null ? "" : `<del><code>${escapeHtml(light.source)}</code></del> became `;
+  const to = light.change === "" ? "nothing" : `<ins><code>${escapeHtml(light.change)}</code></ins>`;
+  return `<p class="swap">${from}${to}</p>`;
 }
 
-function insomniaSection(data: ReportData): string {
-  const n = data.night;
-  const ended = n.ended === null ? "" : ` The night ended with <code>${escapeHtml(n.ended)}</code>.`;
+function rail(rows: Array<[string, string]>, kind = ""): string {
+  const cells = rows.map(([left, right]) => `<dt>${left}</dt><dd>${right}</dd>`);
+  return `<dl class="rail ${kind}">\n${cells.join("\n")}\n</dl>`;
+}
+
+function lead(night: Night, data: ReportData): string {
+  const c = night.counts;
+  if (night.demo) {
+    return `<p class="lead">This was the practice crew. Its ${n(c.lights)} bugs are made up and nothing was tested, so none of this is a result. It shows how the crew carries on after a crash.</p>`;
+  }
+  if (night.target === null || c.lights === 0) {
+    return '<p class="lead">Good morning. No bug got past the old tests, so there is nothing to report.</p>';
+  }
+  const file = `<code>${escapeHtml(night.target.file)}</code>`;
+  const { before, after } = night.score;
+  const score = before === null || after === null ? "" : ` The tests now notice ${after.toFixed(1)}% of the planted bugs. Before, it was ${before.toFixed(1)}%.`;
+  const merged = data.night.merged === c.caught && c.caught > 0 ? " Each test was merged only after SonarQube passed it." : "";
   return [
-    "<h2>Insomnia</h2>",
-    `<div class="card">Insomnia killed the crew ${n.chaosKills} times. Steps repeated after restarts: ${n.repeatedSteps}.`,
-    `<div class="mute">Restarts: ${n.restarts}. Resumes: ${n.resumes}. Orphaned Tirions killed: ${n.orphansKilled}.${ended}</div></div>`,
+    `<p class="lead">Good morning. The crew planted ${count(c.planted, "small bug", "small bugs")} in ${file}, one at a time.`,
+    `The old tests noticed ${n(c.planted - c.lights)}. The other ${n(c.lights)} are the lights above.`,
+    `Between ${time(night.start, night)} and ${time(night.end, night)} the crew wrote a test that catches ${n(c.caught)} of them.${merged}${score}</p>`,
   ].join("\n");
 }
 
-function needsYouSection(data: ReportData): string {
-  const items = data.needsYou.map(
-    (m) => `<div class="card">${where(m)}<div class="warn">${escapeHtml(m.reason ?? "no reason recorded")}</div></div>`,
-  );
-  return `<h2>Needs you</h2>\n${items.length > 0 ? items.join("\n") : "<p>Nothing stuck. Nothing needs you.</p>"}`;
+/** The middle one, in whole seconds, so one slow restart does not colour the rest. */
+function usualDowntime(night: Night): number | undefined {
+  const gaps = night.crashes
+    .filter((c) => c.backAt !== null)
+    .map((c) => Date.parse(c.backAt ?? "") - Date.parse(c.at))
+    .sort((a, b) => a - b);
+  return gaps.length === 0 ? undefined : Math.round(gaps[Math.floor(gaps.length / 2)] / 1000);
 }
 
-function rejectionsSection(data: ReportData): string {
-  const items = data.rejections.map(
-    (r) =>
-      `<div class="card"><code>${escapeHtml(r.short)}</code> refused at gate ${r.gate} (${hhmm(r.at)}) <div class="bad">${escapeHtml(r.reason)}</div></div>`,
-  );
-  return `<h2>Auditor rejections</h2>\n${items.length > 0 ? items.join("\n") : "<p>The Auditor refused nothing.</p>"}`;
+function openRow(night: Night): [string, string] {
+  const c = night.counts;
+  const parts = [`<p>${c.open === 1 ? "bug is" : "bugs are"} still open.`];
+  if (c.neverStarted > 0) {
+    parts.push(`${n(c.neverStarted)} ${c.neverStarted === 1 ? "was" : "were"} never started. The night ran out first.`);
+  }
+  for (const l of night.lights.filter((one) => one.status === "auditing" || one.status === "hunting")) {
+    const where = l.status === "auditing" ? "had a test waiting for its check" : "was still being hunted";
+    parts.push(`Line ${l.line} ${where} at ${time(night.end, night)}${l.pr === null ? "" : ` (${pullRequest(l.pr)})`}.`);
+  }
+  if (c.rejected > 0) {
+    parts.push(`The Auditor refused the tests for ${n(c.rejected)}.`);
+  }
+  return [n(c.open), `${parts.join(" ")}</p>`];
 }
 
-function acceptedSection(data: ReportData): string {
-  const items = data.accepted.map((m) => {
-    const pr = m.prUrl === null ? "no PR" : link(m.prUrl);
-    const at = m.at === null ? "" : ` <span class="mute">${hhmm(m.at)}</span>`;
-    return `<div class="card">${where(m)}${at}<div>${pr}</div></div>`;
-  });
-  return `<h2>Accepted</h2>\n${items.length > 0 ? items.join("\n") : "<p>No new test was accepted.</p>"}`;
+function stoppedRow(night: Night): [string, string] {
+  const stopped = night.lights.filter((l) => l.why === "stopped");
+  const asked = stopped.every((l) => l.reason?.includes("requested permission") === true);
+  const what = stopped.length === 1 ? "hunt was" : "hunts were";
+  const why = asked
+    ? `${what} stopped by permission prompts. Tirion asked, and nobody was up to answer.`
+    : `${what} stopped after every try failed.`;
+  return [n(stopped.length), `<p>${why} They are at the end of <a href="#needs-you">the list below</a>.</p>`];
 }
 
-function timelineSection(data: ReportData): string {
+function crashRow(night: Night): [string, string] {
+  const total = night.crashes.length;
+  const planned = night.crashes.every((c) => c.by === "insomnia");
+  const back = night.crashes.filter((c) => c.backAt !== null).length;
+  const usual = usualDowntime(night);
+  const took = usual === undefined ? "" : `, usually after ${count(usual, "second", "seconds")}`;
+  const twice = night.acceptedTwice === 0 ? "No test was accepted twice." : `${count(night.acceptedTwice, "test was", "tests were")} accepted twice.`;
+  const how = planned ? "the crew was killed. We do that on purpose, to see if it gets up again." : "the crew died.";
+  return [n(total), `<p>${total === 1 ? "time" : "times"} ${how} It came back ${count(back, "time", "times")}${took}. ${twice}</p>`];
+}
+
+function wrongSection(night: Night): string {
+  const rows: Array<[string, string]> = [];
+  if (!night.log.ok) {
+    rows.push(["Log", `<p class="bad">The run log does not check out: ${escapeHtml(night.log.error ?? "unknown error")}. Trust nothing on this page until you know why.</p>`]);
+  }
+  if (night.counts.open > 0) {
+    rows.push(openRow(night));
+  }
+  if (night.counts.stopped > 0) {
+    rows.push(stoppedRow(night));
+  }
+  if (night.sentBack.length > 0) {
+    const many = night.sentBack.length > 1;
+    rows.push([n(night.sentBack.length), `<p>${many ? "tests were" : "test was"} sent back by the Auditor. <a href="#sent-back">What happened next</a>.</p>`]);
+  }
+  if (night.crashes.length > 0) {
+    rows.push(crashRow(night));
+  }
+  return `<h2>What went wrong</h2>\n${rows.length === 0 ? "<p>Nothing we know of. That is rare, so look twice.</p>" : rail(rows, "big")}`;
+}
+
+function verdict(s: SentBack): string {
+  if (s.gate === 4) {
+    return "The Auditor puts the bug back in and runs the new test. The test still passes, so it catches nothing. Sent back at gate 4.";
+  }
+  return `The Auditor sends the test back at gate ${s.gate}: ${sentence(s.reason)}`;
+}
+
+function sentBackStory(s: SentBack, night: Night): string {
+  const light = night.lights.find((l) => l.key === s.key);
+  const rows: Array<[string, string]> = [];
+  if (s.startedAt !== null) {
+    rows.push([time(s.startedAt, night), `<p>The Hunter starts on line ${s.line}.</p>${light === undefined ? "" : swap(light)}`]);
+  }
+  rows.push([time(s.at, night), `<p>${verdict(s)}</p>`]);
+  if (s.advice !== null) {
+    rows.push([time(s.adviceAt, night), `<p>The Coach reads the failed test and has a tip. “${prose(s.advice.split("\n")[0])}”</p>`]);
+  }
+  if (s.acceptedAt !== null) {
+    rows.push([time(s.acceptedAt, night), `<p>The next try catches the bug. SonarQube passes it, and it goes in as ${pullRequest(s.pr)}.</p>`]);
+  }
+  return rail(rows);
+}
+
+function sentBackSection(night: Night): string {
+  if (night.sentBack.length === 0) {
+    return "";
+  }
+  const title = night.sentBack.length === 1 ? "The test that was sent back" : "The tests that were sent back";
+  return `<h2 id="sent-back">${title}</h2>\n${night.sentBack.map((s) => sentBackStory(s, night)).join("\n<br>\n")}`;
+}
+
+function bestCatchSection(night: Night): string {
+  const b = night.bestCatch;
+  const light = night.lights.find((l) => l.key === b?.key);
+  if (b === null || light === undefined) {
+    return "";
+  }
+  const old = b.originalFailures === 0 ? `all ${n(b.originalTests)} original tests still pass` : `${n(b.originalFailures)} of ${n(b.originalTests)} original tests fail`;
+  return [
+    "<h2>Best catch</h2>",
+    `<p>Delete this one line at <code>${escapeHtml(night.target?.file ?? "")}:${light.line}</code>:</p>`,
+    `<pre>${escapeHtml(b.removed)}</pre>`,
+    `<p>Now <code>${escapeHtml(b.call)}</code> says <code>${escapeHtml(b.after)}</code> instead of <code>${escapeHtml(b.before)}</code>, and ${old}. With the crew's test in place, ${n(b.crewTestFailures)} fails.</p>`,
+    `<p class="mute">Caught at ${time(light.at, night)}, ${pullRequest(light.pr)}. We repeated it by hand at commit ${escapeHtml(b.commit)}.</p>`,
+  ].join("\n");
+}
+
+function askRows(lights: Light[], text: (l: Light) => string): string {
+  return rail(lights.map((l): [string, string] => [String(l.line), `${swap(l)}<p>${text(l)}</p>`]), "ask");
+}
+
+function needsYouSection(night: Night): string {
+  const judged = night.lights.filter((l) => l.why === "judged");
+  const stopped = night.lights.filter((l) => l.why === "stopped");
+  const parts = ['<h2 id="needs-you">Needs you</h2>'];
+  if (judged.length + stopped.length === 0) {
+    return `${parts[0]}\n<p>Nothing got stuck, so nothing needs you.</p>`;
+  }
+  if (judged.length > 0) {
+    parts.push(
+      `<p>For ${judged.length === 1 ? "this one" : `these ${n(judged.length)}`} the Hunter says no test can catch the bug, because the code does the same thing either way. That is an opinion. Please check. The number is the line.</p>`,
+      askRows(judged, (l) => sentence(l.reason ?? "No reason recorded")),
+    );
+  }
+  if (stopped.length > 0) {
+    parts.push(
+      `<h3>${count(stopped.length, "hunt that was", "hunts that were")} stopped</h3>`,
+      `<p>Different problem: the hunt broke off before there was an answer. Nobody has looked at ${stopped.length === 1 ? "this one" : "these"} yet.</p>`,
+      askRows(stopped, (l) => (l.reason?.includes("requested permission") === true ? "Tirion stopped at a permission prompt on every try." : sentence(l.reason ?? "No reason recorded"))),
+    );
+  }
+  return parts.join("\n");
+}
+
+function crossCheckSection(night: Night): string {
+  const c = night.crossCheck;
+  if (c === null) {
+    return "";
+  }
+  return [
+    "<h2>A second opinion from bash</h2>",
+    `<p>After the night we asked bash the same questions the new tests ask: ${n(c.confirmed)} confirmed, ${n(c.knownRule)} differ by a known rule, ${n(c.suspicious)} suspicious, ${n(c.notCheckable)} not checkable that way.</p>`,
+  ].join("\n");
+}
+
+function testsList(night: Night): string {
+  const caught = night.lights.filter((l) => l.outcome === "caught").sort((a, b) => Date.parse(a.at ?? "") - Date.parse(b.at ?? ""));
+  if (caught.length === 0) {
+    return "";
+  }
+  const rows = caught.map((l) => `<tr><td>${time(l.at, night)}</td><td>line ${l.line}</td><td>${pullRequest(l.pr)}</td></tr>`);
+  return `<details><summary>${count(caught.length, "new test", "new tests")}</summary>\n<table>\n${rows.join("\n")}\n</table></details>`;
+}
+
+function logTable(night: Night, data: ReportData): string {
   if (data.timeline.length === 0) {
-    return "<h2>The night</h2>\n<p>No events were logged.</p>";
+    return "<p>No events were logged.</p>";
   }
   const rows = data.timeline.map(
-    (e) => `<tr><td>${hhmm(e.ts)}</td><td>${escapeHtml(e.agent)}</td><td>${escapeHtml(e.message)}</td></tr>`,
+    (e) => `<tr><td>${time(e.ts, night)}</td><td>${escapeHtml(e.agent)}</td><td>${escapeHtml(e.message)}</td></tr>`,
   );
-  return `<h2>The night (UTC)</h2>\n<table>\n${rows.join("\n")}\n</table>`;
+  return `<details><summary>The full log, ${count(data.timeline.length, "event", "events")}</summary>\n<table>\n${rows.join("\n")}\n</table></details>`;
 }
 
-function footer(data: ReportData): string {
-  const log = data.log;
-  const check =
-    log.ok && log.head !== null
-      ? `Run log verified: ${log.events} events, head ${escapeHtml(log.head.slice(0, 12))}`
-      : `Run log NOT verified: ${escapeHtml(log.error ?? "unknown error")}`;
-  return `<footer class="mute"><p class="${log.ok ? "good" : "bad"}">${check}</p>\n<p>Generated ${escapeHtml(data.generatedAt)}</p></footer>`;
+function footer(night: Night): string {
+  const log = night.log;
+  const notes: string[] = [];
+  const later = Date.parse(night.generatedAt) - Date.parse(night.end ?? night.generatedAt);
+  if (later > MADE_LATER_MS) {
+    const kept = night.firstReportAt === null ? "" : ` The crew wrote its own page at ${time(night.firstReportAt, night)}, and we kept it.`;
+    notes.push(`This page was made later, on ${localDate(night.generatedAt, night.timeZone)} at ${time(night.generatedAt, night)}, from the same log.${kept}`);
+  }
+  const usual = usualDowntime(night);
+  if (usual !== undefined) {
+    notes.push(`The replay stretches each crash so you can see it. That part is not to scale: a real one was about ${count(usual, "second", "seconds")}.`);
+  }
+  if (log.ok && log.head !== null) {
+    notes.push(`The run log checks out: ${count(log.events, "event", "events")}, head ${escapeHtml(log.head.slice(0, 12))}.`);
+  }
+  const target = night.target === null || night.demo ? "" : ` ${escapeHtml(night.target.repo)} at ${escapeHtml(night.target.commit.slice(0, 7))}.`;
+  notes.push(`Mutant Night, shift of ${localDate(night.end ?? night.generatedAt, night.timeZone)}.${target}`);
+  return `<footer>\n${notes.map((t) => `<p>${t}</p>`).join("\n")}\n</footer>`;
 }
 
-/** The page. The optional summary (the Reporter's own words) goes under the headline. */
-export function renderHtml(data: ReportData, summary?: string): string {
+/** The page. `summary` is the Reporter's own text, passed only when a model wrote it. */
+export function renderHtml(data: ReportData, night: Night, summary?: string): string {
+  const said = summary === undefined || summary === "" ? "" : `<p class="said">The Reporter adds: ${escapeHtml(summary)}</p>`;
   const body = [
-    headline(data, summary),
-    scoreSection(data),
-    countsSection(data),
-    insomniaSection(data),
-    needsYouSection(data),
-    rejectionsSection(data),
-    acceptedSection(data),
-    timelineSection(data),
-    footer(data),
+    lead(night, data),
+    said,
+    wrongSection(night),
+    sentBackSection(night),
+    bestCatchSection(night),
+    needsYouSection(night),
+    crossCheckSection(night),
+    "<h2>Everything else</h2>",
+    testsList(night),
+    logTable(night, data),
+    footer(night),
   ];
   return [
     "<!doctype html>",
     '<html lang="en"><head><meta charset="utf-8">',
     '<meta name="viewport" content="width=device-width,initial-scale=1">',
     "<title>Mutant Night: morning report</title>",
-    `<style>${CSS}</style></head><body><main>`,
-    body.join("\n"),
-    "</main></body></html>",
+    `<style>${CSS}${PANEL_CSS}</style></head><body>`,
+    renderPanel(night),
+    "<main>",
+    body.filter((part) => part !== "").join("\n"),
+    "</main>",
+    `<script type="application/json" id="night-data">${inlineJson(night)}</script>`,
+    `<script>${panelScript()}</script>`,
+    "</body></html>",
     "",
   ].join("\n");
 }

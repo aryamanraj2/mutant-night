@@ -1,0 +1,46 @@
+Best catch of night2: mutant 0064c517 (lib/parse.js:1401), repeated by hand on Dec 23, 2026.
+aryamanraj2/picomatch at b99e160. Two copies: one as it is, one with the bug.
+
+== The bug
+diff --git a/lib/parse.js b/lib/parse.js
+index 0bb4116..34c0161 100644
+--- a/lib/parse.js
++++ b/lib/parse.js
+@@ -1399,7 +1399,6 @@ parse.fastpaths = (input, options) => {
+         return `(?:${nodot}${globstar(opts)}${SLASH_LITERAL})?${slashDot}${ONE_CHAR}${star}`;
+ 
+       case '**/*.*':
+-        return `(?:${nodot}${globstar(opts)}${SLASH_LITERAL})?${slashDot}${star}${DOT_LITERAL}${ONE_CHAR}${star}`;
+ 
+       case '**/.*':
+         return `(?:${nodot}${globstar(opts)}${SLASH_LITERAL})?${DOT_LITERAL}${ONE_CHAR}${star}`;
+
+== The question: isMatch('index.js', '**/*.*')
+original: true
+with the bug: false
+
+== The original tests, original code
+  1998 passing
+
+== The original tests, with the bug
+  1998 passing
+
+== With the bug and the crew's test (test/mutant-0064c517.js from pull request 37)
+
+  1998 passing
+  1 failing
+
+  1) mutant 0064c517
+       should match files with extensions using **/*.*:
+
+      AssertionError [ERR_ASSERTION]: The expression evaluated to a falsy value:
+
+  assert(isMatch('a.js', '**/*.*'))
+
+      + expected - actual
+
+      -false
+      +true
+      
+      at Context.<anonymous> (test/mutant-0064c517.js:8:5)
+

@@ -12,13 +12,13 @@ Mutant Night is a crew of AI agents that works overnight. It plants small bugs i
 | Tests accepted | 168, all merged into the fork, none twice |
 | Rejected | 0. Sent back once: 1 (the Coach advised, the next try was accepted) |
 | Stuck | 22 (the Hunter judged 20 of them equivalent, 2 were lost to permission stops) |
-| Unfinished at the deadline | 1 |
+| Still open at the deadline | 315: 1 in progress, 314 never started |
 | Insomnia kills | 23, each resumed |
 | Mutation score of `lib/parse.js` | 75.0% before, 83.3% after (1518, then 1686 of 2023 mutants caught) |
 
 Every accepted test passed the SonarQube quality gate on its own pull request before it was merged. See the [merged pull requests](https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged). In this run SonarQube rejected no test.
 
-The log, its hash chain and the morning report are in [`runs/night2/`](runs/night2/). Check the log with `node bin/verify-log.ts runs/night2/events.jsonl`: 1628 events, head `29f7d4e97c23`. The watchdog pushed the same head to the branch [`runs/2026-12-22-night2`](https://github.com/aryamanraj2/mutant-night/tree/runs/2026-12-22-night2) during the night.
+The log, its hash chain and the morning report the crew wrote at 06:00 are in [`runs/night2/`](runs/night2/). [`morning-report-lights.html`](runs/night2/morning-report-lights.html) is the new design of that report, made later from the same log. Download it and open it in a browser: it is one file and asks the network for nothing. Check the log with `node bin/verify-log.ts runs/night2/events.jsonl`: 1628 events, head `29f7d4e97c23`. The watchdog pushed the same head to the branch [`runs/2026-12-22-night2`](https://github.com/aryamanraj2/mutant-night/tree/runs/2026-12-22-night2) during the night.
 
 ## Cross-examining the tests
 
@@ -80,7 +80,7 @@ The Saboteur finds the bugs the tests miss. The Hunter gets a test written for e
 
   A failed gate, including failed SonarQube conditions and issues, sends the test back while a try is left. A SonarQube timeout rejects. With `AUTO_MERGE=1` each test must be in its own new file, and the Auditor squash-merges the pull request into the fork's base branch once SonarQube passed that exact commit. A pull request that conflicts with the base branch is rejected; if the merge itself fails, the test is still accepted and the pull request is not merged by the crew. It never merges or opens anything upstream.
 - **Coach** (`src/agents/coach.ts`, `src/agents/lessons.ts`): on with `COACH=1`. An Omega agent whose model is Tirion. It turns a rejection into short advice for the next try, and reads lessons from finished mutants of the same run that were sent back, kept in Omega's `SqliteMemoryStore`. It is advice only: it cannot change a verdict, and if it fails the Hunter gets the raw reason.
-- **Reporter** (`src/report/*`, `bin/report.ts`): morning report in HTML, a terminal summary and an optional Discord message. An Omega agent writes the summary. A summary built from the numbers is the fallback.
+- **Reporter** (`src/report/*`, `bin/report.ts`): morning report in HTML, `night.json` with the same numbers for the apps, a terminal summary and an optional Discord message. An Omega agent writes the summary. A summary built from the numbers is the fallback.
 - **Workflow** (`src/workflow/night.ts`, `src/workflow/roles.ts`): Omega `defineWorkflow` and `AgentWorkflowRunner`, named Omega agents per stage with explicit tools and handoffs, atomic checkpoint files, and a durable tool journal so a resumed run can skip tool steps that already finished. The send-back is a bounded loop edge in the workflow.
 - **Store** (`src/store/db.ts`): `node:sqlite`. The lifecycle is `survived -> hunting -> auditing -> accepted | rejected`, with `auditing -> hunting` for a send-back, and `hunting -> stuck`. Every transition is one transaction, and illegal transitions throw.
 - **Watchdog and Insomnia** (`bin/watchdog.ts`, `src/chaos/insomnia.ts`): the watchdog restarts the crew after a crash or a kill. With `CHAOS=1`, Insomnia SIGKILLs the crew at random times (by default every 5 to 25 minutes). `NIGHT_HOURS` sets the deadline.
@@ -139,9 +139,9 @@ The runs directory is `runs/` unless `NIGHT_RUNS_DIR` says otherwise. The full c
 
 ## AI tools used
 
-- **[Tirion](https://www.tirioncode.com/)** is the main build tool. Tirion wrote all product code and tests from numbered prompts in [`docs/prompts/`](docs/prompts/). The interactive builds used the SonarQube MCP server; headless builds were checked on the pull request instead. Models: Gemini until Dec 19, then Claude (Tirion's `claude-plan` profile).
-- **Tirion is also the Hunter at run time**: the crew calls Tirion headless to write each test. Its profile and model come from `TIRION_PROVIDER_PROFILE` and `TIRION_BASE_MODEL`. The test runs on Dec 21 and 22 used the `chatgpt` profile; Sonnet 5.6 on the `claude-plan` profile replaced it after doing better on the same mutants (6 of 6 against 2 of 6).
-- **Claude Code** is the orchestrator and reviewer only: it plans the tasks, writes the Tirion prompts, verifies each result (diff, typecheck, tests, coverage, CI, SonarCloud gate) and commits verified work. It writes no product code. Its rules are in [CLAUDE.md](CLAUDE.md).
+- **[Tirion](https://www.tirioncode.com/)** is the main build tool. Tirion wrote the crew and its tests from numbered prompts in [`docs/prompts/`](docs/prompts/): Saboteur, Hunter, Auditor, Coach, workflow, store, log, watchdog, Insomnia and the first morning report. The interactive builds used the SonarQube MCP server; headless builds were checked on the pull request instead. Models: Gemini until Dec 19, then Claude (Tirion's `claude-plan` profile).
+- **Tirion is also the Hunter at run time**: the crew calls Tirion headless to write each test. Its profile and model come from `TIRION_PROVIDER_PROFILE` and `TIRION_BASE_MODEL`. The test runs on Dec 21 and 22 used the `chatgpt` profile; Sonnet 5.6 on the `claude-plan` profile replaced it after doing better on the same mutants (6 of 6 against 2 of 6). The 6-hour run used Sonnet 5.6.
+- **Claude Code** is the orchestrator and reviewer: it plans the tasks, writes the Tirion prompts, verifies each result (diff, typecheck, tests, coverage, CI, SonarCloud gate) and commits verified work. Its rules are in [CLAUDE.md](CLAUDE.md). On the last day it also wrote one part itself: the lights morning report (`src/report/night.ts`, `lights.ts`, `panel.ts`, `panel-client.ts`, `html.ts`, `live.ts`, `bin/feed.ts`) and the Mac and iPhone apps in `apps/`. Building those needed a real screen and a simulator, which headless Tirion does not have. The look of the lights was planned with Claude.
 - **[Omega](https://github.com/future-agi/omega)** (the code imports `@future-agi/omega-core` 1.4.0; `omega-sdk` and `omega-memory` are installed but not imported) runs the workflow, checkpoints, tool journal, the named agents, the Coach's memory and the Tirion supervisor. The Reporter's summary call can use a model through Omega (`OMEGA_MODEL`), with a numbers-only fallback.
 - **SonarQube Cloud** gates every PR to this repo (quality gate "Sonar way", never changed) and gates every test the crew proposes on the fork (gate 6).
 

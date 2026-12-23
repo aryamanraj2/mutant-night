@@ -8,6 +8,7 @@ import type { ReportData, ReportMutant } from "../src/report/data.ts";
 import { openRunLog } from "../src/log/runlog.ts";
 import { discordMessage, postDiscord } from "../src/report/discord.ts";
 import { renderHtml } from "../src/report/html.ts";
+import { buildNight } from "../src/report/night.ts";
 import { writeSummary } from "../src/report/summary.ts";
 import { renderTerminal } from "../src/report/terminal.ts";
 import { openStore } from "../src/store/db.ts";
@@ -165,7 +166,10 @@ export async function main(argv: string[], env: NodeJS.ProcessEnv): Promise<numb
     }
     mkdirSync(runsDir, { recursive: true });
     const out = path.join(runsDir, "morning-report.html");
-    writeAtomic(out, renderHtml(data, summary.text));
+    const night = buildNight(store, runsDir, { original: (key) => originals.get(key) });
+    // The page and the apps read the same numbers, so night.json is written first: whoever sees the page can read it.
+    writeAtomic(path.join(runsDir, "night.json"), `${JSON.stringify(night)}\n`);
+    writeAtomic(out, renderHtml(data, night, summary.source === "model" ? summary.text : undefined));
     console.log(`${summary.text}\n\n${renderTerminal(data)}`);
     console.log(`open ${out}`);
     const discord = await deliverDiscord(flags, env, discordMessage(data, summary.text, path.resolve(out)));

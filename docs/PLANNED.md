@@ -52,13 +52,13 @@ PITCH
 - NOT NOW: Job B and the named Omega agent. The README can list them as next steps.
 - Aryaman installs bash 5 by hand after the run (brew install bash).
 
-# Proposed: two self-checks (waiting for Aryaman)
+# Proposed: two self-checks (A first in the order, B recommended to skip today)
 
 ## A. Crash at every save (recommended, right after the fixes)
 Run a small practice crew once without crashes and count its saves (database, checkpoint, journal, log). Then for each save N: run again, SIGKILL at save N, restart, compare the end state with the crash-free run. Nothing lost, nothing done twice.
 - What exists: SIGKILL tests at chosen moments in test/night.test.ts, test/real-crew.test.ts and test/gate6.test.ts. None covers every save.
 - Gap found by reading, not reproduced: src/agents/gate6.ts:428-430 marks a mutant accepted, then writes the log line. A kill between them leaves it accepted with no log line, and a restart skips it because accepted is final. src/agents/fake.ts:152-153, src/agents/auditor.ts:339-340 and src/agents/hunter.ts:313-314 have the same order. night2 so far: 87 accepted in both database and log, 13 stuck in both.
-- Fix the gap first (on restart, write the missing log line for a finished mutant), then the sweep proves it.
+- The gap is fixed (PR 30, `src/log/repair.ts`): a restarted crew writes the missing line once. The sweep would prove it.
 - Claim only what it covers: "every save point in the practice crew". The practice crew does not call GitHub, SonarQube or Tirion. Use the counted number of saves, not 934.
 
 ## B. Mutant Night on its own Auditor (small version, only if time allows)

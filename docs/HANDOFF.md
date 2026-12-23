@@ -28,7 +28,7 @@ Where CLAUDE.md is older, this file is right: sections 4 and 9 describe Dec 19, 
 
 ## Do next, in order
 1. The project page is done: the judges' guide and the handwritten notes are PR 42, a small drawing fix is PR 43. No new building after 20:30.
-2. The video, in a new session: Aryaman installs the libraries first. The voice is recorded, one memo per scene (first, second, third and so on) in the Voice Memos app on this Mac, and has to be exported to a folder. The clips are in `~/Movies/mutant-night/`, and `CLIPS.md` there says what each one shows at which second and what we may claim. The script is the one Aryaman read from; ask for it. Do not use `old-page/`. Edit in the style of `docs/VIDEO.md`, 3 minutes or less. Put "practice crew", "drill", "simulator" and "sped up" on screen where they apply. Drafts for the form and both posts are in `docs/SUBMISSION.md`.
+2. The video, in a new session: Aryaman installs the libraries first. The voice is in `~/Movies/mutant-night/voice/`, ten files in order, and `script.md` there has the words Aryaman really says, the clip for each file and what to watch out for. The clips are in `~/Movies/mutant-night/`, and `CLIPS.md` there says what each one shows at which second and what we may claim. Do not use `old-page/`. Edit in the style of `docs/VIDEO.md`, 3 minutes or less. Put "practice crew", "drill", "simulator" and "sped up" on screen where they apply. Drafts for the form and both posts are in `docs/SUBMISSION.md`.
 3. No real run is needed before the deadline: the 1-hour run was stopped and not restarted. The pull-the-plug clip uses the practice crew, labelled on screen, and night2's log.
 4. **After submitting**: `gh workflow enable test.yml --repo aryamanraj2/picomatch`.
 

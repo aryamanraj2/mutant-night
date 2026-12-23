@@ -1,7 +1,9 @@
+import { execFile } from "node:child_process";
 import { createHash } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
 import { setTimeout as delay } from "node:timers/promises";
+import { promisify } from "node:util";
 
 import {
   CommandSubagentRunner,
@@ -18,6 +20,7 @@ const ORPHAN_POLL_MS = 50;
 const ORPHAN_WAIT_MS = 5000;
 const TIMEOUT_MESSAGE = "killed after the timeout";
 const CANCELLED_MESSAGE = "cancelled";
+const execFileAsync = promisify(execFile);
 
 export interface TirionRun {
   exitCode: number | null;
@@ -52,10 +55,74 @@ function readPid(pidFile: string): number | undefined {
   return /^\d+$/.test(text) && Number.isSafeInteger(pid) && pid > 1 ? pid : undefined;
 }
 
-async function waitUntilGone(pid: number): Promise<void> {
+async function waitUntilGone(pids: number[]): Promise<void> {
   const deadline = Date.now() + ORPHAN_WAIT_MS;
-  while (isAlive(pid) && Date.now() < deadline) {
+  while (pids.some(isAlive) && Date.now() < deadline) {
     await delay(ORPHAN_POLL_MS);
+  }
+}
+
+interface ProcessRow {
+  pid: number;
+  ppid: number;
+  pgid: number;
+}
+
+/** Parses the output of `ps -o pid=,ppid=,pgid=`; lines that are not three integers are skipped. */
+function parseProcesses(psOutput: string): ProcessRow[] {
+  return psOutput.split("\n").flatMap((line) => {
+    const fields = line.trim().split(/\s+/).map(Number);
+    const [pid, ppid, pgid] = fields;
+    return fields.length === 3 && fields.every(Number.isInteger) ? [{ pid, ppid, pgid }] : [];
+  });
+}
+
+/** Every process below rootPid, at any depth. Each pid is visited once, so a parent loop ends. */
+function descendantsOf(rows: ProcessRow[], rootPid: number): ProcessRow[] {
+  const seen = new Set([rootPid]);
+  const found: ProcessRow[] = [];
+  const parents = [rootPid];
+  // The loop also visits the parents pushed while it runs.
+  for (const parent of parents) {
+    for (const row of rows) {
+      if (row.ppid === parent && !seen.has(row.pid)) {
+        seen.add(row.pid);
+        found.push(row);
+        parents.push(row.pid);
+      }
+    }
+  }
+  return found;
+}
+
+/** The distinct process group ids of rootPid's descendants, without the root's own group. */
+export function descendantGroups(psOutput: string, rootPid: number): number[] {
+  const rows = parseProcesses(psOutput);
+  const rootGroup = rows.find((row) => row.pid === rootPid)?.pgid ?? rootPid;
+  const groups = new Set(descendantsOf(rows, rootPid).map((row) => row.pgid));
+  groups.delete(rootGroup);
+  return [...groups];
+}
+
+/** All processes as `ps` prints them, or an empty string when `ps` fails. */
+async function listProcesses(): Promise<string> {
+  try {
+    const { stdout } = await execFileAsync("/bin/ps", ["-A", "-o", "pid=,ppid=,pgid="]);
+    return stdout;
+  } catch {
+    return "";
+  }
+}
+
+function killProcessGroup(pgid: number): void {
+  try {
+    process.kill(-pgid, "SIGKILL");
+  } catch (err) {
+    // ESRCH: the group is gone. EPERM: macOS says this for a group that only has unreaped processes left.
+    const { code } = err as NodeJS.ErrnoException;
+    if (code !== "ESRCH" && code !== "EPERM") {
+      throw err;
+    }
   }
 }
 
@@ -65,8 +132,16 @@ async function killOrphanIn(pidFile: string): Promise<number | undefined> {
     fs.rmSync(pidFile, { force: true });
     return undefined;
   }
-  process.kill(-pid, "SIGKILL");
-  await waitUntilGone(pid);
+  // Listed before the kill: afterwards the descendants have parent 1 and cannot be traced back.
+  const psOutput = await listProcesses();
+  const rows = parseProcesses(psOutput);
+  const ownGroup = rows.find((row) => row.pid === process.pid)?.pgid;
+  for (const group of [pid, ...descendantGroups(psOutput, pid)]) {
+    if (group > 1 && group !== ownGroup) {
+      killProcessGroup(group);
+    }
+  }
+  await waitUntilGone([pid, ...descendantsOf(rows, pid).map((row) => row.pid)]);
   fs.rmSync(pidFile, { force: true });
   return pid;
 }

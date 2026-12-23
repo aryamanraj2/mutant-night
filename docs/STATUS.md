@@ -78,6 +78,8 @@ Builds run on Sonnet 5.6 with `--reasoning-effort high` from here on (Aryaman's 
 - [x] Gate 4 put replacements into the code without their brackets for 2 of the 168 tests. Tirion fixed it (prompt 42), PR #38 merged. Both tests also catch the real bug
 - [x] README for judges, and the full recount: 355 of 505, 92.6%. PR #39 merged
 - [x] Project page, live on GitHub Pages: built by Tirion (prompt 41), redesigned by Claude Code. PR #40 merged. `docs/VIDEO.md` holds the shared design language
+- [x] Project page: the judges' guide comes first, with notes written on the page. PR #42 merged, and the drawing fix in PR #43
+- [x] The four clips of the page filmed again on the new page, on the same seconds as before. Voice recorded (Aryaman)
 - [ ] Demo video (3 min or less)
 - [ ] Submit by evening (deadline 11:59 PM IST)
 

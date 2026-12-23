@@ -8,6 +8,7 @@ import type { Worktree } from "../git/worktree.ts";
 import type { RunLog } from "../log/runlog.ts";
 import type { Mutant, Store } from "../store/db.ts";
 import { childEnv } from "./child-env.ts";
+import { replacementCode } from "./hunter.ts";
 
 export const DEFAULT_TEST_TIMEOUT_MS = 5 * 60 * 1000;
 export const DEFAULT_TEST_DIRS: readonly string[] = ["test/"];
@@ -208,7 +209,7 @@ function offsetOf(source: string, starts: number[], line: number, column: number
 /** Replace the 1-based [line:column, endLine:endColumn) range with the replacement. End column is exclusive. */
 export function applyMutant(
   source: string,
-  m: Pick<Mutant, "line" | "column" | "endLine" | "endColumn" | "replacement">,
+  m: Pick<Mutant, "line" | "column" | "endLine" | "endColumn" | "mutatorName" | "replacement">,
 ): string {
   if (m.endLine === null || m.endColumn === null) {
     throw new Error("mutant has no end position");
@@ -219,7 +220,7 @@ export function applyMutant(
   if (to < from) {
     throw new Error("mutant end position is before its start");
   }
-  return source.slice(0, from) + m.replacement + source.slice(to);
+  return source.slice(0, from) + replacementCode(m) + source.slice(to);
 }
 
 interface CommandResult {

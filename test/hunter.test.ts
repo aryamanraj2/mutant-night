@@ -238,6 +238,12 @@ test("buildHuntPrompt carries file, positions, replacement, numbered source, rul
   assert.ok(prompt.includes("`readFileSync`, `readFile`, `createReadStream`, `child_process` are refused by the Auditor"));
 });
 
+test("buildHuntPrompt brackets the replacement of a LogicalOperator mutant", () => {
+  const m = { file: "src/a.js", line: 5, column: 4, endLine: 5, endColumn: 9, mutatorName: "LogicalOperator", replacement: "a || b" } as Mutant;
+  const prompt = buildHuntPrompt(m, SOURCE, "npm test");
+  assert.ok(prompt.includes('with "(a || b)".'));
+});
+
 test("buildHuntPrompt clamps the excerpt and falls back to the start when the end is unknown", () => {
   const m = { file: "src/a.js", line: 1, column: 2, endLine: null, endColumn: null, mutatorName: "M", replacement: "x" } as Mutant;
   const prompt = buildHuntPrompt(m, "one\ntwo\nthree", "npm test");

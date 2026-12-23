@@ -41,7 +41,6 @@ interface Outcome {
   state: EndState;
   sentBacks: number[];
   lessons: string[];
-  lostLines: number;
 }
 
 interface Baseline extends Outcome {
@@ -168,9 +167,9 @@ async function outcomeOf(runsDir: string): Promise<Outcome> {
   });
   const lessons = await lessonKeys(runsDir);
   assert.equal(new Set(lessons).size, lessons.length, `a lesson key is saved twice: ${lessons.join(", ")}`);
-  const lostLines = events.length - readLines(path.join(runsDir, "night-shift.log")).length;
-  assert.ok(lostLines === 0 || lostLines === 1, `night-shift.log is ${lostLines} lines short of events.jsonl`);
-  return { state, sentBacks, lessons, lostLines };
+  const readable = readLines(path.join(runsDir, "night-shift.log")).length;
+  assert.equal(readable, events.length, `night-shift.log has ${readable} lines, events.jsonl has ${events.length}`);
+  return { state, sentBacks, lessons };
 }
 
 function checkEveryFileSaved(saves: string[]): void {
@@ -193,8 +192,8 @@ function crashFree(cache: string): Promise<Baseline> {
   });
 }
 
-/** Crashes a crew after save `n`, restarts it and compares. Returns the readable lines lost. */
-function crashAndRecover(cache: string, baseline: Baseline, n: number): Promise<number> {
+/** Crashes a crew after save `n`, restarts it and compares. */
+function crashAndRecover(cache: string, baseline: Baseline, n: number): Promise<void> {
   return inTempDir("mn-sweep-", async (dir) => {
     const crashed = await runCrew(dir, cache, "crashed", n);
     assert.equal(crashed.signal, "SIGKILL", `did not die by SIGKILL (code ${crashed.code}): ${crashed.stderr}`);
@@ -205,20 +204,17 @@ function crashAndRecover(cache: string, baseline: Baseline, n: number): Promise<
     assertSame(outcome.state, baseline.state, "the end state differs");
     assertSame(outcome.sentBacks, baseline.sentBacks, "the audit.sent_back counts differ");
     assertSame(outcome.lessons, baseline.lessons, "the lesson keys differ");
-    return outcome.lostLines;
   });
 }
 
-async function sweep(cache: string, baseline: Baseline): Promise<{ lost: number; failures: Failure[] }> {
+async function sweep(cache: string, baseline: Baseline): Promise<Failure[]> {
   const failures: Failure[] = [];
-  let lost = 0;
   let next = 1;
   async function worker(): Promise<void> {
     while (next <= baseline.saves.length) {
       const n = next++;
       try {
-        const lines = await crashAndRecover(cache, baseline, n);
-        lost += lines;
+        await crashAndRecover(cache, baseline, n);
       } catch (error) {
         const why = error instanceof Error ? error.message : String(error);
         failures.push({ n, save: described(baseline.saves[n - 1]), why });
@@ -227,8 +223,7 @@ async function sweep(cache: string, baseline: Baseline): Promise<{ lost: number;
   }
   const workers = Math.max(2, os.availableParallelism() - 2);
   await Promise.all(Array.from({ length: workers }, worker));
-  failures.sort((a, b) => a.n - b.n);
-  return { lost, failures };
+  return failures.sort((a, b) => a.n - b.n);
 }
 
 function savesPerFile(saves: string[]): string {
@@ -244,11 +239,10 @@ function savesPerFile(saves: string[]): string {
 test("the practice crew ends the same after a crash at any save", (t) =>
   inTempDir("mn-sweep-cache-", async (cache) => {
     const baseline = await crashFree(cache);
-    const { lost, failures } = await sweep(cache, baseline);
+    const failures = await sweep(cache, baseline);
     const total = baseline.saves.length;
     t.diagnostic(
-      `${total} saves (${savesPerFile(baseline.saves)}); recovered from ${total - failures.length} of ${total} crashes; ` +
-        `the readable log lost a line ${lost} times`,
+      `${total} saves (${savesPerFile(baseline.saves)}); recovered from ${total - failures.length} of ${total} crashes`,
     );
     const report = failures.map((f) => `N=${f.n} (${f.save}): ${f.why}`).join("\n");
     assert.equal(failures.length, 0, `${failures.length} crash points failed:\n${report}`);

@@ -8,7 +8,7 @@ import { setTimeout as delay } from "node:timers/promises";
 
 import { FileSubagentSessionStore } from "@future-agi/omega-core";
 
-import { createTirionRunner } from "../src/agents/tirion-runner.ts";
+import { createTirionRunner, descendantGroups } from "../src/agents/tirion-runner.ts";
 
 const FAKE = path.resolve(import.meta.dirname, "fixtures", "fake-tirion.ts");
 const WORKER = path.resolve(import.meta.dirname, "..", "bin", "tirion-worker.ts");
@@ -226,6 +226,57 @@ test("killOrphan kills a Tirion left running by another process and removes the 
     } finally {
       killGroup(pid);
       killGroup(workerPid);
+      runner.dispose();
+    }
+  }));
+
+test("descendantGroups finds children and grandchildren, once per group, and leaves unrelated processes out", () => {
+  const psOutput = [
+    "    1     0     1",
+    "  100     1   100",
+    "  200   100   200",
+    "  201   100   200",
+    "  202   100   100",
+    "  300   200   300",
+    "  400     1   400",
+    "  401   400   401",
+    "",
+  ].join("\n");
+  assert.deepEqual(descendantGroups(psOutput, 100), [200, 300]);
+});
+
+test("descendantGroups ends on a parent loop and returns nothing for empty input", () => {
+  assert.deepEqual(descendantGroups("10 30 10\n20 10 20\n30 20 30\n", 10), [20, 30]);
+  assert.deepEqual(descendantGroups("", 10), []);
+});
+
+test("killOrphan also kills a command the Tirion started in its own process group", () =>
+  withDirs(async (dirs) => {
+    const runner = createTirionRunner({ runsDir: dirs.runsDir });
+    const childFile = path.join(dirs.root, "child.pid");
+    const script = [
+      "const { spawn } = require('node:child_process');",
+      `const child = spawn(process.execPath, ['-e', ${JSON.stringify(SLEEP_SCRIPT)}], { detached: true, stdio: 'ignore' });`,
+      `require('node:fs').writeFileSync(${JSON.stringify(childFile)}, String(child.pid));`,
+      SLEEP_SCRIPT,
+    ].join("\n");
+    const leader = spawn(process.execPath, ["-e", script], { detached: true, stdio: "ignore" });
+    const unrelated = spawn(process.execPath, ["-e", SLEEP_SCRIPT], { detached: true, stdio: "ignore" });
+    let childPid: number | undefined;
+    try {
+      childPid = await waitForPidFile(childFile);
+      fs.writeFileSync(dirs.pidFile, String(leader.pid));
+      assert.ok(isAlive(childPid));
+
+      assert.equal(await runner.killOrphan(), leader.pid);
+      assert.ok(!isAlive(leader.pid as number));
+      assert.ok(!isAlive(childPid));
+      assert.ok(isAlive(unrelated.pid as number));
+      assert.ok(!fs.existsSync(dirs.pidFile));
+    } finally {
+      killGroup(childPid);
+      killGroup(leader.pid);
+      killGroup(unrelated.pid);
       runner.dispose();
     }
   }));

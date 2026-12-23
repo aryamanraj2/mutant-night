@@ -296,7 +296,7 @@ export function startSite(doc: Document, win: Window): void {
     body.classList.toggle("small", el("night").getBoundingClientRect().bottom < 40);
     body.classList.toggle("day", el("morning").getBoundingClientRect().top < 20);
     const plug = el("plug").getBoundingClientRect();
-    plugged = plug.top < win.innerHeight * 0.6 && plug.bottom > 0;
+    plugged = plug.top < win.innerHeight * 0.6 && plug.bottom > win.innerHeight * 0.4;
     if (plugged) {
       showPlug();
     } else {

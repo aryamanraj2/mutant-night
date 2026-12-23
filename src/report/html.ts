@@ -96,7 +96,7 @@ function lead(night: Night, data: ReportData): string {
   }
   const file = `<code>${escapeHtml(night.target.file)}</code>`;
   const { before, after } = night.score;
-  const score = before === null || after === null ? "" : ` The tests now notice ${after.toFixed(1)}% of the planted bugs. Before, it was ${before.toFixed(1)}%.`;
+  const score = before === null || after === null ? "" : ` The tests now notice at least ${after.toFixed(1)}% of the planted bugs. Before, it was ${before.toFixed(1)}%.`;
   const merged = data.night.merged === c.caught && c.caught > 0 ? " Each test was merged only after SonarQube passed it." : "";
   return [
     `<p class="lead">Good morning. The crew planted ${count(c.planted, "small bug", "small bugs")} in ${file}, one at a time.`,

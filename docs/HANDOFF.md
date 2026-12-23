@@ -7,8 +7,8 @@ You are the orchestrator for Mutant Night (Night Shift hackathon). Read CLAUDE.m
 Where CLAUDE.md is older, this file is right: sections 4 and 9 describe Dec 19, and the orchestrator now runs Tirion headless itself and merges PRs itself.
 
 ## Where things stand
-- Merged: everything up to PR 35, and PR 36, the morning report in lights: `night.json` at the end of every shift, the page, and `bin/feed.ts` for the live state.
-- In the next PR (branch `feat/apps`, worktree `~/mn-notch`): `apps/Lights` (shared Swift), `apps/notch` (Mac), `apps/phone` (iPhone, Lock Screen, Dynamic Island), `bin/serve.ts`.
+- Merged: everything up to PR 35; PR 36, the morning report in lights (`night.json` at the end of every shift, the page, `bin/feed.ts` for the live state); PR 37, `apps/Lights` (shared Swift), `apps/notch` (Mac), `apps/phone` (iPhone, Lock Screen, Dynamic Island), `bin/serve.ts`.
+- Recordings and stills: `~/Movies/mutant-night/`.
 - The 6-hour run (night2) is done, checked and published. We can qualify on it.
 - Not done: the demo video, the feedback form, the posts, the submission. Aryaman records, posts and submits.
 - Not proven: the fixes since night2 (PRs 29, 30, 31, 34) have not been in a real run together.
@@ -24,11 +24,10 @@ Where CLAUDE.md is older, this file is right: sections 4 and 9 describe Dec 19, 
 - Replies: short, plain English. Verdict, next step, what they must do by hand. Use they/them for people unless told otherwise.
 
 ## Do next, in order
-1. Merge `feat/apps` when its checks are green.
-2. Aryaman looks at the page, the notch recording and the stills. Fix movement before detail.
-3. Record the video from `docs/DEMO.md`. Drafts for the form and both posts are in `docs/SUBMISSION.md`.
-4. **Ask first: a real run of about 1 hour** on `lib/scan.js`, also for the pull-the-plug clip. Do not use `lib/parse.js` or `lib/picomatch.js` with a fresh runs dir: their tests are already on the fork's master. `lib/scan.js` needs a Stryker scan first. Do not change `~/mutant-night` while it runs, docs included.
-5. **After submitting**: `gh workflow enable test.yml --repo aryamanraj2/picomatch`.
+1. Aryaman looks at the page, the notch recording and the stills. Fix movement before detail.
+2. Record the video from `docs/DEMO.md`. Drafts for the form and both posts are in `docs/SUBMISSION.md`.
+3. **Ask first: a real run of about 1 hour** on `lib/scan.js`, also for the pull-the-plug clip. Do not use `lib/parse.js` or `lib/picomatch.js` with a fresh runs dir: their tests are already on the fork's master. The Stryker report is cached (136 open bugs) and `~/nightshift-runs/start-scan1h.sh` is ready; Aryaman starts it in their own Terminal window, because closing it is the shot. Do not change `~/mutant-night` while it runs, docs included.
+4. **After submitting**: `gh workflow enable test.yml --repo aryamanraj2/picomatch`.
 
 By hand, Aryaman: star Omega; check that everyone is registered on the hackathon page; optional Discord webhook. Future AGI keys: the account is on a waitlist, so there are no traces.
 

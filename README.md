@@ -36,7 +36,7 @@ The Saboteur finds the bugs the tests miss. The Hunter gets a test written for e
 - **Hunter** (`src/agents/hunter.ts`, `src/agents/tirion-runner.ts`, `bin/tirion-worker.ts`): runs Tirion headless (`tirion --prompt ... --format result-json --prompt-permission-mode fail-on-ask`) under an Omega `SubagentSupervisor`, one git worktree per mutant. It retries with backoff, kills an orphaned Tirion on restart, and marks a mutant stuck after 3 failed attempts. It gets a rejected test back with the reason, at most `HUNT_MAX_SEND_BACKS` times (default 2).
 - **Auditor** (`src/agents/auditor.ts`, `src/agents/gate6.ts`): deterministic, no model. A test must pass all six gates:
   1. The diff touches only test files.
-  2. No cheating patterns: `.skip`, `.only`, `xit`, removed assertions, lint or coverage ignore comments, changes to config or `package.json`.
+  2. No cheating patterns: `.skip`, `.only`, `xit`, removed assertions, lint or coverage ignore comments, changes to config or `package.json`. The list also names tests that read files or start processes, and gates 1 and 2 are checked again right before the commit.
   3. The new test passes on the original code.
   4. With the mutant applied, the tests fail.
   5. The full suite still passes.
@@ -48,7 +48,7 @@ The Saboteur finds the bugs the tests miss. The Hunter gets a test written for e
 - **Workflow** (`src/workflow/night.ts`, `src/workflow/roles.ts`): Omega `defineWorkflow` and `AgentWorkflowRunner`, named Omega agents per stage with explicit tools and handoffs, atomic checkpoint files, and a durable tool journal so a finished step never runs twice. The send-back is a bounded loop edge in the workflow.
 - **Store** (`src/store/db.ts`): `node:sqlite`. The lifecycle is `survived -> hunting -> auditing -> accepted | rejected`, with `auditing -> hunting` for a send-back, and `hunting -> stuck`. Every transition is one transaction, and illegal transitions throw.
 - **Watchdog and Insomnia** (`bin/watchdog.ts`, `src/chaos/insomnia.ts`): the watchdog restarts the crew after a crash or a kill. With `CHAOS=1`, Insomnia SIGKILLs the crew at random times (by default every 5 to 25 minutes). `NIGHT_HOURS` sets the deadline.
-- **Run log and anchor** (`src/log/runlog.ts`, `bin/verify-log.ts`, `src/log/anchor.ts`): a human-readable log plus hash-chained JSONL. `verify-log` detects an edited line. With `ANCHOR_MINUTES`, the watchdog pushes the head hash to a `runs/<date>-<dir>` branch, so a later rewrite of the log would not match it.
+- **Run log and anchor** (`src/log/runlog.ts`, `bin/verify-log.ts`, `src/log/anchor.ts`): a human-readable log plus hash-chained JSONL. `verify-log` detects an edited line, but not lines cut off the end. With `ANCHOR_MINUTES`, the watchdog pushes the head hash to a `runs/<date>-<dir>` branch; comparing with that hash detects a cut-off end too, and a later rewrite of the log would not match it.
 
 ## Run it
 
@@ -103,7 +103,7 @@ The runs directory is `runs/` unless `NIGHT_RUNS_DIR` says otherwise. The full c
 
 ## AI tools used
 
-- **[Tirion](https://www.tirioncode.com/)** is the main build tool. Tirion wrote all product code and tests from numbered prompts (`docs/prompts/01` to `31`). The interactive builds used the SonarQube MCP server; headless builds were checked on the pull request instead. Models: Gemini until Dec 19, then Claude (Tirion's `claude-plan` profile).
+- **[Tirion](https://www.tirioncode.com/)** is the main build tool. Tirion wrote all product code and tests from numbered prompts (`docs/prompts/01` to `35`). The interactive builds used the SonarQube MCP server; headless builds were checked on the pull request instead. Models: Gemini until Dec 19, then Claude (Tirion's `claude-plan` profile).
 - **Tirion is also the Hunter at run time**: the crew calls Tirion headless to write each test. Its profile and model come from `TIRION_PROVIDER_PROFILE` and `TIRION_BASE_MODEL`. The test runs on Dec 21 and 22 used the `chatgpt` profile; Sonnet 5.6 on the `claude-plan` profile replaced it after doing better on the same mutants (6 of 6 against 2 of 6).
 - **Claude Code** is the orchestrator and reviewer only: it plans the tasks, writes the Tirion prompts, verifies each result (diff, typecheck, tests, coverage, CI, SonarCloud gate) and commits verified work. It writes no product code. Its rules are in [CLAUDE.md](CLAUDE.md).
 - **[Omega](https://github.com/future-agi/omega)** (the code imports `@future-agi/omega-core` 1.4.0; `omega-sdk` and `omega-memory` are installed but not imported) runs the workflow, checkpoints, tool journal, the named agents, the Coach's memory and the Tirion supervisor. The Reporter's summary call can use a model through Omega (`OMEGA_MODEL`), with a numbers-only fallback.

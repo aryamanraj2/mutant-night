@@ -273,6 +273,7 @@ const agents = {
     if (store.get(key).status !== "auditing") return { verdict: "skipped" };
     await crashIn("audit");
     store.transition(key, "accepted");
+    await crashIn("accepted");
     log.append("auditor", "audit.accepted", "accepted", { key });
     return { verdict: "accepted" };
   },
@@ -297,6 +298,22 @@ function runCrewProcess(
     child.once("exit", (code, signal) => resolve({ code, signal }));
   });
 }
+
+test("a SIGKILL between the accepted transition and its log line leaves exactly one audit.accepted", { timeout: 60_000 }, () =>
+  withDir(async (dir) => {
+    assert.equal((await runCrewProcess(dir, "accepted")).signal, "SIGKILL");
+    const crashed = readEvents(dir).findLast((e) => e.type === "audit.called")?.data.key;
+    assert.ok(crashed, "the key that was in flight");
+    assert.equal(readEvents(dir).filter((e) => e.type === "audit.accepted").length, 0);
+
+    assert.equal((await runCrewProcess(dir, "")).code, 0);
+
+    assert.equal(acceptedCount(dir), 2);
+    const accepted = readEvents(dir).filter((e) => e.type === "audit.accepted" && e.data.key === crashed);
+    assert.equal(accepted.length, 1);
+    assert.equal(accepted[0].data.restored, true);
+    assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
+  }));
 
 function journalRunIds(dir: string): string[] {
   const db = new DatabaseSync(path.join(dir, "journal.db"), { readOnly: true });
@@ -748,6 +765,9 @@ for (const { moment, hunts, audits } of SEND_BACK_CRASHES) {
       const events = readEvents(dir);
       const count = (type: string) => events.filter((e) => e.type === type).length;
       assert.equal(count("audit.sent_back"), 1);
+      const sentBack = events.find((e) => e.type === "audit.sent_back");
+      assert.equal(sentBack?.data.reason, "gate 4: fake gates: sent back once");
+      assert.equal(sentBack?.data.gate, 4);
       assert.equal(count("audit.accepted"), 1);
       assert.equal(count("hunt.done"), 2);
       assert.equal(count("hunt.called"), hunts);

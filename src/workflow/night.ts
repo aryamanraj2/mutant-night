@@ -27,6 +27,7 @@ import {
 } from "@future-agi/omega-core";
 import type { AgentWorkflow, AgentWorkflowCheckpoint, AgentWorkflowRunOutput, JsonValue, ModelProvider } from "@future-agi/omega-core";
 import { coachAgent, logSkipped } from "../agents/coach.ts";
+import { repairLog } from "../log/repair.ts";
 import type { RunLog } from "../log/runlog.ts";
 import { TERMINAL_STATUSES } from "../store/db.ts";
 import type { Store } from "../store/db.ts";
@@ -271,29 +272,6 @@ function registerRoleTool(tools: ToolRegistry, log: RunLog, withCoach: boolean, 
   );
 }
 
-function loggedSendBacks(runsDir: string, key: string): number {
-  const file = path.join(runsDir, "events.jsonl");
-  const lines = existsSync(file) ? readFileSync(file, "utf8").split("\n").filter((l) => l.length > 0) : [];
-  return lines
-    .map((l) => JSON.parse(l) as { type: string; data: { key?: unknown } })
-    .filter((e) => e.type === "audit.sent_back" && e.data.key === key).length;
-}
-
-/** A crew killed between store.sendBack and its log line left the event out: write it from the transitions table. */
-function repairSendBackLog(deps: CrewDeps, key: string): void {
-  const sent = deps.store.history(key).filter((t) => t.from === "auditing" && t.to === "hunting");
-  for (let i = loggedSendBacks(deps.runsDir, key); i < sent.length; i++) {
-    const reason = sent[i].reason ?? "";
-    const gate = Number(/^gate (\d+):/.exec(reason)?.[1] ?? 0);
-    deps.log.append("auditor", "audit.sent_back", `mutant ${key.slice(0, 8)}: sent back (${reason})`, {
-      key,
-      gate,
-      reason,
-      sendBack: i + 1,
-    });
-  }
-}
-
 /** The audit tool's result, with `again`: the loop edge's exit condition reads it. */
 async function auditStep(deps: CrewDeps, key: string): Promise<Record<string, unknown>> {
   const result = asRecord(toJson(await deps.agents.audit(key))) ?? {};
@@ -301,7 +279,6 @@ async function auditStep(deps: CrewDeps, key: string): Promise<Record<string, un
   if (!again) {
     return { ...result, again };
   }
-  repairSendBackLog(deps, key);
   const coachInput = await coachInputFor(deps, key);
   return coachInput === undefined ? { ...result, again } : { ...result, again, coachInput };
 }
@@ -404,6 +381,7 @@ export async function runCrew(deps: CrewDeps, opts: { maxUnits?: number } = {}):
   mkdirSync(runsDir, { recursive: true });
   const journalStore = await SqliteOmegaDurableTaskJournalStore.open(path.join(runsDir, "journal.db"));
   try {
+    repairLog(store, log, runsDir);
     const counts = store.countByStatus();
     const done = counts.accepted + counts.rejected + counts.stuck;
     const total = Object.values(counts).reduce((a, b) => a + b, 0) - counts.killed;

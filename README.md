@@ -1,16 +1,18 @@
 # Mutant Night
 
+### Judges: [open the project page](https://aryamanraj2.github.io/mutant-night/#judges). It tells the whole project in one minute.
+
+Then [the morning report](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html), [the night's log](runs/night2/night-shift.log), and [pull the plug yourself](#pull-the-plug-yourself).
+
 [![Quality gate](https://sonarcloud.io/api/project_badges/measure?project=aryamanraj2_mutant-night&metric=alert_status)](https://sonarcloud.io/project/overview?id=aryamanraj2_mutant-night)
 [![Coverage](https://sonarcloud.io/api/project_badges/measure?project=aryamanraj2_mutant-night&metric=coverage)](https://sonarcloud.io/project/overview?id=aryamanraj2_mutant-night)
 [![CI](https://github.com/aryamanraj2/mutant-night/actions/workflows/ci.yml/badge.svg)](https://github.com/aryamanraj2/mutant-night/actions/workflows/ci.yml)
 
-**[Project page](https://aryamanraj2.github.io/mutant-night/)** · **[Morning report](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html)** · **[The night's log](runs/night2/night-shift.log)** · **[Pull the plug yourself](#pull-the-plug-yourself)**
+[![The morning report comes out of the notch of a Mac, next to the iPhone app](docs/images/morning.gif)](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html)
 
 The tests of picomatch run 96.5% of the lines in `lib/parse.js`. We planted 2,023 small bugs in that file, one at a time, and 505 got past them. 474 of those 505 are on lines the tests already run, so a coverage report would not have shown them.
 
 Mutant Night is a crew of AI agents that works overnight. It plants small bugs in a codebase, finds the ones the test suite misses, has Tirion write a test that catches each one, and keeps a test only after an independent Auditor and the SonarQube quality gate approve it. The agents only add tests. They never change production code.
-
-[![The morning report: 168 of 505 lights are white, 22 are amber](docs/images/notch-finished.png)](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html)
 
 ## Judges, start here
 
@@ -21,6 +23,68 @@ Mutant Night is a crew of AI agents that works overnight. It plants small bugs i
 | The two together | Tirion writes every test, and a test is merged only after SonarQube passed that exact commit. A drill shows [SonarQube rejecting a test and Tirion fixing it](#sonarqube-rejects-a-test-a-drill). [168 merged in the 6-hour run](https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged+merged%3A2026-12-22T18%3A30%3A00Z..2026-12-23T00%3A31%3A00Z) |
 | Would a team leave it running? | The crew only adds tests and never touches production code. The [report](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html) starts with what went wrong, and we [asked bash](#cross-examining-the-tests) whether the new tests are right |
 | Pull the plug | [Three commands](#pull-the-plug-yourself), no keys and no accounts |
+
+## The crew
+
+![Seven agents: Saboteur, Hunter, Auditor, Coach and Reporter run on Omega. The Watchdog restarts them and Insomnia kills them](docs/images/crew.jpg)
+
+```mermaid
+flowchart LR
+  subgraph crew["The crew, one Omega workflow"]
+    S["<b>Saboteur</b><br/>plants the bugs"] --> H["<b>Hunter</b><br/>has Tirion write a test"]
+    H --> A{"<b>Auditor</b><br/>six fixed checks"}
+    A -- "sent back" --> C["<b>Coach</b><br/>says what the test missed"]
+    C --> H
+    A -- "accepted" --> R["<b>Reporter</b><br/>writes the morning report"]
+  end
+  A <-- "check 6" --> Q["SonarQube Cloud<br/>quality gate"]
+  W["<b>Watchdog</b>"] -. "restarts the crew when it dies" .-> crew
+  I["<b>Insomnia</b>"] -. "kills the crew on purpose" .-> crew
+```
+
+### One bug, from the real night
+
+At 02:26 the Hunter started on line 434. The first test did not catch the bug, and the Auditor noticed.
+
+```mermaid
+sequenceDiagram
+  participant H as Hunter (Tirion)
+  participant A as Auditor
+  participant C as Coach
+  participant Q as SonarQube
+  H->>A: 02:26 first test
+  Note over A: The bug is in, and the test still passes
+  A-->>C: 02:27 sent back at check 4
+  C-->>H: 02:27 a tip for the next try
+  H->>A: second test
+  Note over A: This one fails with the bug and passes without it
+  A->>Q: pull request 119
+  Q-->>A: quality gate passed
+  Note over A: 02:29 merged
+```
+
+See [pull request 119](https://github.com/aryamanraj2/picomatch/pull/119), or the same story in the [morning report](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html#sent-back).
+
+| | |
+|---|---|
+| ![The Auditor's six checks. Check 4 stops the first test, because the bug is in and the test still passes](docs/images/six-checks.jpg) | ![The way of that one bug through the crew: about three minutes](docs/images/one-bug.jpg) |
+
+### When the crew dies
+
+```mermaid
+sequenceDiagram
+  participant I as Insomnia
+  participant K as Crew
+  participant D as Disk
+  participant W as Watchdog
+  K->>D: every step: SQLite, Omega checkpoint, tool journal, log
+  I-xK: SIGKILL, in the middle of a job
+  W->>K: starts the crew again
+  D->>K: where it was
+  Note over K: "picked up again", and no test is accepted twice
+```
+
+It happened 23 times that night, and the crew came back 23 times. The pictures on this page are from our demo video.
 
 ## Results of the 6-hour run
 
@@ -36,7 +100,7 @@ Mutant Night is a crew of AI agents that works overnight. It plants small bugs i
 
 Every accepted test passed the SonarQube quality gate on its own pull request before it was merged. See the [merged pull requests](https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged+merged%3A2026-12-22T18%3A30%3A00Z..2026-12-23T00%3A31%3A00Z). In this run SonarQube rejected no test. [What happens when it does](#sonarqube-rejects-a-test-a-drill) is a drill we ran afterwards.
 
-The log, its hash chain and the morning report the crew wrote at 06:00 are in [`runs/night2/`](runs/night2/). [The new design of that report](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html) was made later from the same log. It is [one file](runs/night2/morning-report-lights.html) and asks the network for nothing. Check the log with `node bin/verify-log.ts runs/night2/events.jsonl`: 1628 events, head `29f7d4e97c23`. The watchdog pushed the same head to the branch [`runs/2026-12-22-night2`](https://github.com/aryamanraj2/mutant-night/tree/runs/2026-12-22-night2) during the night.
+The log, its hash chain and the morning report the crew wrote at 06:00 are in [`runs/night2/`](runs/night2/). [The new design of that report](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html) was made later from the same log. It also shows 17 seconds of our demo video. Check the log with `node bin/verify-log.ts runs/night2/events.jsonl`: 1628 events, head `29f7d4e97c23`. The watchdog pushed the same head to the branch [`runs/2026-12-22-night2`](https://github.com/aryamanraj2/mutant-night/tree/runs/2026-12-22-night2) during the night.
 
 **Best catch.** Delete the line that handles `**/*.*`, and `isMatch('index.js', '**/*.*')` turns from `true` to `false`. All 1,998 original tests still pass. The crew's test fails. This one is on a line the old tests never ran, unlike 474 of the 505. Every command and its output: [`best-catch.txt`](runs/night2/best-catch.txt).
 
@@ -53,6 +117,8 @@ The crew counts only the bugs it hunted: 1518 + 168 of 2023, or 83.3%. That is w
 So the 168 tests catch 355 of the 505, and the score is 92.6%. The 22 that need a person still get past every test. The crew did not notice the 187 extra ones, because it does not check its queue again after a merge.
 
 We also ran each of the 168 tests alone, on the clean code and against its own bug: each passes on the first and fails on the second. This turned up a fault in gate 4, which had tested 2 of the 168 against a slightly different bug, because it pasted a swapped `&&` or `||` without brackets. Both tests catch the real bug too, and [the gate is fixed](https://github.com/aryamanraj2/mutant-night/pull/38).
+
+![355 of 505 lights are on: every bug, run again the next day against the new tests](docs/images/recount.jpg)
 
 How we counted, and how to repeat it: [`recount.txt`](runs/night2/recount.txt).
 
@@ -82,6 +148,8 @@ In the 6-hour run SonarQube rejected none of the crew's tests. We wanted to see 
 It took us three tries to plant a mistake that only SonarQube catches. The first was a time limit so long that Mocha ignores it: SonarQube passed it, because its rule for that only covers tests that use Chai. The second read a file, and gate 2 stopped it. GitHub had stopped starting scans on the fork that morning, so we ran Sonar's scanner on our Mac with the same settings as the fork's workflow. Nothing from the drill was merged.
 
 ## The morning report
+
+[![The Mac app and the iPhone app show the same night](docs/images/mac-and-iphone.jpg)](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html)
 
 505 bugs got past the old tests, so the report is 505 lights, in the order of the file. White means caught, amber needs you, dark is still open. The night plays back in 16 seconds. When the crew dies, the lit ones become outlines, and then they come back as they were. Under it, what went wrong comes first.
 
@@ -134,14 +202,19 @@ The full output, including each difference, is in [`runs/night2/cross-examinatio
 
 The Saboteur finds the bugs the tests miss. The Hunter gets a test written for each one. The Auditor accepts that test, rejects it, or sends it back to the Hunter; with `COACH=1` the Coach adds advice on the way back. The Reporter writes up the night. A watchdog restarts the crew when it dies, and Insomnia kills it on purpose to prove that it resumes.
 
-```
-          watchdog: restarts the crew when it dies
-  +--------------------------------------------------------+
-  |  Saboteur  ->  Hunter  ->  Auditor  ->  Reporter       |
-  |                  ^            |                        |
-  |                  +-- Coach <--+  (test sent back)      |
-  +--------------------------------------------------------+
-          Insomnia: SIGKILLs the crew at random times
+A bug can only move along these arrows. Every arrow is one SQLite transaction, and any other move throws.
+
+```mermaid
+stateDiagram-v2
+  direction LR
+  [*] --> survived: the old tests miss it
+  survived --> hunting
+  hunting --> auditing: test written
+  auditing --> hunting: sent back
+  auditing --> accepted: all six checks
+  auditing --> rejected
+  hunting --> stuck: needs a person
+  accepted --> [*]
 ```
 
 - **Saboteur** (`src/agents/saboteur.ts`): runs StrykerJS on one target file and stores each surviving mutant in SQLite with a stable key. It reuses a cached report.
@@ -234,7 +307,7 @@ The runs directory is `runs/` unless `NIGHT_RUNS_DIR` says otherwise. The full c
 
 - **[Tirion](https://www.tirioncode.com/)** is the main build tool. Tirion wrote the crew and its tests from numbered prompts in [`docs/prompts/`](docs/prompts/): Saboteur, Hunter, Auditor, Coach, workflow, store, log, watchdog, Insomnia and the first morning report. The interactive builds used the SonarQube MCP server; headless builds were checked on the pull request instead. Models: Gemini until Dec 19, then Claude (Tirion's `claude-plan` profile).
 - **Tirion is also the Hunter at run time**: the crew calls Tirion headless to write each test. Its profile and model come from `TIRION_PROVIDER_PROFILE` and `TIRION_BASE_MODEL`. The test runs on Dec 21 and 22 used the `chatgpt` profile; Sonnet 5.6 on the `claude-plan` profile replaced it after doing better on the same mutants (6 of 6 against 2 of 6). The 6-hour run used Sonnet 5.6.
-- **Claude Code** is the orchestrator and reviewer: it plans the tasks, writes the Tirion prompts, verifies each result (diff, typecheck, tests, coverage, CI, SonarCloud gate) and commits verified work. Its rules are in [CLAUDE.md](CLAUDE.md). On the last day it also wrote one part itself: the lights morning report (`src/report/night.ts`, `lights.ts`, `panel.ts`, `panel-client.ts`, `html.ts`, `words.ts`, `live.ts`, `bin/feed.ts`, `bin/serve.ts`) and the Mac and iPhone apps in `apps/`. Building those needed a real screen and a simulator, which headless Tirion does not have. Tirion also built the first [project page](https://aryamanraj2.github.io/mutant-night/) (`bin/site.ts`, [prompt 41](docs/prompts/41-site.md)); Claude Code redesigned it (`src/site/`). The look of the lights was planned with Claude.
+- **Claude Code** is the orchestrator and reviewer: it plans the tasks, writes the Tirion prompts, verifies each result (diff, typecheck, tests, coverage, CI, SonarCloud gate) and commits verified work. Its rules are in [CLAUDE.md](CLAUDE.md). On the last day it also wrote one part itself: the lights morning report (`src/report/night.ts`, `lights.ts`, `panel.ts`, `panel-client.ts`, `html.ts`, `words.ts`, `live.ts`, `bin/feed.ts`, `bin/serve.ts`) and the Mac and iPhone apps in `apps/`. Building those needed a real screen and a simulator, which headless Tirion does not have. Tirion also built the first [project page](https://aryamanraj2.github.io/mutant-night/) (`bin/site.ts`, [prompt 41](docs/prompts/41-site.md)); Claude Code redesigned it (`src/site/`). The look of the lights was planned with Claude. It also edited the demo video, which is where the pictures and the short film on this page and in the published report come from.
 - **[Omega](https://github.com/future-agi/omega)** (the code imports `@future-agi/omega-core` 1.4.0; `omega-sdk` and `omega-memory` are installed but not imported) runs the workflow, checkpoints, tool journal, the named agents, the Coach's memory and the Tirion supervisor. The Reporter's summary call can use a model through Omega (`OMEGA_MODEL`), with a numbers-only fallback.
 - **SonarQube Cloud** gates every PR to this repo (quality gate "Sonar way", never changed) and gates every test the crew proposes on the fork (gate 6).
 

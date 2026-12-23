@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { INTRO_S, makeReel } from "../src/report/lights.ts";
+import { INTRO_S, makeReel, spotOf } from "../src/report/lights.ts";
 import type { Night } from "../src/report/night.ts";
 import { startPanel } from "../src/report/panel-client.ts";
 import { night } from "./fixtures/night.ts";
@@ -264,6 +264,38 @@ test("arrow keys walk the field and stop at its edges", () => {
   assert.equal(p.doc.active, p.dots[13]);
   press("ArrowLeft");
   assert.equal(p.doc.active, p.dots[11]);
+});
+
+test("when the night is over it stops on one white light, and a note points at its link until another is picked", () => {
+  const n = night();
+  const linked = n.lights.findIndex((l) => l.outcome === "caught" && l.pr !== null);
+  const p = open(n);
+  p.run(INTRO_S);
+  assert.ok(!p.el("night").classes.has("example"));
+  p.run(makeReel(n).duration + 1);
+  const words = p.el("readout").children[0] as El;
+  assert.ok(p.el("night").classes.has("example"));
+  assert.ok(words.textContent.startsWith(n.lights[linked].text));
+  assert.equal(words.children.at(-1), p.el("tip"));
+  assert.equal((words.children.at(-2) as El).href, n.lights[linked].pr);
+  assert.equal(p.el("ring").get("cx"), String(spotOf(linked, 2).x));
+  p.dots[4].focus();
+  assert.ok(!p.el("night").classes.has("example"));
+  assert.ok(!(p.el("readout").children[0] as El).children.includes(p.el("tip")));
+});
+
+test("the example is a test that was sent back first, when there is one", () => {
+  const n = night();
+  const last = n.lights.findLastIndex((l) => l.outcome === "caught" && l.pr !== null);
+  n.sentBack = [{ key: n.lights[last].key }] as Night["sentBack"];
+  const p = open(n, true);
+  assert.ok(p.el("readout").textContent.startsWith(n.lights[last].text));
+});
+
+test("a night that caught nothing points at nothing", () => {
+  const n = night();
+  n.lights = n.lights.filter((l) => l.outcome !== "caught");
+  assert.ok(!open(n, true).el("night").classes.has("example"));
 });
 
 test("with Reduce Motion nothing plays, but the night can still be looked through", () => {

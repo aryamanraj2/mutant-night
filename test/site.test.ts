@@ -3,8 +3,10 @@ import { execFileSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { fileURLToPath } from "node:url";
-import { buildSite } from "../bin/site.ts";
+import { buildReportPage, buildSite } from "../bin/site.ts";
+import { REPORT } from "../src/site/guide.ts";
 import { renderSite } from "../src/site/page.ts";
+import { reportPage } from "../src/site/report-page.ts";
 import { night } from "./fixtures/night.ts";
 import { RECOUNT, siteNight } from "./fixtures/site.ts";
 
@@ -169,4 +171,18 @@ test("node bin/site.ts writes index.html next to the README and prints where", (
   const out = execFileSync("node", [fileURLToPath(new URL("bin/site.ts", ROOT))], { encoding: "utf8" });
   assert.equal(out.trim(), fileURLToPath(new URL("index.html", ROOT)));
   assert.ok(readFileSync(new URL("index.html", ROOT), "utf8") === buildSite());
+});
+
+test("the committed morning report equals buildReportPage(), and what it loads exists", () => {
+  const committed = readFileSync(new URL(REPORT, ROOT), "utf8");
+  assert.ok(committed === buildReportPage(), `${REPORT} is out of date: run \`node bin/site.ts\``);
+  const files = [...committed.matchAll(/\s(?:src|poster)="([^"]+)"/g)].map(([, file]) => file);
+  assert.equal(files.length, 2);
+  files.forEach((file) => assert.ok(existsSync(new URL(file, new URL(REPORT, ROOT))), file));
+});
+
+test("the film goes between the lights and the words, and a page without them is refused", () => {
+  const html = readFileSync(new URL(REPORT, ROOT), "utf8");
+  assert.ok(html.indexOf('id="field"') < html.indexOf('id="film"') && html.indexOf('id="film"') < html.indexOf("<main>"));
+  assert.throws(() => reportPage("<html></html>", siteNight()), /the report has no/);
 });

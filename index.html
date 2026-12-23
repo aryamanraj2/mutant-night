@@ -54,9 +54,20 @@
 .readout a{color:#fff}
 .change{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin-top:4px!important;font:.86rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 .change del{color:#8e8e93}.change ins{color:#fff;text-decoration:none}
+.hand{color:var(--warm,#ffc470);font-family:"Bradley Hand","Noteworthy","Segoe Print","Comic Sans MS",cursive;font-weight:700;font-size:1.32rem;line-height:1.22;text-wrap:balance}
+.pen{display:block;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.pen path{opacity:0;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .55s calc(1.7s + var(--i)*.38s) var(--ease,ease-out) forwards}
+.pen .ink{fill:currentColor;stroke:none;opacity:0;animation:show .2s 2.5s forwards}
+@keyframes draw{from{opacity:1}to{opacity:1;stroke-dashoffset:0}}
+@keyframes show{to{opacity:1}}
+.ring{fill:none;stroke:#ffc470;stroke-width:.16;opacity:0;pointer-events:none}.example .ring{opacity:1}
+.tip{display:none}.example .tip{display:inline-flex;align-items:center;gap:8px;margin-left:8px;vertical-align:middle}
+.tip .pen{flex:none}.tip .pen path{animation-delay:calc(.25s + var(--i)*.4s)}
+@media (max-width:860px){.example .tip{display:flex;flex-direction:row-reverse;gap:0;margin:2px 0 0}.tip .pen{transform:rotate(90deg) scale(.62)}}
 @media (max-width:640px){.hour{font-size:.7rem}.night{padding:0 16px 20px}.shell{border-radius:0 0 28px 28px}.field{margin:14px 0 18px}.tools button{padding:0 12px}}
 @media (prefers-contrast:more){.open{fill:#6e6e75}}
-@media print{.track,#replay{display:none}}
+@media (prefers-reduced-motion:reduce){.pen path{animation:none!important;opacity:1!important;stroke-dashoffset:0!important}.pen .ink,.hand p{animation:none!important;opacity:1!important}}
+@media print{.track,#replay,.tip,.ring{display:none!important}}
 
 :root{color-scheme:dark;--night:#17181b;--text:#f3f4f6;--quiet:#a0a6af;--line:#2d3035;--soft:#24262a;--open:linear(0,0.058,0.191,0.351,0.509,0.649,0.764,0.853,0.918,0.962,0.991,1.008,1.017,1.02,1.019,1.017,1.014,1.011,1.008,1.005,1.003,1.002,1.001,1,1,1,1,1,1,1,1,1,1);--warm:#ffc470;--ease:cubic-bezier(.23,1,.32,1)}
 *{box-sizing:border-box}
@@ -93,12 +104,6 @@ body .night{z-index:6;max-width:880px}
 .small #notch{width:321px;transition:width .7s var(--open)}
 .small #ear,.small #count{opacity:1;transition:opacity .16s .1s}
 
-.hand{color:var(--warm);font-family:"Bradley Hand","Noteworthy","Segoe Print","Comic Sans MS",cursive;font-weight:700;font-size:1.32rem;line-height:1.22;text-wrap:balance}
-.pen{display:block;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
-.pen path{opacity:0;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .55s calc(1.7s + var(--i)*.38s) var(--ease) forwards}
-.pen .ink{fill:currentColor;stroke:none;opacity:0;animation:show .2s 2.5s forwards}
-@keyframes draw{from{opacity:1}to{opacity:1;stroke-dashoffset:0}}
-@keyframes show{to{opacity:1}}
 .notch-note{display:flex;flex-direction:column;align-items:center;gap:6px;max-width:330px;margin:20px auto 0;text-align:center}
 .notch-note .loop{transform:rotate(-52deg) scale(.8)}
 .notch-note p{display:flex;flex-direction:column;gap:6px;margin:0}
@@ -212,7 +217,7 @@ body{font-size:17px}.wide,.devices{padding-inline:20px}
 .guide{padding-top:30px;padding-bottom:70px}.how{grid-template-columns:minmax(0,1fr);gap:26px;margin:36px 0 0;padding:28px 0;border-radius:28px}.how li{padding:0 24px}.how li+li{border-left:0;border-top:1px solid #26282c;padding-top:26px}.picture{height:auto;min-height:44px;margin-bottom:12px}.ask{margin-top:60px!important}.notch-note{padding:0 20px}
 .crew,.plug{padding-block:80px}.morning{padding-top:84px}.block{padding-top:100px}.plate{padding:22px;border-radius:28px}
 }
-@media (prefers-reduced-motion:reduce){.pen path{animation:none!important;opacity:1!important;stroke-dashoffset:0!important}.pen .ink,.hand p{animation:none!important;opacity:1!important}#notch,.small #notch{transition:none}.button:active{transform:none}}
+@media (prefers-reduced-motion:reduce){#notch,.small #notch{transition:none}.button:active{transform:none}}
 @media print{.menu,#notch,.stage canvas{display:none!important}}
 </style>
 </head><body>
@@ -738,6 +743,7 @@ body{font-size:17px}.wide,.devices{padding-inline:20px}
 <g class="dot open" role="img"><circle cx="45.5" cy="7.5" r=".31"/><title>Line 1414. Still open. The crew never got to it. match[1] === &#39;**&#39; became true</title></g>
 <g class="dot open" role="img"><circle cx="45.5" cy="8.5" r=".31"/><title>Line 1417. Still open. The crew never got to it. !source became true</title></g>
 <g class="dot open" role="img"><circle cx="45.5" cy="9.5" r=".31"/><title>Line 1419. Still open. The crew never got to it. source + DOT_LITERAL + match[2] became source + DOT_LITERAL - match[2]</title></g>
+<circle class="ring" id="ring" r=".8"/>
 </svg>
 <div class="headline" id="headline"><h1>168 bugs can&#39;t come back.</h1><p id="caption" aria-hidden="true"></p></div>
 <div class="track" id="track">
@@ -779,6 +785,7 @@ body{font-size:17px}.wide,.devices{padding-inline:20px}
 <button type="button" data-show="open" aria-pressed="false"><i class="open"></i>315 still open</button>
 </div>
 <div class="readout" id="readout"><p>Each light is a small bug planted in <code>lib/parse.js</code> that the old tests did not notice, in file order. White is caught, amber needs you, dark is still open. Pick one.</p></div>
+<span class="hand tip" id="tip"><svg class="pen to-link" viewBox="0 0 76 38" width="76" height="38" aria-hidden="true"><path pathLength="1" style="--i:0" d="M70 8C52 30 30 32 8 20"/><path pathLength="1" style="--i:1" d="M22 10L7 19L19 32"/></svg><span>click here: a real test by the crew</span></span>
 </section>
 <aside class="hand notch-note" aria-label="About the notch">
 <svg class="pen loop" viewBox="0 0 124 92" width="124" height="92" aria-hidden="true"><path pathLength="1" style="--i:0" d="M14 86C6 52 26 20 56 28C80 35 68 64 50 54C32 42 62 8 110 15"/><path pathLength="1" style="--i:1" d="M95 4L111 15L98 29"/></svg>
@@ -1068,7 +1075,7 @@ function clockText(ms        , timeZone        )         {
   return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ms);
 }
 
-                                        
+                                               
 
 
 // Browser code: the page inlines this file after lights.ts. It only turns the picture into attributes.
@@ -1107,6 +1114,8 @@ function startPanel(doc          , win        )       {
   const field = el               ("field");
   const slider = el                  ("slider");
   const replay = el                   ("replay");
+  const ring = el                  ("ring");
+  const tip = el("tip");
   const dots = Array.from(field.querySelectorAll            (".dot"));
   const buttons = Array.from(doc.querySelectorAll                   ("[data-show]"));
   const { rows, columns } = gridFor(lights.length);
@@ -1229,6 +1238,9 @@ function startPanel(doc          , win        )       {
       running = play < reel.duration;
     }
     paint();
+    if (!running) {
+      showExample();
+    }
     win.requestAnimationFrame(frame);
   }
 
@@ -1267,11 +1279,22 @@ function startPanel(doc          , win        )       {
     return node;
   }
 
-  function pick(i        )       {
-    if (i === picked || lights[i] === undefined) {
+  /** The night is over: stop on one white light, and let a pen note point at its link. A test that was sent back first has the most to show. */
+  function showExample()       {
+    const linked = (l       )          => l.outcome === "caught" && l.pr?.startsWith("https://github.com/") === true;
+    const story = new Set(night.sentBack.map((s) => s.key));
+    const sentBack = lights.findIndex((l) => linked(l) && story.has(l.key));
+    pick(sentBack === -1 ? lights.findIndex(linked) : sentBack, true);
+  }
+
+  function pick(i        , example = false)       {
+    if (lights[i] === undefined || (i === picked && !example)) {
       return;
     }
     picked = i;
+    panel.classList.toggle("example", example);
+    ring.setAttribute("cx", String(spots[i].x));
+    ring.setAttribute("cy", String(spots[i].y));
     const { text, source, change: to, pr } = lights[i];
     const words = doc.createElement("p");
     words.textContent = `${text} `;
@@ -1281,7 +1304,7 @@ function startPanel(doc          , win        )       {
       link.target = "_blank";
       link.rel = "noopener";
       link.textContent = "Open it";
-      words.append(link);
+      words.append(link, ...(example ? [tip] : []));
     }
     const change = doc.createElement("p");
     change.className = "change";
@@ -1364,6 +1387,7 @@ function startPanel(doc          , win        )       {
   if (calm.matches || lights.length === 0) {
     replay.hidden = true;
     stopAt(reel.duration);
+    showExample();
   } else {
     fromTheTop();
   }

@@ -117,13 +117,21 @@ function startNotch(el: Find, night: Night): Notch {
   const dots = Array.from(el("ear").children);
   const count = el("count");
   const clock = el("bar-clock");
+  const caughtAt = night.lights.filter((l) => l.outcome === "caught" && l.at !== null).map((l) => Date.parse(l.at as string));
+  let shown = "";
   return {
     paint: (clockMs, dead) => {
+      // The page asks on every scroll, and mostly nothing has changed.
+      const now = `${clockMs} ${dead === null ? "" : Math.floor(dead)}`;
+      if (now === shown) {
+        return;
+      }
+      shown = now;
       const newest = newestAt(night.lights, clockMs, NOTCH_LIGHTS);
       dots.forEach((dot, i) => {
         dot.setAttribute("class", newest[i]?.outcome ?? "open");
       });
-      const caught = night.lights.filter((l) => l.outcome === "caught" && l.at !== null && Date.parse(l.at) <= clockMs).length;
+      const caught = caughtAt.filter((at) => at <= clockMs).length;
       count.textContent = dead === null ? String(caught) : `0:${String(Math.floor(dead)).padStart(2, "0")}`;
       ears.classList.toggle("down", dead !== null);
       clock.textContent = clockText(clockMs, night.timeZone);
@@ -153,7 +161,7 @@ function startStage(win: Window, el: Find, story: Story): void {
   };
   const wake = ticker(win, (seconds) => {
     const to = target();
-    at += (to - at) * (1 - Math.exp(-seconds * 11));
+    at += (to - at) * (1 - Math.exp(-seconds * 22));
     const moving = Math.abs(to - at) > 0.0005;
     at = moving ? at : to;
     paint();

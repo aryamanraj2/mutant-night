@@ -41,6 +41,16 @@ No gradients, no glow, no glass, no shadows, no grain.
 
 At 1920 × 1080: headline 84 to 96 px, second line 34 px, notch and menu bar 26 px, code 30 px or more.
 
+## The pen
+
+Handwriting explains what a picture cannot say by itself: that the notch on the page stands for the real one, what a dot is, what a step means.
+
+- Colour `#ffc470`, the colour of a light that just came on. Nothing else is written in it.
+- Typeface: Bradley Hand, bold. Lines are 2.6 px wide with round ends, a little uneven.
+- One arrow for each note, and it points at the thing. At most two notes on a screen.
+- The lights come first. The arrow draws itself in 0.55 s, then the words are there.
+- Short and plain, as if somebody leaned over and said it. Never a number, never a claim.
+
 ## Layout
 
 - The frame is a Mac screen. The menu bar runs along the top with the notch in the middle and the time of the night on the right, `00:00` to `06:00`.

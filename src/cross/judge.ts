@@ -134,6 +134,30 @@ const FILE_SCRIPT = String.raw`shopt -s extglob globstar nullglob; [[ $3 == dot 
 
 const BASH_TIMEOUT_MS = 5000;
 
+/** Where bash is usually installed. Never taken from an argument or a setting. */
+export const BASH_PLACES: readonly string[] = [
+  "/opt/homebrew/bin/bash",
+  "/usr/local/bin/bash",
+  "/usr/bin/bash",
+  "/bin/bash",
+];
+
+/** The version of the bash at `bash`, or undefined when it does not say. */
+export function bashVersion(bash: string): string | undefined {
+  const result = spawnSync(bash, ["--noprofile", "--norc", "-c", 'echo "$BASH_VERSION"'], {
+    env: { LC_ALL: "en_US.UTF-8" },
+    encoding: "utf8",
+    timeout: BASH_TIMEOUT_MS,
+    killSignal: "SIGKILL",
+  });
+  return result.status === 0 ? result.stdout.trim() : undefined;
+}
+
+/** The first candidate that is bash 5 or newer. */
+export function findBash(candidates: readonly string[] = BASH_PLACES): string | undefined {
+  return candidates.find((bash) => Number.parseInt(bashVersion(bash) ?? "", 10) >= 5);
+}
+
 function runScript(bash: string, script: string, args: string[], cwd?: string): boolean | undefined {
   const result = spawnSync(bash, ["--noprofile", "--norc", "-c", script, "judge", ...args], {
     cwd,

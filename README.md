@@ -47,9 +47,10 @@ The check covers only the answers bash could be asked about. Where bash agrees, 
 To repeat it, you need a checkout of [`aryamanraj2/picomatch`](https://github.com/aryamanraj2/picomatch) that has the merged tests, with its dependencies installed, and bash 5:
 
 ```sh
-node bin/cross-examine.ts --events runs/night2/events.jsonl \
-  --target <path to the picomatch checkout> --bash <absolute path to bash 5>
+TARGET_DIR=<absolute path to the picomatch checkout> NIGHT_RUNS_DIR=runs/night2 node bin/cross-examine.ts
 ```
+
+The command takes no arguments. It uses the first bash 5 it finds in the usual places: `/opt/homebrew/bin/bash`, `/usr/local/bin/bash`, `/usr/bin/bash` and `/bin/bash`.
 
 The full output, including each difference, is in [`runs/night2/cross-examination.txt`](runs/night2/cross-examination.txt).
 

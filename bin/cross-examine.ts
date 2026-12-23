@@ -1,17 +1,17 @@
 /** Asks bash about every isMatch answer the accepted tests of a run rely on. Reads only: nothing is rejected. */
 import { spawnSync } from "node:child_process";
 import { existsSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync } from "node:fs";
+import type { Stats } from "node:fs";
 import { tmpdir } from "node:os";
 import path from "node:path";
 import { fileURLToPath } from "node:url";
-import { parseArgs } from "node:util";
 import { childEnv } from "../src/agents/child-env.ts";
-import { judge, testVerdict } from "../src/cross/judge.ts";
+import { BASH_PLACES, bashVersion, findBash, judge, testVerdict } from "../src/cross/judge.ts";
 import type { Answer, TestVerdict, Verdict } from "../src/cross/judge.ts";
 import { verifyEvents } from "../src/log/runlog.ts";
 import type { LogEvent } from "../src/log/runlog.ts";
 
-const USAGE = "usage: node bin/cross-examine.ts --events <events.jsonl> --target <checkout> --bash <absolute path>";
+const USAGE = "usage: TARGET_DIR=<checkout> NIGHT_RUNS_DIR=<runs dir> node bin/cross-examine.ts";
 const RECORDER = path.join(import.meta.dirname, "..", "src", "cross", "recorder.ts");
 const MOCHA = path.join("node_modules", "mocha", "bin", "mocha.js");
 const MOCHA_TIMEOUT_MS = 5 * 60 * 1000;
@@ -29,11 +29,11 @@ const LIMITS =
   "Not shown: that any difference is a bug. bash and picomatch differ on purpose in places, " +
   "so a difference is a question for a person, and nothing is rejected because of it.";
 
-interface Args {
+interface Settings {
   events: string;
   target: string;
   bash: string;
-  bashVersion: string;
+  version: string;
 }
 
 interface Tests {
@@ -48,48 +48,44 @@ interface Judged {
   verdict: Verdict;
 }
 
-function readFlags(argv: string[]): { events?: string; target?: string; bash?: string } | undefined {
-  const option = { type: "string" } as const;
+function statOf(file: string): Stats | undefined {
   try {
-    return parseArgs({ args: argv, options: { events: option, target: option, bash: option } }).values;
+    return statSync(file);
   } catch {
     return undefined;
   }
 }
 
-/** The version of the bash at `bash`, or undefined when it does not say. */
-function bashVersion(bash: string): string | undefined {
-  const result = spawnSync(bash, ["--noprofile", "--norc", "-c", 'echo "$BASH_VERSION"'], {
-    encoding: "utf8",
-    timeout: 5000,
-    killSignal: "SIGKILL",
-  });
-  return result.status === 0 ? result.stdout.trim() : undefined;
+/** What is wrong with TARGET_DIR, or undefined when the tests can be run there. */
+function targetProblem(target: string): string | undefined {
+  if (target === "") {
+    return "TARGET_DIR is required";
+  }
+  if (!path.isAbsolute(target)) {
+    return "TARGET_DIR must be an absolute path";
+  }
+  if (!statOf(target)?.isDirectory()) {
+    return "TARGET_DIR must be an existing directory";
+  }
+  const absent = ["index.js", MOCHA].find((name) => !existsSync(path.join(target, name)));
+  return absent === undefined ? undefined : `the target has no ${absent}: ${target}`;
 }
 
-/** The checked arguments, or the message that says what is wrong with them. */
-function checkArgs(argv: string[]): Args | string {
-  const { events, target, bash } = readFlags(argv) ?? {};
-  if (!events || !target || !bash) {
-    return USAGE;
+/** The checked settings, or the message that says what is wrong. */
+function readSettings(env: NodeJS.ProcessEnv, bash: string | undefined): Settings | string {
+  if (bash === undefined) {
+    return `no bash 5 or newer found, looked at: ${BASH_PLACES.join(", ")}`;
   }
-  if (!path.isAbsolute(bash)) {
-    return `--bash must be an absolute path (got ${JSON.stringify(bash)})`;
+  const target = env.TARGET_DIR?.trim() ?? "";
+  const problem = targetProblem(target);
+  if (problem !== undefined) {
+    return problem;
   }
-  const version = bashVersion(bash);
-  const major = Number.parseInt(version ?? "", 10);
-  if (version === undefined || Number.isNaN(major) || major < 5) {
-    return `--bash must be bash 5 or newer (${bash} is ${version || "not a bash that answers"})`;
-  }
-  const root = path.resolve(target);
-  const absent = ["index.js", MOCHA].find((name) => !existsSync(path.join(root, name)));
-  if (absent !== undefined) {
-    return `the target has no ${absent}: ${root}`;
-  }
-  if (!statSync(events, { throwIfNoEntry: false })?.isFile()) {
+  const events = path.join(env.NIGHT_RUNS_DIR ?? "runs", "events.jsonl");
+  if (!statOf(events)?.isFile()) {
     return `no log at ${events}`;
   }
-  return { events, target: root, bash, bashVersion: version };
+  return { events, target: path.resolve(target), bash, version: bashVersion(bash) ?? "(no version)" };
 }
 
 /** The accepted keys of a log that verifies, or the message that says where it is broken. */
@@ -199,10 +195,10 @@ function reasonLines(judged: Judged[]): string[] {
   return ["answers not checkable, by reason:", ...sorted.map(([why, count]) => `  ${count}  ${why}`)];
 }
 
-function report(args: Args, accepted: number, tests: Tests, judged: Judged[]): string {
+function report(version: string, accepted: number, tests: Tests, judged: Judged[]): string {
   const silent = tests.files.filter((file) => judged.every((j) => j.answer.file !== file));
   return [
-    `bash ${args.bashVersion}`,
+    `bash ${version}`,
     `accepted tests: ${accepted}`,
     `isMatch calls recorded: ${judged.length}`,
     "",
@@ -216,19 +212,29 @@ function report(args: Args, accepted: number, tests: Tests, judged: Judged[]): s
   ].join("\n");
 }
 
-export async function main(argv: string[]): Promise<number> {
-  const args = checkArgs(argv);
-  if (typeof args === "string") {
-    console.error(args);
+/** `given` is the bash to ask. Leaving it out looks for one; passing undefined means there is none. */
+export async function main(
+  argv: string[],
+  env: NodeJS.ProcessEnv,
+  ...given: [bash?: string | undefined]
+): Promise<number> {
+  if (argv.length > 0) {
+    console.error(USAGE);
     return 2;
   }
-  const keys = acceptedKeys(args.events);
+  // Not a default value: that would also replace an explicit undefined.
+  const settings = readSettings(env, given.length === 0 ? findBash() : given[0]);
+  if (typeof settings === "string") {
+    console.error(settings);
+    return 2;
+  }
+  const keys = acceptedKeys(settings.events);
   if (typeof keys === "string") {
     console.error(keys);
     return 1;
   }
-  const tests = findTests(args.target, keys);
-  const answers = record(args.target, tests.files);
+  const tests = findTests(settings.target, keys);
+  const answers = record(settings.target, tests.files);
   if (typeof answers === "string") {
     console.error(answers);
     return 1;
@@ -237,11 +243,11 @@ export async function main(argv: string[]): Promise<number> {
   const wanted = new Set<string | null>([null, ...tests.files]);
   const judged = answers
     .filter((answer) => wanted.has(answer.file))
-    .map((answer) => ({ answer, verdict: judge(args.bash, answer) }));
-  console.log(report(args, keys.length, tests, judged));
+    .map((answer) => ({ answer, verdict: judge(settings.bash, answer) }));
+  console.log(report(settings.version, keys.length, tests, judged));
   return 0;
 }
 
 if (process.argv[1] === fileURLToPath(import.meta.url)) {
-  process.exitCode = await main(process.argv.slice(2));
+  process.exitCode = await main(process.argv.slice(2), process.env);
 }

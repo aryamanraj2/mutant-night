@@ -1,18 +1,12 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
-import { askBash, judge, notCheckable, testVerdict } from "../src/cross/judge.ts";
+import { askBash, findBash, judge, notCheckable, testVerdict } from "../src/cross/judge.ts";
 import type { Answer, Verdict } from "../src/cross/judge.ts";
 
-function isBash5(file: string): boolean {
-  const result = spawnSync(file, ["--noprofile", "--norc", "-c", 'echo "$BASH_VERSINFO"'], { encoding: "utf8" });
-  return result.status === 0 && Number(result.stdout.trim()) >= 5;
-}
-
-const found = ["/opt/homebrew/bin/bash", "/usr/local/bin/bash", "/usr/bin/bash", "/bin/bash"].find(isBash5);
+const found = findBash();
 if (found === undefined) {
   throw new Error("these tests need bash 5 or newer");
 }
@@ -157,6 +151,31 @@ test("a bash that hangs, fails or prints something else gives no answer", () => 
       assert.deepEqual(judge(script, answerFor({})), { kind: "not-checkable", why: "bash gave no answer" });
     }
     assert.equal(askBash(path.join(dir, "missing"), "a", "*", false), undefined);
+  } finally {
+    fs.rmSync(dir, { recursive: true, force: true });
+  }
+});
+
+test("findBash takes the first candidate that says it is bash 5 or newer", () => {
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mn-cross-find-"));
+  try {
+    const program = (name: string, body: string): string => {
+      const file = path.join(dir, name);
+      fs.writeFileSync(file, `#!/bin/sh\n${body}\n`, { mode: 0o755 });
+      return file;
+    };
+    const unfit = [
+      path.join(dir, "missing"),
+      program("old", "echo '3.2.57(1)-release'"),
+      program("no-bash", "echo hello"),
+      program("silent", "exit 0"),
+      program("fails", "echo '5.2.0(1)-release'; exit 1"),
+    ];
+    const newer = program("newer", "echo '6.0.0(1)-release'");
+    assert.equal(findBash(unfit), undefined);
+    assert.equal(findBash([...unfit, newer, BASH]), newer);
+    assert.equal(findBash([...unfit, BASH, newer]), BASH);
+    assert.equal(findBash([]), undefined);
   } finally {
     fs.rmSync(dir, { recursive: true, force: true });
   }

@@ -5,20 +5,14 @@ import os from "node:os";
 import path from "node:path";
 import { test } from "node:test";
 import { main } from "../bin/cross-examine.ts";
+import { BASH_PLACES, findBash } from "../src/cross/judge.ts";
 import { openRunLog } from "../src/log/runlog.ts";
 
 const CLI = path.join(import.meta.dirname, "..", "bin", "cross-examine.ts");
 
-function isBash5(file: string): boolean {
-  const result = spawnSync(file, ["--noprofile", "--norc", "-c", 'echo "$BASH_VERSINFO"'], { encoding: "utf8" });
-  return result.status === 0 && Number(result.stdout.trim()) >= 5;
-}
-
-const found = ["/opt/homebrew/bin/bash", "/usr/local/bin/bash", "/usr/bin/bash", "/bin/bash"].find(isBash5);
-if (found === undefined) {
+if (findBash() === undefined) {
   throw new Error("these tests need bash 5 or newer");
 }
-const BASH: string = found;
 
 /** A small picomatch with a planted bug: a lone star also matches a leading dot. */
 const INDEX_JS = String.raw`"use strict";
@@ -89,6 +83,7 @@ const key = (letter: string): string => letter.repeat(64);
 interface Fixture {
   dir: string;
   target: string;
+  runs: string;
   events: string;
 }
 
@@ -113,7 +108,7 @@ function fixture(dir: string, tests: Record<string, string>, keys: string[]): Fi
     log.append("auditor", "audit.accepted", "accepted", { key: accepted });
   }
   log.close();
-  return { dir, target, events: path.join(runs, "events.jsonl") };
+  return { dir, target, runs, events: path.join(runs, "events.jsonl") };
 }
 
 async function withDir(fn: (dir: string) => Promise<void>): Promise<void> {
@@ -125,14 +120,14 @@ async function withDir(fn: (dir: string) => Promise<void>): Promise<void> {
   }
 }
 
-async function capture(argv: string[]): Promise<{ code: number; out: string; err: string }> {
+async function capture(...call: Parameters<typeof main>): Promise<{ code: number; out: string; err: string }> {
   const { log, error } = console;
   const out: string[] = [];
   const err: string[] = [];
   console.log = (...args: unknown[]) => void out.push(args.join(" "));
   console.error = (...args: unknown[]) => void err.push(args.join(" "));
   try {
-    const code = await main(argv);
+    const code = await main(...call);
     return { code, out: out.join("\n"), err: err.join("\n") };
   } finally {
     console.log = log;
@@ -140,8 +135,8 @@ async function capture(argv: string[]): Promise<{ code: number; out: string; err
   }
 }
 
-function argsFor(f: Fixture, bash = BASH): string[] {
-  return ["--events", f.events, "--target", f.target, "--bash", bash];
+function envFor(f: Fixture): NodeJS.ProcessEnv {
+  return { ...process.env, TARGET_DIR: f.target, NIGHT_RUNS_DIR: f.runs };
 }
 
 /** Every file under `dir` with its content. */
@@ -182,7 +177,7 @@ test("the command tells confirmed, known rule, may lock in a bug and not checkab
     const before = snapshot(dir);
     const leftovers = answerDirs();
 
-    const { code, out, err } = await capture(argsFor(f));
+    const { code, out, err } = await capture([], envFor(f));
 
     assert.equal(err, "");
     assert.equal(code, 0);
@@ -220,7 +215,7 @@ test("the command tells confirmed, known rule, may lock in a bug and not checkab
 test("tests that do not pass end the command with their output", () =>
   withDir(async (dir) => {
     const f = fixture(dir, { a: testFile(expect(false, "a.js", "*.js")) }, [key("a")]);
-    const { code, out, err } = await capture(argsFor(f));
+    const { code, out, err } = await capture([], envFor(f));
     assert.equal(code, 1);
     assert.equal(out, "");
     assert.match(err, /^the tests did not pass \(exit 1\)\n/);
@@ -231,7 +226,7 @@ test("with no test file at all mocha is not run and the keys are listed", () =>
   withDir(async (dir) => {
     const f = fixture(dir, {}, [key("a"), ""]);
     write(path.join(f.target, "node_modules", "mocha", "bin", "mocha.js"), "process.exit(9);\n");
-    const { code, out } = await capture(argsFor(f));
+    const { code, out } = await capture([], envFor(f));
     assert.equal(code, 0);
     assert.ok(out.includes("accepted tests: 2"));
     assert.ok(out.includes("isMatch calls recorded: 0"));
@@ -242,38 +237,58 @@ test("a broken log is refused", () =>
   withDir(async (dir) => {
     const f = fixture(dir, TESTS, [key("a")]);
     fs.writeFileSync(f.events, fs.readFileSync(f.events, "utf8").replace("not accepted", "edited"));
-    const { code, out, err } = await capture(argsFor(f));
+    const { code, out, err } = await capture([], envFor(f));
     assert.equal(code, 1);
     assert.equal(out, "");
     assert.equal(err, "the log is BROKEN at line 1: hash mismatch");
   }));
 
-test("bad arguments return 2 with a message", () =>
+test("any argument is refused with the usage", () =>
   withDir(async (dir) => {
     const f = fixture(dir, {}, []);
-    const old = path.join(dir, "old-bash");
-    fs.writeFileSync(old, "#!/bin/sh\necho '3.2.57(1)-release'\n", { mode: 0o755 });
-    const good = argsFor(f);
-    const cases: Array<[string[], RegExp]> = [
-      [[], /^usage:/],
-      [good.slice(0, 4), /^usage:/],
-      [[...good, "--extra"], /^usage:/],
-      [[...good, "positional"], /^usage:/],
-      [argsFor(f, "bash"), /absolute path/],
-      [argsFor(f, old), /bash 5 or newer .*3\.2\.57/],
-      [argsFor(f, path.join(dir, "missing")), /bash 5 or newer/],
-      [argsFor({ ...f, events: path.join(dir, "missing") }), /^no log at/],
-      [argsFor({ ...f, events: dir }), /^no log at/],
-      [argsFor({ ...f, target: dir }), /the target has no index\.js/],
-    ];
-    for (const [argv, message] of cases) {
-      const { code, out, err } = await capture(argv);
+    for (const argv of [["--events", f.events], ["--target", f.target], ["--bash", "/bin/bash"], ["positional"]]) {
+      const { code, out, err } = await capture(argv, envFor(f));
       assert.equal(code, 2, argv.join(" "));
+      assert.equal(out, "");
+      assert.match(err, /^usage: TARGET_DIR=/);
+    }
+  }));
+
+test("bad settings return 2 with a message", () =>
+  withDir(async (dir) => {
+    const f = fixture(dir, {}, []);
+    const good = envFor(f);
+    const dirLog = path.join(dir, "dir-log");
+    fs.mkdirSync(path.join(dirLog, "events.jsonl"), { recursive: true });
+    const cases: Array<[NodeJS.ProcessEnv, RegExp]> = [
+      [{ TARGET_DIR: undefined }, /^TARGET_DIR is required$/],
+      [{ TARGET_DIR: "  " }, /^TARGET_DIR is required$/],
+      [{ TARGET_DIR: path.relative(process.cwd(), f.target) }, /^TARGET_DIR must be an absolute path$/],
+      [{ TARGET_DIR: path.join(dir, "missing") }, /^TARGET_DIR must be an existing directory$/],
+      [{ TARGET_DIR: f.events }, /^TARGET_DIR must be an existing directory$/],
+      [{ TARGET_DIR: path.join(f.events, "below-a-file") }, /^TARGET_DIR must be an existing directory$/],
+      [{ TARGET_DIR: dir }, /^the target has no index\.js/],
+      [{ NIGHT_RUNS_DIR: path.join(dir, "missing") }, /^no log at/],
+      [{ NIGHT_RUNS_DIR: dirLog }, /^no log at/],
+      [{ NIGHT_RUNS_DIR: f.events }, /^no log at/],
+    ];
+    for (const [over, message] of cases) {
+      const { code, out, err } = await capture([], { ...good, ...over });
+      assert.equal(code, 2, JSON.stringify(over));
       assert.equal(out, "");
       assert.match(err, message);
     }
     fs.rmSync(path.join(f.target, "node_modules"), { recursive: true });
-    assert.match((await capture(good)).err, /the target has no node_modules\/mocha\/bin\/mocha\.js/);
+    assert.match((await capture([], good)).err, /the target has no node_modules\/mocha\/bin\/mocha\.js/);
+  }));
+
+test("without a bash 5 it says where it looked", () =>
+  withDir(async (dir) => {
+    const f = fixture(dir, {}, []);
+    const { code, out, err } = await capture([], envFor(f), undefined);
+    assert.equal(code, 2);
+    assert.equal(out, "");
+    assert.equal(err, `no bash 5 or newer found, looked at: ${BASH_PLACES.join(", ")}`);
   }));
 
 test("the recorder refuses to load without its two variables", () => {
@@ -287,7 +302,18 @@ test("the recorder refuses to load without its two variables", () => {
 });
 
 test("run as a program it sets the exit code", () => {
-  const result = spawnSync(process.execPath, [CLI], { encoding: "utf8" });
+  const result = spawnSync(process.execPath, [CLI, "--help"], { encoding: "utf8" });
   assert.equal(result.status, 2);
   assert.match(result.stderr, /^usage:/);
 });
+
+test("run as a program it reads the log in runs/ when NIGHT_RUNS_DIR is not set", () =>
+  withDir(async (dir) => {
+    const f = fixture(dir, { a: testFile(expect(true, "a.js", "*.js")) }, [key("a")]);
+    const env = envFor(f);
+    delete env.NIGHT_RUNS_DIR;
+    const result = spawnSync(process.execPath, [CLI], { cwd: dir, env, encoding: "utf8" });
+    assert.equal(result.stderr, "");
+    assert.equal(result.status, 0);
+    assert.match(result.stdout, /^accepted tests: 1$/m);
+  }));

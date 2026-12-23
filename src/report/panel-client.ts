@@ -1,4 +1,4 @@
-import type { Night } from "./night.ts";
+import type { Light, Night } from "./night.ts";
 import {
   clockAt, clockText, crashesBy, downAt, gridFor, heatAt, INTRO_S, makeReel, pourAt, sizeAt, spotOf, spring,
 } from "./lights.ts";
@@ -39,6 +39,8 @@ export function startPanel(doc: Document, win: Window): void {
   const field = el<SVGSVGElement>("field");
   const slider = el<HTMLInputElement>("slider");
   const replay = el<HTMLButtonElement>("replay");
+  const ring = el<SVGCircleElement>("ring");
+  const tip = el("tip");
   const dots = Array.from(field.querySelectorAll<SVGElement>(".dot"));
   const buttons = Array.from(doc.querySelectorAll<HTMLButtonElement>("[data-show]"));
   const { rows, columns } = gridFor(lights.length);
@@ -161,6 +163,9 @@ export function startPanel(doc: Document, win: Window): void {
       running = play < reel.duration;
     }
     paint();
+    if (!running) {
+      showExample();
+    }
     win.requestAnimationFrame(frame);
   }
 
@@ -199,11 +204,22 @@ export function startPanel(doc: Document, win: Window): void {
     return node;
   }
 
-  function pick(i: number): void {
-    if (i === picked || lights[i] === undefined) {
+  /** The night is over: stop on one white light, and let a pen note point at its link. A test that was sent back first has the most to show. */
+  function showExample(): void {
+    const linked = (l: Light): boolean => l.outcome === "caught" && l.pr?.startsWith("https://github.com/") === true;
+    const story = new Set(night.sentBack.map((s) => s.key));
+    const sentBack = lights.findIndex((l) => linked(l) && story.has(l.key));
+    pick(sentBack === -1 ? lights.findIndex(linked) : sentBack, true);
+  }
+
+  function pick(i: number, example = false): void {
+    if (lights[i] === undefined || (i === picked && !example)) {
       return;
     }
     picked = i;
+    panel.classList.toggle("example", example);
+    ring.setAttribute("cx", String(spots[i].x));
+    ring.setAttribute("cy", String(spots[i].y));
     const { text, source, change: to, pr } = lights[i];
     const words = doc.createElement("p");
     words.textContent = `${text} `;
@@ -213,7 +229,7 @@ export function startPanel(doc: Document, win: Window): void {
       link.target = "_blank";
       link.rel = "noopener";
       link.textContent = "Open it";
-      words.append(link);
+      words.append(link, ...(example ? [tip] : []));
     }
     const change = doc.createElement("p");
     change.className = "change";
@@ -296,6 +312,7 @@ export function startPanel(doc: Document, win: Window): void {
   if (calm.matches || lights.length === 0) {
     replay.hidden = true;
     stopAt(reel.duration);
+    showExample();
   } else {
     fromTheTop();
   }

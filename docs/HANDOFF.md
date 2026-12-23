@@ -39,7 +39,7 @@ By hand, Aryaman: star Omega; check that everyone is registered on the hackathon
 - `src/report/lights.ts` is the picture as a pure function of time. `apps/Lights/Sources/Lights/Reel.swift` is the same maths in Swift. `test/apps-golden.test.ts` holds both to the same answers: after a change run it with `UPDATE_GOLDEN=1`, then `swift test` in `apps/Lights`.
 - `src/report/live.ts` decides what the notch shows during a shift. It looks at the crew's lock, so a kill by hand shows too.
 - To see it: copy `state.db`, `events.jsonl`, `cross-examination.txt` and `best-catch.json` of night2 to a new folder, then `NIGHT_RUNS_DIR=<copy> TARGET_DIR=$HOME/nightshift-targets/picomatch node bin/report.ts`.
-- `runs/night2/morning-report.html` is the page the crew wrote at 06:00. `morning-report-lights.html` next to it was made later and says so.
+- `runs/night2/morning-report.html` is the page the crew wrote at 06:00. `morning-report-lights.html` next to it was made later and says so. `node bin/site.ts` keeps its lights in step with `src/report/panel.ts` and puts the film (`docs/site/morning.mp4`) under them; its words and data stay as they were.
 - `~/mn-report` (the older Tirion draft) and `~/mn-voice` (voice note) are not used. Leave them.
 
 ## night2 result (checked Dec 23, 06:00 to 06:30)

@@ -1,5 +1,6 @@
 import { escapeHtml } from "../report/escape.ts";
 import type { Night } from "../report/night.ts";
+import { pen } from "../report/panel.ts";
 import type { Recount } from "./site-client.ts";
 
 export const REPO_URL = "https://github.com/aryamanraj2/mutant-night";
@@ -25,14 +26,8 @@ export function crashNote(night: Night): string {
   return once ? "No test was accepted twice." : "";
 }
 
-/** A pen drawing. Every line is drawn once, in the order given. */
-function pen(name: string, w: number, h: number, lines: string[], more = ""): string {
-  const paths = lines.map((d, i) => `<path pathLength="1" style="--i:${i}" d="${d}"/>`).join("");
-  return `<svg class="pen ${name}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${paths}${more}</svg>`;
-}
-
-const LOOP = ["M14 86C6 52 26 20 56 28C80 35 68 64 50 54C32 42 62 8 110 15", "M95 4L111 15L98 29"];
-const SWEEP = ["M112 12C104 42 70 58 13 48", "M28 35L12 48L30 60"];
+export const LOOP = ["M14 86C6 52 26 20 56 28C80 35 68 64 50 54C32 42 62 8 110 15", "M95 4L111 15L98 29"];
+export const SWEEP = ["M112 12C104 42 70 58 13 48", "M28 35L12 48L30 60"];
 const TICK = ["M10 34C8 22 12 12 22 6", "M11 8L23 5L25 17"];
 const MAC = ["M17 54C16 38 16 22 17 8Q17 5 21 5L90 4Q94 4 94 8C95 22 95 38 94 53", "M5 55L106 54Q104 65 97 65L14 66Q7 65 5 55Z"];
 const PHONE = ["M11 4Q5 5 5 11L4 60Q4 67 11 67L33 67Q40 67 40 60L40 11Q40 4 33 4Z"];

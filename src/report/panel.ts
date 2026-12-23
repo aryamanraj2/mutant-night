@@ -53,10 +53,29 @@ export const PANEL_CSS = `
 .readout a{color:#fff}
 .change{overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;margin-top:4px!important;font:.86rem/1.5 ui-monospace,SFMono-Regular,Menlo,Consolas,monospace;overflow-wrap:anywhere}
 .change del{color:#8e8e93}.change ins{color:#fff;text-decoration:none}
+.hand{color:var(--warm,#ffc470);font-family:"Bradley Hand","Noteworthy","Segoe Print","Comic Sans MS",cursive;font-weight:700;font-size:1.32rem;line-height:1.22;text-wrap:balance}
+.pen{display:block;overflow:visible;fill:none;stroke:currentColor;stroke-width:2.6;stroke-linecap:round;stroke-linejoin:round}
+.pen path{opacity:0;stroke-dasharray:1;stroke-dashoffset:1;animation:draw .55s calc(1.7s + var(--i)*.38s) var(--ease,ease-out) forwards}
+.pen .ink{fill:currentColor;stroke:none;opacity:0;animation:show .2s 2.5s forwards}
+@keyframes draw{from{opacity:1}to{opacity:1;stroke-dashoffset:0}}
+@keyframes show{to{opacity:1}}
+.ring{fill:none;stroke:#ffc470;stroke-width:.16;opacity:0;pointer-events:none}.example .ring{opacity:1}
+.tip{display:none}.example .tip{display:inline-flex;align-items:center;gap:8px;margin-left:8px;vertical-align:middle}
+.tip .pen{flex:none}.tip .pen path{animation-delay:calc(.25s + var(--i)*.4s)}
+@media (max-width:860px){.example .tip{display:flex;flex-direction:row-reverse;gap:0;margin:2px 0 0}.tip .pen{transform:rotate(90deg) scale(.62)}}
 @media (max-width:640px){.hour{font-size:.7rem}.night{padding:0 16px 20px}.shell{border-radius:0 0 28px 28px}.field{margin:14px 0 18px}.tools button{padding:0 12px}}
 @media (prefers-contrast:more){.open{fill:#6e6e75}}
-@media print{.track,#replay{display:none}}
+@media (prefers-reduced-motion:reduce){.pen path{animation:none!important;opacity:1!important;stroke-dashoffset:0!important}.pen .ink,.hand p{animation:none!important;opacity:1!important}}
+@media print{.track,#replay,.tip,.ring{display:none!important}}
 `;
+
+/** A pen drawing. Every line is drawn once, in the order given. */
+export function pen(name: string, w: number, h: number, lines: string[], more = ""): string {
+  const paths = lines.map((d, i) => `<path pathLength="1" style="--i:${i}" d="${d}"/>`).join("");
+  return `<svg class="pen ${name}" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${paths}${more}</svg>`;
+}
+
+const TO_THE_LINK = ["M70 8C52 30 30 32 8 20", "M22 10L7 19L19 32"];
 
 function dot(light: Light, index: number, rows: number): string {
   const { x, y } = spotOf(index, rows);
@@ -144,6 +163,7 @@ export function renderPanel(night: Night): string {
     "</div>",
     `<svg class="field" id="field" viewBox="0 0 ${columns} ${rows}" role="group" aria-label="${label}">`,
     ...night.lights.map((l, i) => dot(l, i, rows)),
+    '<circle class="ring" id="ring" r=".8"/>',
     "</svg>",
     `<div class="headline" id="headline"><h1>${escapeHtml(night.lastLine)}</h1><p id="caption" aria-hidden="true"></p></div>`,
     timeline(night),
@@ -151,6 +171,7 @@ export function renderPanel(night: Night): string {
     filters(night),
     "</div>",
     `<div class="readout" id="readout"><p>Each light is a small bug planted in ${target} that the old tests did not notice, in file order. White is caught, amber needs you, dark is still open. Pick one.</p></div>`,
+    `<span class="hand tip" id="tip">${pen("to-link", 76, 38, TO_THE_LINK)}<span>click here: a real test by the crew</span></span>`,
     "</section>",
   ].join("\n");
 }

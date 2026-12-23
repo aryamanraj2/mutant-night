@@ -6,17 +6,19 @@ Mutant Night is a crew of AI agents that works overnight. It plants small bugs i
 
 ## Results of the 6-hour run
 
-<!-- RESULTS: filled in after the run -->
 | | |
 |---|---|
-| Hours unattended | TBD |
-| Mutants accepted (tests added) | TBD |
-| Rejected by the Auditor | TBD |
-| Stuck | TBD |
-| Insomnia kills, each resumed | TBD |
-| Mutation score before / after | TBD |
+| Hours unattended | 6 (00:00 to 06:00 IST, Dec 23), on `lib/parse.js` of our picomatch fork |
+| Tests accepted | 168, all merged into the fork, none twice |
+| Rejected | 0. Sent back once: 1 (the Coach advised, the next try was accepted) |
+| Stuck | 22 (the Hunter judged 20 of them equivalent, 2 were lost to permission stops) |
+| Unfinished at the deadline | 1 |
+| Insomnia kills | 23, each resumed |
+| Mutation score of `lib/parse.js` | 75.0% before, 83.3% after (1518, then 1686 of 2023 mutants caught) |
 
-The full log, hash chain and morning report are in `runs/`, verify with `node bin/verify-log.ts runs/<run>/events.jsonl`.
+Every accepted test passed the SonarQube quality gate on its own pull request before it was merged. See the [merged pull requests](https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged). In this run SonarQube rejected no test.
+
+The log, its hash chain and the morning report are in [`runs/night2/`](runs/night2/). Check the log with `node bin/verify-log.ts runs/night2/events.jsonl`: 1628 events, head `29f7d4e97c23`. The watchdog pushed the same head to the branch [`runs/2026-12-22-night2`](https://github.com/aryamanraj2/mutant-night/tree/runs/2026-12-22-night2) during the night.
 
 ## How it works
 
@@ -33,7 +35,7 @@ The Saboteur finds the bugs the tests miss. The Hunter gets a test written for e
 ```
 
 - **Saboteur** (`src/agents/saboteur.ts`): runs StrykerJS on one target file and stores each surviving mutant in SQLite with a stable key. It reuses a cached report.
-- **Hunter** (`src/agents/hunter.ts`, `src/agents/tirion-runner.ts`, `bin/tirion-worker.ts`): runs Tirion headless (`tirion --prompt ... --format result-json --prompt-permission-mode fail-on-ask`) under an Omega `SubagentSupervisor`, one git worktree per mutant. It retries with backoff, kills an orphaned Tirion on restart, and marks a mutant stuck after 3 failed attempts. It gets a rejected test back with the reason, at most `HUNT_MAX_SEND_BACKS` times (default 2).
+- **Hunter** (`src/agents/hunter.ts`, `src/agents/tirion-runner.ts`, `bin/tirion-worker.ts`): runs Tirion headless (`tirion --prompt ... --format result-json --prompt-permission-mode fail-on-ask`) under an Omega `SubagentSupervisor`, one git worktree per mutant. It retries with backoff, kills an orphaned Tirion on restart, and marks a mutant stuck after 3 failed attempts, or when Tirion answers that the mutant is equivalent (no test can tell the difference). It gets a rejected test back with the reason, at most `HUNT_MAX_SEND_BACKS` times (default 2).
 - **Auditor** (`src/agents/auditor.ts`, `src/agents/gate6.ts`): deterministic, no model. A test must pass all six gates:
   1. The diff touches only test files.
   2. No cheating patterns: `.skip`, `.only`, `xit`, removed assertions, lint or coverage ignore comments, changes to config or `package.json`. The list also names tests that read files or start processes, and gates 1 and 2 are checked again right before the commit.
@@ -45,7 +47,7 @@ The Saboteur finds the bugs the tests miss. The Hunter gets a test written for e
   A failed gate, including failed SonarQube conditions and issues, sends the test back while a try is left. A SonarQube timeout rejects. With `AUTO_MERGE=1` each test must be in its own new file, and the Auditor squash-merges the pull request into the fork's base branch once SonarQube passed that exact commit. A pull request that conflicts with the base branch is rejected; if the merge itself fails, the test is still accepted and the pull request is not merged by the crew. It never merges or opens anything upstream.
 - **Coach** (`src/agents/coach.ts`, `src/agents/lessons.ts`): on with `COACH=1`. An Omega agent whose model is Tirion. It turns a rejection into short advice for the next try, and reads lessons from finished mutants of the same run that were sent back, kept in Omega's `SqliteMemoryStore`. It is advice only: it cannot change a verdict, and if it fails the Hunter gets the raw reason.
 - **Reporter** (`src/report/*`, `bin/report.ts`): morning report in HTML, a terminal summary and an optional Discord message. An Omega agent writes the summary. A summary built from the numbers is the fallback.
-- **Workflow** (`src/workflow/night.ts`, `src/workflow/roles.ts`): Omega `defineWorkflow` and `AgentWorkflowRunner`, named Omega agents per stage with explicit tools and handoffs, atomic checkpoint files, and a durable tool journal so a finished step never runs twice. The send-back is a bounded loop edge in the workflow.
+- **Workflow** (`src/workflow/night.ts`, `src/workflow/roles.ts`): Omega `defineWorkflow` and `AgentWorkflowRunner`, named Omega agents per stage with explicit tools and handoffs, atomic checkpoint files, and a durable tool journal so a resumed run can skip tool steps that already finished. The send-back is a bounded loop edge in the workflow.
 - **Store** (`src/store/db.ts`): `node:sqlite`. The lifecycle is `survived -> hunting -> auditing -> accepted | rejected`, with `auditing -> hunting` for a send-back, and `hunting -> stuck`. Every transition is one transaction, and illegal transitions throw.
 - **Watchdog and Insomnia** (`bin/watchdog.ts`, `src/chaos/insomnia.ts`): the watchdog restarts the crew after a crash or a kill. With `CHAOS=1`, Insomnia SIGKILLs the crew at random times (by default every 5 to 25 minutes). `NIGHT_HOURS` sets the deadline.
 - **Run log and anchor** (`src/log/runlog.ts`, `bin/verify-log.ts`, `src/log/anchor.ts`): a human-readable log plus hash-chained JSONL. `verify-log` detects an edited line, but not lines cut off the end. With `ANCHOR_MINUTES`, the watchdog pushes the head hash to a `runs/<date>-<dir>` branch; comparing with that hash detects a cut-off end too, and a later rewrite of the log would not match it.
@@ -103,7 +105,7 @@ The runs directory is `runs/` unless `NIGHT_RUNS_DIR` says otherwise. The full c
 
 ## AI tools used
 
-- **[Tirion](https://www.tirioncode.com/)** is the main build tool. Tirion wrote all product code and tests from numbered prompts (`docs/prompts/01` to `35`). The interactive builds used the SonarQube MCP server; headless builds were checked on the pull request instead. Models: Gemini until Dec 19, then Claude (Tirion's `claude-plan` profile).
+- **[Tirion](https://www.tirioncode.com/)** is the main build tool. Tirion wrote all product code and tests from numbered prompts in [`docs/prompts/`](docs/prompts/). The interactive builds used the SonarQube MCP server; headless builds were checked on the pull request instead. Models: Gemini until Dec 19, then Claude (Tirion's `claude-plan` profile).
 - **Tirion is also the Hunter at run time**: the crew calls Tirion headless to write each test. Its profile and model come from `TIRION_PROVIDER_PROFILE` and `TIRION_BASE_MODEL`. The test runs on Dec 21 and 22 used the `chatgpt` profile; Sonnet 5.6 on the `claude-plan` profile replaced it after doing better on the same mutants (6 of 6 against 2 of 6).
 - **Claude Code** is the orchestrator and reviewer only: it plans the tasks, writes the Tirion prompts, verifies each result (diff, typecheck, tests, coverage, CI, SonarCloud gate) and commits verified work. It writes no product code. Its rules are in [CLAUDE.md](CLAUDE.md).
 - **[Omega](https://github.com/future-agi/omega)** (the code imports `@future-agi/omega-core` 1.4.0; `omega-sdk` and `omega-memory` are installed but not imported) runs the workflow, checkpoints, tool journal, the named agents, the Coach's memory and the Tirion supervisor. The Reporter's summary call can use a model through Omega (`OMEGA_MODEL`), with a numbers-only fallback.
@@ -112,9 +114,11 @@ The runs directory is `runs/` unless `NIGHT_RUNS_DIR` says otherwise. The full c
 ## Quality
 
 - [SonarQube Cloud project](https://sonarcloud.io/project/overview?id=aryamanraj2_mutant-night)
-- [CI workflow](.github/workflows/ci.yml): typecheck, tests with coverage, SonarQube Cloud scan
+- [CI workflow](.github/workflows/ci.yml): typecheck, tests with coverage, crash sweep, SonarQube Cloud scan
 
 The quality gate is the default Sonar way and was never edited, and coverage on new code stays at or above 80%.
+
+`npm run crash-sweep` checks that the crew resumes. It counts every save the practice crew makes (SQLite commits, checkpoints, both logs). Then, for each save, it starts a new crew, SIGKILLs it right there, restarts it and compares the end state with a run without crashes. With 4 practice mutants that is 211 saves, and every restart ended in the same state. It runs in CI on every pull request. It covers the practice crew only, so not Tirion, GitHub or SonarQube.
 
 ## Repo layout
 
@@ -131,6 +135,10 @@ test/           node:test tests and fixtures
 docs/           plan, setup, run checklist, prompts
 runs/           logs and reports of real runs
 ```
+
+## Next steps
+
+A Prospector would look for bugs that already exist in the code where mutants survive. Something other than the code itself would have to judge what it finds. Our Hunter treats the original code as correct, so a test can lock in an existing bug. The Prospector is not built.
 
 ## Team and license
 

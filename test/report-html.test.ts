@@ -50,6 +50,8 @@ test("what went wrong comes first and leaves nothing out", () => {
   assert.ok(html.includes("hunt was stopped by permission prompts. Tirion asked, and nobody was up to answer."));
   assert.ok(html.includes("times the crew was killed. We do that on purpose"));
   assert.ok(html.includes("It came back 2 times, usually after 30 seconds. No test was accepted twice."));
+  const once = page({ crashes: [{ at: at(10), backAt: at(10.5), stage: null, by: "other" }] });
+  assert.ok(once.includes("time the crew died. It came back after 30 seconds. No test was accepted twice."));
 });
 
 test("other ways a night can go wrong are named too", () => {

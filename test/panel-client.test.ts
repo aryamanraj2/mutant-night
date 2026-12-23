@@ -79,7 +79,7 @@ class El {
     return this.children as El[];
   }
   getBoundingClientRect(): { left: number; top: number; width: number; height: number } {
-    return { left: 0, top: 0, width: 200, height: 1100 };
+    return { left: 0, top: 0, width: 1200, height: 200 }; // 100 px a light, 12 columns by 2 rows
   }
 }
 
@@ -140,7 +140,8 @@ test("it opens from the notch, pours, plays the night and stops on the last line
   const p = open(n);
   p.run(0.1);
   assert.equal(p.circle(0).get("opacity"), "0");
-  assert.match(p.el("shell").get("style") ?? "", /^width:1\d\d\.\dpx/);
+  const width = Number(/^width:([\d.]+)px/.exec(p.el("shell").get("style") ?? "")?.[1]);
+  assert.ok(width > 185 && width < 600, `${width} px wide after a tenth of a second`);
   assert.equal(p.el("caption").textContent, "14 bugs got past the old tests.");
   assert.equal(p.el("replay").textContent, "Pause");
   assert.ok(p.el("headline").classes.has("playing"));
@@ -217,7 +218,7 @@ test("a filter ends the replay, fades the others, and lets go on a second press"
 
 test("a mouse picks the nearest light and a click opens its pull request", () => {
   const p = open(night(), true);
-  const over = (row: number, extra = {}) => ({ clientX: 40, clientY: row * 100 + 50, pointerType: "mouse", target: new El("svg", p.doc), preventDefault: () => {}, ...extra });
+  const over = (i: number, extra = {}) => ({ clientX: Math.floor(i / 2) * 100 + 50, clientY: (i % 2) * 100 + 50, pointerType: "mouse", target: new El("svg", p.doc), preventDefault: () => {}, ...extra });
   p.el("field").fire("pointermove", over(0));
   assert.match(p.el("readout").textContent, /^Line 1\. Caught at 00:30, pull request 1\. Open ita && b a \|\| b$/);
   p.el("field").fire("click", over(0));
@@ -228,7 +229,7 @@ test("a mouse picks the nearest light and a click opens its pull request", () =>
   assert.equal(p.opened.length, 1);
   p.el("field").fire("pointermove", over(3));
   assert.ok(!p.el("readout").textContent.includes("Open it"));
-  p.el("field").fire("pointermove", over(-1));
+  p.el("field").fire("pointermove", { ...over(0), clientY: -40 });
   assert.match(p.el("readout").textContent, /^Line 4/);
 });
 
@@ -253,14 +254,16 @@ test("arrow keys walk the field and stop at its edges", () => {
   press("ArrowDown");
   assert.equal(p.doc.active, p.dots[1]);
   press("ArrowRight");
-  assert.equal(p.doc.active, p.dots[12]);
+  assert.equal(p.doc.active, p.dots[3]);
   assert.equal(p.dots[1].get("tabindex"), "-1");
-  assert.equal(p.dots[12].get("tabindex"), "0");
-  press("ArrowRight");
+  assert.equal(p.dots[3].get("tabindex"), "0");
+  for (let i = 0; i < 9; i++) {
+    press("ArrowRight");
+  }
   press("x");
-  assert.equal(p.doc.active, p.dots[12]);
+  assert.equal(p.doc.active, p.dots[13]);
   press("ArrowLeft");
-  assert.equal(p.doc.active, p.dots[1]);
+  assert.equal(p.doc.active, p.dots[11]);
 });
 
 test("with Reduce Motion nothing plays, but the night can still be looked through", () => {

@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { escapeHtml } from "./escape.ts";
-import { clockText, columnsFor, crashesBy, makeReel, playAt, ROWS, spotOf } from "./lights.ts";
+import { clockText, crashesBy, gridFor, makeReel, playAt, spotOf } from "./lights.ts";
 import type { Light, Night } from "./night.ts";
 
 const HOUR_MS = 3_600_000;
@@ -58,8 +58,8 @@ export const PANEL_CSS = `
 @media print{.track,#replay{display:none}}
 `;
 
-function dot(light: Light, index: number): string {
-  const { x, y } = spotOf(index);
+function dot(light: Light, index: number, rows: number): string {
+  const { x, y } = spotOf(index, rows);
   const to = light.change === "" ? "nothing" : light.change;
   const title = escapeHtml(light.source === null ? light.text : `${light.text} ${light.source} became ${to}`);
   const body = `<circle cx="${x}" cy="${y}" r=".31"/><title>${title}</title>`;
@@ -129,7 +129,7 @@ export function inlineJson(value: unknown): string {
 /** The lights. Finished and readable as it stands; the script only adds the replay. */
 export function renderPanel(night: Night): string {
   const c = night.counts;
-  const columns = columnsFor(c.lights);
+  const { rows, columns } = gridFor(c.lights);
   const reel = makeReel(night);
   const { killed, back } = crashesBy(reel, reel.duration);
   const label = `${c.lights} lights, one per bug: ${c.caught} caught, ${c.needsYou} need you, ${c.open} still open. Arrow keys move between them.`;
@@ -141,8 +141,8 @@ export function renderPanel(night: Night): string {
     `<p><b id="clock">${clockText(reel.endMs, night.timeZone)}</b>${night.demo ? " Practice crew, made-up bugs" : ""}</p>`,
     `<p id="crashes">${killed === 0 ? "" : `Killed ${killed}×, back ${back}×`}</p>`,
     "</div>",
-    `<svg class="field" id="field" viewBox="0 0 ${columns} ${ROWS}" role="group" aria-label="${label}">`,
-    ...night.lights.map((l, i) => dot(l, i)),
+    `<svg class="field" id="field" viewBox="0 0 ${columns} ${rows}" role="group" aria-label="${label}">`,
+    ...night.lights.map((l, i) => dot(l, i, rows)),
     "</svg>",
     `<div class="headline" id="headline"><h1>${escapeHtml(night.lastLine)}</h1><p id="caption" aria-hidden="true"></p></div>`,
     timeline(night),

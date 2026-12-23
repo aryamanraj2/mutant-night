@@ -145,10 +145,11 @@ function crashRow(night: Night): [string, string] {
   const planned = night.crashes.every((c) => c.by === "insomnia");
   const back = night.crashes.filter((c) => c.backAt !== null).length;
   const usual = usualDowntime(night);
-  const took = usual === undefined ? "" : `, usually after ${count(usual, "second", "seconds")}`;
+  const after = usual === undefined ? "" : ` after ${count(usual, "second", "seconds")}`;
+  const cameBack = total === 1 && back === 1 ? `It came back${after}.` : `It came back ${count(back, "time", "times")}${after && `, usually${after}`}.`;
   const twice = night.acceptedTwice === 0 ? "No test was accepted twice." : `${count(night.acceptedTwice, "test was", "tests were")} accepted twice.`;
   const how = planned ? "the crew was killed. We do that on purpose, to see if it gets up again." : "the crew died.";
-  return [n(total), `<p>${total === 1 ? "time" : "times"} ${how} It came back ${count(back, "time", "times")}${took}. ${twice}</p>`];
+  return [n(total), `<p>${total === 1 ? "time" : "times"} ${how} ${cameBack} ${twice}</p>`];
 }
 
 function wrongSection(night: Night): string {

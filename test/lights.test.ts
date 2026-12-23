@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  clockAt, clockText, columnsFor, crashesBy, downAt, FIRST_PAUSE_S, heatAt, INTRO_S, makeReel,
-  MAX_PAUSES_S, PAUSE_S, playAt, pourAt, spotOf, spring, TRAVEL_S,
+  clockAt, clockText, COOL_S, crashesBy, downAt, FIRST_PAUSE_S, gridFor, heatAt, INTRO_S, makeReel,
+  MAX_PAUSES_S, PAUSE_S, playAt, pourAt, sizeAt, spotOf, spring, TRAVEL_S,
 } from "../src/report/lights.ts";
 import { lastLine } from "../src/report/words.ts";
 import { at, caught, light, night } from "./fixtures/night.ts";
@@ -18,6 +18,13 @@ test("the reel is the night plus one pause per crash", () => {
   assert.equal(clockAt(reel, 0), Date.parse(at(0)));
   assert.equal(clockAt(reel, 999), Date.parse(at(360)));
   assert.equal(clockAt(reel, -1), Date.parse(at(0)));
+});
+
+test("a light that comes on at the very end still cools before the reel is over", () => {
+  const reel = makeReel(night({ lights: [caught(1, 360)] }));
+  close(reel.duration, reel.over + COOL_S);
+  assert.equal(heatAt(reel.litAt[0], reel.duration), 0);
+  assert.equal(clockAt(reel, reel.duration), Date.parse(at(360)));
 });
 
 test("clock time and play time are each other's inverse, forwards and backwards", () => {
@@ -59,7 +66,7 @@ test("down fades in and out around a crash, and is 0 everywhere else", () => {
 test("a night full of crashes stays short, and one that never came back lasts until the next", () => {
   const crashes = Array.from({ length: 200 }, (_, i) => ({ at: at(i + 1), backAt: i % 2 === 0 ? at(i + 1.5) : null, stage: null, by: "insomnia" as const }));
   const reel = makeReel(night({ crashes }));
-  assert.ok(reel.duration <= TRAVEL_S + MAX_PAUSES_S + 1e-6);
+  assert.ok(reel.over <= TRAVEL_S + MAX_PAUSES_S + 1e-6);
   assert.equal(reel.pauses[1].toMs, Date.parse(at(3)));
   assert.equal(reel.pauses.at(-1)?.toMs, Date.parse(at(360)));
 });
@@ -99,11 +106,17 @@ test("the near lights leave the notch first and all have landed when the night s
 });
 
 test("the field is filled column by column, 11 to a column", () => {
-  assert.deepEqual(spotOf(0), { x: 0.5, y: 0.5 });
-  assert.deepEqual(spotOf(10), { x: 0.5, y: 10.5 });
-  assert.deepEqual(spotOf(11), { x: 1.5, y: 0.5 });
-  assert.equal(columnsFor(505), 46);
-  assert.equal(columnsFor(0), 1);
+  assert.deepEqual(spotOf(0, 11), { x: 0.5, y: 0.5 });
+  assert.deepEqual(spotOf(10, 11), { x: 0.5, y: 10.5 });
+  assert.deepEqual(spotOf(11, 11), { x: 1.5, y: 0.5 });
+  assert.deepEqual(gridFor(505), { rows: 11, columns: 46 });
+  // A practice night of 20 must not become 20 giant lights in two columns.
+  assert.deepEqual(gridFor(20), { rows: 2, columns: 12 });
+  assert.deepEqual(gridFor(0), { rows: 1, columns: 12 });
+  for (let n = 1; n < 1200; n += 7) {
+    const { rows, columns } = gridFor(n);
+    assert.ok(rows * columns >= n && rows / columns < 0.32, `${n} lights in ${rows} by ${columns}`);
+  }
 });
 
 test("every light says what became of it, in the night's own time zone", () => {

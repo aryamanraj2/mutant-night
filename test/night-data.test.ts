@@ -134,6 +134,23 @@ test("crashes: Insomnia, a death nobody planned, a new watchdog, and one that ne
   });
 });
 
+test("a stopped watchdog started again is a crash, a new shift after a finished one is not", () => {
+  withNight(({ log, night }) => {
+    log.append("watchdog", "watchdog.started", "go"); // :00
+    log.append("watchdog", "watchdog.stopped", "the terminal was closed"); // :01
+    log.append("reporter", "report.written", "written"); // :02
+    log.append("watchdog", "watchdog.started", "again"); // :03
+    log.append("system", "crew.resumed", "back", { stage: "hunting" }); // :04
+    log.append("watchdog", "watchdog.done", "over"); // :05
+    log.append("reporter", "report.written", "written"); // :06
+    log.append("watchdog", "watchdog.started", "nothing left to do"); // :07
+    log.append("system", "crew.resumed", "all finished", { stage: "finished" }); // :08
+    assert.deepEqual(night().crashes, [
+      { at: "2026-12-22T18:31:00.000Z", backAt: "2026-12-22T18:34:00.000Z", stage: "hunting", by: "other" },
+    ]);
+  });
+});
+
 test("a sent-back test carries its whole story, and a second try is not an acceptance twice", () => {
   withNight(({ log, add, night }) => {
     const key = add(7, "accepted");

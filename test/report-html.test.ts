@@ -50,6 +50,8 @@ test("what went wrong comes first and leaves nothing out", () => {
   assert.ok(html.includes("hunt was stopped by permission prompts. Tirion asked, and nobody was up to answer."));
   assert.ok(html.includes("times the crew was killed. We do that on purpose"));
   assert.ok(html.includes("It came back 2 times, usually after 30 seconds. No test was accepted twice."));
+  const once = page({ crashes: [{ at: at(10), backAt: at(10.5), stage: null, by: "other" }] });
+  assert.ok(once.includes("time the crew died. It came back after 30 seconds. No test was accepted twice."));
 });
 
 test("other ways a night can go wrong are named too", () => {
@@ -168,7 +170,7 @@ test("without a script the lights are finished, named and linked", () => {
   assert.equal(html.match(/class="dot caught"/g)?.length, 4);
   assert.equal(html.match(/<title>/g)?.length, 14);
   assert.ok(html.includes("<title>Line 1. Caught at 00:30, pull request 1. a &amp;&amp; b became a || b</title>"));
-  assert.ok(html.includes('viewBox="0 0 2 11"'));
+  assert.ok(html.includes('viewBox="0 0 12 2"'));
   assert.ok(html.includes("Killed 2×, back 2×"));
   assert.ok(html.includes("2 need you") && html.includes("8 still open"));
   assert.ok(renderPanel(night({ counts: { ...night().counts, needsYou: 1 }, crashes: [] })).includes("1 needs you"));

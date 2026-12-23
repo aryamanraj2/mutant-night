@@ -466,7 +466,9 @@ test("a crew that is killed by itself is restarted, and the deadline is checked 
     assert.equal(code, 0);
     const events = readEvents(dir);
     assert.ok(spawned >= 1);
-    assert.equal(ofType(events, "crew.restarted").length, spawned);
+    // The deadline can pass in the wait before a restart, or while the last crew is dying. The second logs no restart.
+    const unlogged = spawned - ofType(events, "crew.restarted").length;
+    assert.ok(unlogged === 0 || unlogged === 1, `${unlogged} deaths without a restart`);
     assert.equal(ofType(events, "watchdog.deadline").length, 1);
     assert.equal(ofType(events, "watchdog.gave_up").length, 0);
   }));

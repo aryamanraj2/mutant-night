@@ -28,6 +28,8 @@ export interface Live {
 export const LATEST = 6;
 /** A crew that has been gone this long is not coming back tonight. */
 const FORGET_MS = 12 * 3_600_000;
+/** Somebody closed the terminal. Until this has passed, they may be about to start it again. */
+const STOPPED_MS = 15 * 60_000;
 const CRASH_TYPES: readonly string[] = ["chaos.kill", "crew.restarted"];
 const CREW_TYPES: readonly string[] = [...CRASH_TYPES, "crew.started", "crew.resumed"];
 
@@ -112,7 +114,11 @@ export function watchNight(runsDir: string, opts: LiveOptions = {}): () => Live 
       return live;
     }
     if (ended > started) {
-      return { ...live, phase: "over", night: nightFile(runsDir, events[ended].ts) };
+      const { type, ts } = events[ended];
+      if (type === "watchdog.stopped" && now() - Date.parse(ts) < STOPPED_MS) {
+        return { ...live, phase: "down", downSince: ts };
+      }
+      return { ...live, phase: "over", night: nightFile(runsDir, ts) };
     }
     // Until the crew has shown up once in this shift, it is still on its way in, not dead.
     const arrived = events.slice(started).some((e) => CREW_TYPES.includes(e.type));

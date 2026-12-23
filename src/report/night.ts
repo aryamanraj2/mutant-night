@@ -180,7 +180,12 @@ function toLights(rows: Mutant[], events: EventLine[], timeZone: string, opts: N
     });
 }
 
-/** Where a crash starts: a kill, a death the watchdog saw, or a second watchdog after the first one died. */
+const FINISHED_TYPES = ["watchdog.done", "watchdog.deadline"];
+
+/**
+ * Where a crash starts: a kill, a death the watchdog saw, or a second watchdog after the first one
+ * died or was stopped. A second one after a finished shift is a new shift, not a crash.
+ */
 function crashStart(events: EventLine[], i: number): Pick<Crash, "at" | "by"> | undefined {
   const e = events[i];
   if (e.type === "chaos.kill") {
@@ -189,7 +194,14 @@ function crashStart(events: EventLine[], i: number): Pick<Crash, "at" | "by"> | 
   if (e.type === "crew.restarted") {
     return { at: e.ts, by: "other" };
   }
-  return e.type === "watchdog.started" && i > 0 ? { at: events[i - 1].ts, by: "other" } : undefined;
+  if (e.type !== "watchdog.started") {
+    return undefined;
+  }
+  const before = events.slice(0, i).findLast((x) => x.type === "watchdog.started" || END_TYPES.includes(x.type));
+  if (before === undefined || FINISHED_TYPES.includes(before.type)) {
+    return undefined;
+  }
+  return { at: before.type === "watchdog.started" ? events[i - 1].ts : before.ts, by: "other" };
 }
 
 function toCrashes(events: EventLine[]): Crash[] {

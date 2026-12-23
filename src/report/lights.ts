@@ -3,7 +3,10 @@ import type { Night } from "./night.ts";
 // The picture as a pure function of time. No DOM and no clock in here: the page inlines this file next to
 // panel.ts, and apps/Lights/Sources/Lights/Reel.swift is the same maths for the Mac and the phone.
 
-export const ROWS = 11;
+/** A full night has 11 rows. A short one gets fewer, so its lights keep the same shape of field and a sane size. */
+const MAX_ROWS = 11;
+const MIN_COLUMNS = 12;
+const FIELD_SHAPE = 4.2;
 /** Seconds the replay spends on the night itself, crashes aside. */
 export const TRAVEL_S = 9;
 /** The first crash is held long enough to read what happened, the others only long enough to see. */
@@ -22,7 +25,10 @@ export interface Pause {
 
 /** The night cut to a replay: play seconds on one side, clock time on the other. */
 export interface Reel {
+  /** A light that comes on at the very end still gets the time to cool. */
   duration: number;
+  /** Play second at which the night itself is over. */
+  over: number;
   startMs: number;
   endMs: number;
   pauses: Pause[];
@@ -67,8 +73,11 @@ export function makeReel(night: Night): Reel {
     play = to;
     at = toMs;
   });
-  const reel: Reel = { duration: play + ((endMs - at) / awake) * TRAVEL_S, startMs, endMs, pauses, litAt: [] };
+  const over = play + ((endMs - at) / awake) * TRAVEL_S;
+  const reel: Reel = { duration: over, over, startMs, endMs, pauses, litAt: [] };
   reel.litAt = night.lights.map((l) => (l.at === null ? Infinity : playAt(reel, Date.parse(l.at))));
+  const cooled = reel.litAt.filter(Number.isFinite).map((at) => at + COOL_S);
+  reel.duration = Math.max(over, ...cooled);
   return reel;
 }
 
@@ -80,7 +89,7 @@ function knots(reel: Reel): Array<[number, number]> {
       [p.from, p.fromMs],
       [p.to, p.toMs],
     ]),
-    [reel.duration, reel.endMs],
+    [reel.over, reel.endMs],
   ];
 }
 
@@ -149,13 +158,19 @@ export interface Spot {
   y: number;
 }
 
-/** Column by column, top to bottom, so the field reads like the file. One unit per light. */
-export function spotOf(index: number): Spot {
-  return { x: Math.floor(index / ROWS) + 0.5, y: (index % ROWS) + 0.5 };
+export interface Grid {
+  rows: number;
+  columns: number;
 }
 
-export function columnsFor(lights: number): number {
-  return Math.max(1, Math.ceil(lights / ROWS));
+export function gridFor(lights: number): Grid {
+  const rows = Math.min(MAX_ROWS, Math.max(1, Math.round(Math.sqrt(lights / FIELD_SHAPE))));
+  return { rows, columns: Math.max(MIN_COLUMNS, Math.ceil(lights / rows)) };
+}
+
+/** Column by column, top to bottom, so the field reads like the file. One unit per light. */
+export function spotOf(index: number, rows: number): Spot {
+  return { x: Math.floor(index / rows) + 0.5, y: (index % rows) + 0.5 };
 }
 
 export const POUR_SPREAD_S = 0.5;
@@ -165,6 +180,11 @@ export const INTRO_S = 1.7;
 /** How far a light has come out of the notch, 0 to 1. The near ones leave first. */
 export function pourAt(since: number, distance: number, farthest: number): number {
   return spring(since - 0.12 - (distance / Math.max(1, farthest)) * POUR_SPREAD_S, 0.5, 0.86);
+}
+
+/** Lights start small in the notch, so they leave it as lights and not as one bright lump. */
+export function sizeAt(out: number): number {
+  return 0.35 + 0.65 * Math.min(1, Math.max(0, out));
 }
 
 /** 24-hour HH:MM in the night's own zone, so the page reads the same wherever it is opened. */

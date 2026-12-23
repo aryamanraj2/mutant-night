@@ -20,6 +20,23 @@ Every accepted test passed the SonarQube quality gate on its own pull request be
 
 The log, its hash chain and the morning report the crew wrote at 06:00 are in [`runs/night2/`](runs/night2/). [`morning-report-lights.html`](runs/night2/morning-report-lights.html) is the new design of that report, made later from the same log. Download it and open it in a browser: it is one file and asks the network for nothing. Check the log with `node bin/verify-log.ts runs/night2/events.jsonl`: 1628 events, head `29f7d4e97c23`. The watchdog pushed the same head to the branch [`runs/2026-12-22-night2`](https://github.com/aryamanraj2/mutant-night/tree/runs/2026-12-22-night2) during the night.
 
+## The morning report
+
+505 bugs got past the old tests, so the report is 505 lights, in the order of the file. White means caught, amber needs you, dark is still open. The night plays back in 16 seconds. When the crew dies, the lit ones become outlines, and then they come back as they were. Under it, what went wrong comes first.
+
+![The night of Dec 23: 168 of 505 lights are white, 22 are amber](docs/images/notch-finished.png)
+
+The crew writes `night.json` at the end of every shift, and everything reads that one file, so the numbers cannot differ:
+
+- **The page**, `morning-report.html`: one file, no network requests. It works without JavaScript, with Reduce Motion, with a keyboard and on a phone.
+- **The Mac app**, [`apps/notch`](apps/notch): during a shift the notch shows the six newest lights and the count. When the crew dies they turn to outlines and the count becomes a timer; it looks at the crew process itself, so a kill by hand shows too. In the morning, once somebody is at the Mac, the lights pour out of the notch, once per shift. Click a light to open its pull request.
+- **The iPhone app**, [`apps/phone`](apps/phone): the same lights out of the Dynamic Island, and the finished night on the Lock Screen. It reads the report from a small server on your Mac when you open it. It does not sync overnight.
+
+```sh
+apps/notch/build.sh && NIGHT_RUNS_DIR=$PWD/runs/night2 "apps/notch/build/Mutant Night.app/Contents/MacOS/Notch"   # Mac with Xcode
+NIGHT_RUNS_DIR=runs/night2 node bin/serve.ts     # then run apps/phone/MutantNight.xcodeproj in a simulator
+```
+
 ## Cross-examining the tests
 
 The Hunter treats the original code as correct. So if the code has a bug, a test can lock it in.
@@ -102,7 +119,24 @@ Install:
 npm ci
 ```
 
-### Fake crew, no network
+### Pull the plug yourself
+
+This needs no keys, no accounts and, after `npm ci`, no network. The practice crew hunts made-up bugs, so its report is labelled as practice.
+
+```sh
+git clone https://github.com/aryamanraj2/mutant-night && cd mutant-night && npm ci
+export NIGHT_RUNS_DIR=/tmp/mutant-night-plug
+FAKE_STEP_MS=1000 WATCHDOG_RESTART_MS=5000 node bin/watchdog.ts --seed-fake 20
+```
+
+While it works, do either of these, as often as you like:
+
+- **Kill the crew** from another terminal: `pkill -9 -f 'bin/night-shift.ts --seed-fake 20'`. The watchdog brings it back after 5 seconds.
+- **Close the terminal window.** That stops the watchdog and the crew. Open a new one in the same folder and run the last two lines again.
+
+Each time, the log says where the crew picked up. When all 20 are done, open `/tmp/mutant-night-plug/morning-report.html`: 20 lights, your kills on the timeline, and no test accepted twice. `node bin/verify-log.ts /tmp/mutant-night-plug/events.jsonl` checks the log. Use an empty directory for each try.
+
+### Let Insomnia pull it
 
 ```sh
 NIGHT_RUNS_DIR=/tmp/mutant-night-demo FAKE_STEP_MS=500 CHAOS=1 CHAOS_MIN_MINUTES=0.05 CHAOS_MAX_MINUTES=0.1 \
@@ -141,7 +175,7 @@ The runs directory is `runs/` unless `NIGHT_RUNS_DIR` says otherwise. The full c
 
 - **[Tirion](https://www.tirioncode.com/)** is the main build tool. Tirion wrote the crew and its tests from numbered prompts in [`docs/prompts/`](docs/prompts/): Saboteur, Hunter, Auditor, Coach, workflow, store, log, watchdog, Insomnia and the first morning report. The interactive builds used the SonarQube MCP server; headless builds were checked on the pull request instead. Models: Gemini until Dec 19, then Claude (Tirion's `claude-plan` profile).
 - **Tirion is also the Hunter at run time**: the crew calls Tirion headless to write each test. Its profile and model come from `TIRION_PROVIDER_PROFILE` and `TIRION_BASE_MODEL`. The test runs on Dec 21 and 22 used the `chatgpt` profile; Sonnet 5.6 on the `claude-plan` profile replaced it after doing better on the same mutants (6 of 6 against 2 of 6). The 6-hour run used Sonnet 5.6.
-- **Claude Code** is the orchestrator and reviewer: it plans the tasks, writes the Tirion prompts, verifies each result (diff, typecheck, tests, coverage, CI, SonarCloud gate) and commits verified work. Its rules are in [CLAUDE.md](CLAUDE.md). On the last day it also wrote one part itself: the lights morning report (`src/report/night.ts`, `lights.ts`, `panel.ts`, `panel-client.ts`, `html.ts`, `words.ts`, `live.ts`, `bin/feed.ts`) and the Mac and iPhone apps in `apps/`. Building those needed a real screen and a simulator, which headless Tirion does not have. The look of the lights was planned with Claude.
+- **Claude Code** is the orchestrator and reviewer: it plans the tasks, writes the Tirion prompts, verifies each result (diff, typecheck, tests, coverage, CI, SonarCloud gate) and commits verified work. Its rules are in [CLAUDE.md](CLAUDE.md). On the last day it also wrote one part itself: the lights morning report (`src/report/night.ts`, `lights.ts`, `panel.ts`, `panel-client.ts`, `html.ts`, `words.ts`, `live.ts`, `bin/feed.ts`, `bin/serve.ts`) and the Mac and iPhone apps in `apps/`. Building those needed a real screen and a simulator, which headless Tirion does not have. The look of the lights was planned with Claude.
 - **[Omega](https://github.com/future-agi/omega)** (the code imports `@future-agi/omega-core` 1.4.0; `omega-sdk` and `omega-memory` are installed but not imported) runs the workflow, checkpoints, tool journal, the named agents, the Coach's memory and the Tirion supervisor. The Reporter's summary call can use a model through Omega (`OMEGA_MODEL`), with a numbers-only fallback.
 - **SonarQube Cloud** gates every PR to this repo (quality gate "Sonar way", never changed) and gates every test the crew proposes on the fork (gate 6).
 
@@ -152,11 +186,14 @@ The runs directory is `runs/` unless `NIGHT_RUNS_DIR` says otherwise. The full c
 
 The quality gate is the default Sonar way and was never edited, and coverage on new code stays at or above 80%.
 
+SonarQube scans `src` and `bin`. It does not scan the Swift code in `apps/`. That has its own tests: `swift test` in `apps/Lights` holds the Swift drawing maths to the answers of the TypeScript original on the real night.
+
 `npm run crash-sweep` checks that the crew resumes. It counts every save the practice crew makes (SQLite commits, checkpoints, both logs). Then, for each save, it starts a new crew, SIGKILLs it right there, restarts it and compares the end state with a run without crashes. With 4 practice mutants that is 211 saves, and every restart ended in the same state. It runs in CI on every pull request. It covers the practice crew only, so not Tirion, GitHub or SonarQube.
 
 ## Repo layout
 
 ```
+apps/           the Mac notch app, the iPhone app and the Swift they share
 bin/            command line entry points: crew, watchdog, report, log check
 src/agents/     Saboteur, Hunter, Auditor, Coach, fake agents
 src/chaos/      Insomnia

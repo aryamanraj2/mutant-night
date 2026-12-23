@@ -55,35 +55,51 @@ function sh(cwd: string, args: string[]): string {
   return execFileSync("git", args, { cwd, encoding: "utf8" }).trim();
 }
 
-function makeRepo(root: string): { repoDir: string; commit: string } {
+function makeRepo(root: string, target: Target): { repoDir: string; commit: string } {
   const repoDir = path.join(root, "repo");
   fs.mkdirSync(path.join(repoDir, "src"), { recursive: true });
   fs.mkdirSync(path.join(repoDir, "test"), { recursive: true });
-  fs.writeFileSync(path.join(repoDir, "src", "a.js"), A_JS);
-  fs.writeFileSync(path.join(repoDir, "test", "base.test.js"), BASE_TEST);
+  fs.writeFileSync(path.join(repoDir, "src", "a.js"), target.source);
+  fs.writeFileSync(path.join(repoDir, "test", "base.test.js"), target.baseTest);
   sh(repoDir, ["init", "-q", "-b", "main"]);
   sh(repoDir, ["add", "-A"]);
   sh(repoDir, ["-c", "commit.gpgsign=false", "commit", "-q", "-m", "init"]);
   return { repoDir, commit: sh(repoDir, ["rev-parse", "HEAD"]) };
 }
 
-async function setup(root: string, overrides: Partial<AuditorDeps> = {}): Promise<Env> {
-  const { repoDir, commit } = makeRepo(root);
+interface Target {
+  source: string;
+  baseTest: string;
+  expression: string; // the part of `source` the mutant replaces
+  mutatorName: string;
+  replacement: string;
+}
+
+const A_TARGET: Target = {
+  source: A_JS,
+  baseTest: BASE_TEST,
+  expression: "x > 10",
+  mutatorName: "EqualityOperator",
+  replacement: "x >= 10",
+};
+
+async function setup(root: string, overrides: Partial<AuditorDeps> = {}, target: Target = A_TARGET): Promise<Env> {
+  const { repoDir, commit } = makeRepo(root, target);
   const worktreesDir = path.join(root, "worktrees");
   const logDir = path.join(root, "log");
   const store = openStore(path.join(root, "state.db"));
   const log = openRunLog(logDir);
-  const column = A_JS.indexOf("x > 10") + 1;
+  const column = target.source.indexOf(target.expression) + 1;
   const enqueued = store.enqueue({
     repo: "example/target",
     commit,
     file: "src/a.js",
     line: 1,
     column,
-    mutatorName: "EqualityOperator",
-    replacement: "x >= 10",
+    mutatorName: target.mutatorName,
+    replacement: target.replacement,
     endLine: 1,
-    endColumn: column + "x > 10".length,
+    endColumn: column + target.expression.length,
   });
   for (const status of ["tested", "survived", "hunting", "auditing"] as const) {
     store.transition(enqueued.key, status);
@@ -93,11 +109,11 @@ async function setup(root: string, overrides: Partial<AuditorDeps> = {}): Promis
   return { root, repoDir, worktreesDir, commit, mutant: enqueued, wt, deps, logDir };
 }
 
-async function withEnv(fn: (env: Env) => Promise<void>, overrides: Partial<AuditorDeps> = {}): Promise<void> {
+async function withEnv(fn: (env: Env) => Promise<void>, overrides: Partial<AuditorDeps> = {}, target?: Target): Promise<void> {
   const root = fs.realpathSync(fs.mkdtempSync(path.join(os.tmpdir(), "mn-aud-")));
   let env: Env | undefined;
   try {
-    env = await setup(root, overrides);
+    env = await setup(root, overrides, target);
     await fn(env);
   } finally {
     env?.deps.log.close();
@@ -241,19 +257,40 @@ test("applyMutant matches a real Stryker location (picomatch lib/scan.js:23)", (
   const line = "  return code === CHAR_FORWARD_SLASH || code === CHAR_BACKWARD_SLASH;";
   const source = `const a = 1;\n${"\n".repeat(21)}${line}\n}\n`;
   assert.equal(source.split("\n")[22], line);
-  const out = applyMutant(source, { line: 23, column: 10, endLine: 23, endColumn: 69, replacement: "true" });
+  const m = { line: 23, column: 10, endLine: 23, endColumn: 69, mutatorName: "ConditionalExpression", replacement: "true" };
+  const out = applyMutant(source, m);
   assert.equal(out.split("\n")[22], "  return true;");
   assert.equal(out.split("\n").length, source.split("\n").length);
 });
 
 test("applyMutant handles multi-line ranges", () => {
   const source = "if (a &&\n  b) {}\n";
-  const out = applyMutant(source, { line: 1, column: 5, endLine: 2, endColumn: 4, replacement: "x" });
-  assert.equal(out, "if (x) {}\n");
+  const m = { line: 1, column: 5, endLine: 2, endColumn: 4, mutatorName: "ConditionalExpression", replacement: "x" };
+  assert.equal(applyMutant(source, m), "if (x) {}\n");
+});
+
+/** The mutant that replaces `expression`, on the one line of `source`, with `replacement`. */
+function oneLineMutant(source: string, expression: string, mutatorName: string, replacement: string) {
+  const column = source.indexOf(expression) + 1;
+  return { line: 1, column, endLine: 1, endColumn: column + expression.length, mutatorName, replacement };
+}
+
+test("applyMutant brackets a LogicalOperator replacement, so it stays one unit", () => {
+  const source = "if (prev && (a || b) && c) {}";
+  const m = oneLineMutant(source, "prev && (a || b)", "LogicalOperator", "prev || a || b");
+  assert.equal(applyMutant(source, m), "if ((prev || a || b) && c) {}");
+});
+
+test("applyMutant inserts an empty block and a case label as they are", () => {
+  const block = "function f() { return 1; }";
+  assert.equal(applyMutant(block, oneLineMutant(block, "{ return 1; }", "BlockStatement", "{}")), "function f() {}");
+  const label = "switch (x) { case 1: return 2; }";
+  const emptied = oneLineMutant(label, "case 1: return 2;", "ConditionalExpression", "case 1:");
+  assert.equal(applyMutant(label, emptied), "switch (x) { case 1: }");
 });
 
 test("applyMutant throws on a missing end or an out-of-range position", () => {
-  const base = { line: 1, column: 1, endLine: 1, endColumn: 2, replacement: "z" };
+  const base = { line: 1, column: 1, endLine: 1, endColumn: 2, mutatorName: "StringLiteral", replacement: "z" };
   assert.throws(() => applyMutant("abc\n", { ...base, endLine: null }), /no end position/);
   assert.throws(() => applyMutant("abc\n", { ...base, endColumn: null }), /no end position/);
   assert.throws(() => applyMutant("abc\n", { ...base, line: 9, endLine: 9 }), /outside the source/);
@@ -295,6 +332,41 @@ test("runGates: a test that does not kill the mutant is rejected at gate 4 and t
     assert.equal(sh(env.wt.dir, ["rev-parse", "HEAD"]), env.commit);
     assert.ok(logTypes(env).includes("audit.rejected"));
   });
+});
+
+// `p || a && c` is true for (true, false, false); `(p || a) && c`, like the original, is false.
+const LOGICAL_TARGET: Target = {
+  source: "module.exports = (p, a, c) => p && a && c;\n",
+  baseTest: `const test = require("node:test");
+const assert = require("node:assert");
+const f = require("../src/a.js");
+test("all true", () => {
+  assert.strictEqual(f(true, true, true), true);
+});
+`,
+  expression: "p && a",
+  mutatorName: "LogicalOperator",
+  replacement: "p || a",
+};
+const UNBRACKETED_ONLY_TEST = `const test = require("node:test");
+const assert = require("node:assert");
+const f = require("../src/a.js");
+test("only p", () => {
+  assert.strictEqual(f(true, false, false), false);
+});
+`;
+
+test("runGates: gate 4 applies a LogicalOperator mutant in brackets, not as pasted text", async () => {
+  await withEnv(
+    async (env) => {
+      writeTest(env, "only-p.test.js", UNBRACKETED_ONLY_TEST);
+      const outcome = await runGates(env.deps, env.mutant.key);
+      assert.deepEqual(outcome, { verdict: "rejected", reason: "gate 4: the new test does not kill the mutant" });
+      assert.equal(readSource(env), LOGICAL_TARGET.source);
+    },
+    {},
+    LOGICAL_TARGET,
+  );
 });
 
 test("runGates: a test that fails on the original code is rejected at gate 3 with output", async () => {

@@ -1,49 +1,44 @@
-# Orchestrator handoff (Wed Dec 23, 14:25 IST)
+# Orchestrator handoff (Wed Dec 23, 15:50 IST)
 
-You are the orchestrator for Mutant Night (Night Shift hackathon). Read CLAUDE.md, then this file, docs/STATUS.md and docs/DEMO.md. Tirion writes all product code; you write only in `docs/`. **Submission deadline: today, Wed Dec 23, 11:59 PM IST. Stop building at 16:00** (Aryaman's rule; only they can move it).
+You are the orchestrator for Mutant Night (Night Shift hackathon). Read CLAUDE.md, then this file, docs/STATUS.md and docs/DEMO.md. **Submission deadline: today, Wed Dec 23, 11:59 PM IST. No new building after 20:30** (Aryaman's decision at 15:05; it replaces the 16:00 stop).
+
+**Today only, Aryaman made Claude Code the builder of the morning report and its two apps**, because they need a real screen and a simulator. Tirion wrote everything else, and the README says who wrote what. For any other product code the old rule holds: Tirion writes it.
 
 Where CLAUDE.md is older, this file is right: sections 4 and 9 describe Dec 19, and the orchestrator now runs Tirion headless itself and merges PRs itself.
 
 ## Where things stand
-- Everything Aryaman approved is merged: crash at every save (PR 32, 211 of 211 crashes recovered, runs in CI), readable log line (PR 34), README results and `runs/night2/` (PR 33), Job A (PR 35). Main has 398 passing tests. No open PRs, nothing is running.
+- Merged: everything up to PR 35, and PR 36, the morning report in lights: `night.json` at the end of every shift, the page, and `bin/feed.ts` for the live state.
+- In the next PR (branch `feat/apps`, worktree `~/mn-notch`): `apps/Lights` (shared Swift), `apps/notch` (Mac), `apps/phone` (iPhone, Lock Screen, Dynamic Island), `bin/serve.ts`.
 - The 6-hour run (night2) is done, checked and published. We can qualify on it.
-- Not done: the morning report design, the demo video, the feedback form, the posts, the submission.
+- Not done: the demo video, the feedback form, the posts, the submission. Aryaman records, posts and submits.
 - Not proven: the fixes since night2 (PRs 29, 30, 31, 34) have not been in a real run together.
 
 ## What Aryaman decided
 - The orchestrator merges a PR once its own checks, CI and the SonarQube gate are green on that exact commit.
-- **Changed at 14:15: the friend's report is not coming, we build the morning report ourselves.** This replaces "leave `~/mn-report` and `~/mn-voice` alone". Aryaman asked for this handover first. The voice note was not mentioned: ask before building it.
+- **15:05: the report is the lights.** 505 bugs, 505 lights, in file order. White is caught, amber needs you, dark is still open. When the crew dies the lit ones become outlines and come back as they were. The page, the notch and the phone read the same `night.json`. If time runs short, drop the phone, then the notch, never the page.
+- Do not feature fork PR 86 or the line 33 mutant in highlights, screenshots or video.
+- The design study `~/mn-design/lights.html` was not on this Mac. The report was built from the written plan.
 - If a message is a question or an idea, answer it. Start new kinds of work only after a clear yes. Do not be a yes man.
 - Tirion runs on `claude-plan` / `claude-sonnet-5-6` with high effort for builds. The crew's own Hunter and Coach calls pass no effort level; Aryaman knows, unchanged. No Gemini. Leave Bedrock alone.
 - Ask before any real run and before the kill page.
 - Replies: short, plain English. Verdict, next step, what they must do by hand. Use they/them for people unless told otherwise.
 
 ## Do next, in order
-1. **Morning report** (below). Aim to merge by 15:45.
-2. **`docs/DEMO.md`**: rewrite for night2. It still shows night1, 20 prompts and PRs 1 to 18. Close the terminal instead of `kill -9`; say "no test accepted twice", not "nothing runs twice". Add second chances and the Coach, the crash sweep, Job A, and SonarQube stopping PR 35 with 5 security findings until the cause was fixed. Good clip: mutant 2ac6e4c4, sent back at 02:27, Coach's advice, accepted at 02:29 (fork PR 119). Aryaman records, 3 minutes at most.
-3. **Drafts**: the feedback form (required), the X post and the LinkedIn post. Aryaman sends them and submits.
-4. **Optional, ask first: a real run of about 1 hour** with all fixes, also for filming the pull-the-plug clip. Do not use `lib/parse.js` or `lib/picomatch.js` with a fresh runs dir: it would start with mutants whose tests are already on the fork's master, and those PRs conflict. `lib/scan.js` has never been used; it needs a Stryker scan first (no cached report, duration not measured). Follow RUN-CHECKLIST section A and copy the settings from `~/nightshift-runs/start-night2.sh`. It uses the Claude plan and merges tests into the fork. For the clip alone, the practice crew (`--seed-fake`) needs neither.
+1. Merge `feat/apps` when its checks are green.
+2. Aryaman looks at the page, the notch recording and the stills. Fix movement before detail.
+3. Record the video from `docs/DEMO.md`. Drafts for the form and both posts are in `docs/SUBMISSION.md`.
+4. **Ask first: a real run of about 1 hour** on `lib/scan.js`, also for the pull-the-plug clip. Do not use `lib/parse.js` or `lib/picomatch.js` with a fresh runs dir: their tests are already on the fork's master. `lib/scan.js` needs a Stryker scan first. Do not change `~/mutant-night` while it runs, docs included.
 5. **After submitting**: `gh workflow enable test.yml --repo aryamanraj2/picomatch`.
-6. Skip unless asked: the kill page (dropped after 15:00) and the Auditor self-scan.
 
 By hand, Aryaman: star Omega; check that everyone is registered on the hackathon page; optional Discord webhook. Future AGI keys: the account is on a waitlist, so there are no traces.
 
-## Morning report: what exists and what is missing
-- Spec: `docs/prompts/23-report-page.md`. A Tirion build of it was stopped on Dec 22 and lies uncommitted in `~/mn-report` (branch `feat/report-page`, based on `cc24876`): new `awards.ts`, `chart.ts`, `escape.ts`, `time.ts`, and changes to `data.ts`, `html.ts` and the report tests. In a copy, 93 of its 95 report tests pass. Failing: "each award appears when the log has its data" and "the masthead gives the local date and shift".
-- Tried in a copy on the real night2 data: it renders, and the look is good (big "Good morning.", one orange headline, a timeline with the 23 kills, dark and light).
-- Moving it to today's main gives 4 small conflicts, in `data.ts`, `html.ts` (2) and `test/report-html.test.ts`. Main has since gained `hhmm()` (the draft's `localTime` replaces it), `sentBack` and other test wording. Keep main's `sentBack`.
-- Way to do it: new worktree from main; bring the draft over with `git -C ~/mn-report diff --binary > <patch>`, `git apply --3way <patch>`, and copy the 5 untracked files. Then a new prompt 41 for Tirion: resolve the conflicts, fix the two tests, and close the gaps below. Tirion resolves the conflicts, not you.
-- Gaps seen on night2 (put these in prompt 41):
-  1. "The Auditor refused nothing" is not the whole truth: one test was sent back, the Coach advised, and the next try was accepted. Tell that story with times and the PR link; it is the best one of the night.
-  2. The chart draws 168 circles as one orange bar. Use counts per 15 minutes. The kill lines run through the lane labels.
-  3. "The bug nobody would have caught" shows an emptied block at line 33 without its original code, so there is no before and after. Prefer a mutant whose original is known and short.
-  4. "Restarts: 0" next to "Resumes: 23" reads like an error. Show kills and resumes only, unless the watchdog restarted a crew for another reason.
-  5. Each stuck mutant repeats the same advice; say it once above the list. The 2 mutants lost to permission stops were not judged equivalent and need their own wording: Tirion was stopped, nobody has looked yet.
-  6. Leave the cross-examination out of the page: it is not in the log. The README has it.
-- Every number must come from the store or the log. Nothing may say "impossible to catch" or that SonarQube rejected tests.
-- Check it on a copy: put `state.db` and `events.jsonl` from `~/nightshift-runs/night2` in a new folder and run `NIGHT_RUNS_DIR=<copy> TARGET_DIR=<picomatch checkout> node bin/report.ts` with no Discord webhook and no `--log`. To see it, `qlmanage -t -s 1600 -o <out folder> <file>` works; Brave did not take headless screenshots. Look at a phone width too.
-- `runs/night2/morning-report.html` is the page the crew wrote at 06:00. Add the new one next to it under another name and say that it was made later from the same log.
-- Voice note: `~/mn-voice` has `src/report/voice.ts` and tests (19 of 20 pass; "one of everything is singular" fails). Spec: prompt 24. It is not connected to the report.
+## Morning report: how it fits together
+- `src/report/night.ts` builds the night from the store and the log. `bin/report.ts` writes `night.json` and `morning-report.html`. Optional files in the runs dir: `cross-examination.txt`, `best-catch.json`.
+- `src/report/lights.ts` is the picture as a pure function of time. `apps/Lights/Sources/Lights/Reel.swift` is the same maths in Swift. `test/apps-golden.test.ts` holds both to the same answers: after a change run it with `UPDATE_GOLDEN=1`, then `swift test` in `apps/Lights`.
+- `src/report/live.ts` decides what the notch shows during a shift. It looks at the crew's lock, so a kill by hand shows too.
+- To see it: copy `state.db`, `events.jsonl`, `cross-examination.txt` and `best-catch.json` of night2 to a new folder, then `NIGHT_RUNS_DIR=<copy> TARGET_DIR=$HOME/nightshift-targets/picomatch node bin/report.ts`.
+- `runs/night2/morning-report.html` is the page the crew wrote at 06:00. `morning-report-lights.html` next to it was made later and says so.
+- `~/mn-report` (the older Tirion draft) and `~/mn-voice` (voice note) are not used. Leave them.
 
 ## night2 result (checked Dec 23, 06:00 to 06:30)
 

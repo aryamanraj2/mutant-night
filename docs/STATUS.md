@@ -2,7 +2,7 @@
 
 Owned by the orchestrator (Claude Code). Updated after every verified Tirion report.
 
-Last update: Tue Dec 22, 2026, evening
+Last update: Wed Dec 23, 2026, afternoon
 
 ## Saturday Dec 19: skeleton
 
@@ -63,6 +63,12 @@ Wave 5 (15 and 18 in parallel, no shared files; 17 after 15 merges):
 
 ## Wednesday Dec 23
 
+Builds run on Sonnet 5.6 with `--reasoning-effort high` from here on (Aryaman's call).
+
+- [x] 36 Crash at every save (`npm run crash-sweep`, its own CI step): 211 saves in the practice crew with 4 mutants, SIGKILL after each, 211 of 211 restarts end in the same state. With `repairLog` switched off in a copy it fails at exactly the 6 saves that need it. Practice crew only. PR #32 merged: CI green, gate OK, 0 issues, 0 hotspots. The step adds about 6 minutes to CI
+- [ ] 37 Readable log line lost by a kill between the two log writes (found by 36 in 36 of 211 crashes; `events.jsonl` was never affected): PR #34
+- [ ] 38 README results, `runs/night2/` published (Aryaman's yes; the last event holds one path with the Mac username): PR #33
+- [ ] 39 Job A, cross-examine the accepted tests with bash 5
 - [ ] Demo video (3 min or less)
 - [ ] README polish
 - [ ] Submit by evening (deadline 11:59 PM IST)

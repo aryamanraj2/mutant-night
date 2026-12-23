@@ -1,4 +1,5 @@
 import type { Light, Night } from "../../src/report/night.ts";
+import { lastLine, lightText } from "../../src/report/words.ts";
 
 export const T0 = Date.UTC(2026, 11, 22, 18, 30, 0);
 
@@ -8,10 +9,11 @@ export function at(minutes: number): string {
 }
 
 export function light(over: Partial<Light> = {}): Light {
-  return {
+  const plain = {
     key: "a".repeat(64), line: 7, column: 1, source: "a && b", change: "a || b", mutator: "LogicalOperator",
-    outcome: "open", status: "survived", at: null, pr: null, reason: null, why: null, ...over,
+    outcome: "open" as const, status: "survived" as const, at: null, pr: null, reason: null, why: null, ...over,
   };
+  return { ...plain, text: lightText(plain, "Asia/Kolkata") };
 }
 
 export function caught(line: number, minutes: number, pr: number | null = line): Light {
@@ -28,8 +30,10 @@ export function night(over: Partial<Night> = {}): Night {
     light({ line: 7, status: "auditing", pr: "https://github.com/me/target/pull/77" }),
     ...Array.from({ length: 7 }, (_, i) => light({ line: 8 + i })),
   ];
+  const demo = over.demo ?? false;
+  const caughtCount = over.counts?.caught ?? 4;
   return {
-    version: 1, demo: false, generatedAt: at(361), timeZone: "Asia/Kolkata",
+    version: 1, demo, lastLine: lastLine(caughtCount, demo), generatedAt: at(361), timeZone: "Asia/Kolkata",
     target: { repo: "me/target", file: "lib/a.js", commit: "abc1234567890" },
     start: at(0), end: at(360), lights,
     crashes: [

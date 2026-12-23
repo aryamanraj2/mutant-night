@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
-  clockAt, clockText, columnsFor, crashesBy, describe, downAt, FIRST_PAUSE_S, heatAt, INTRO_S, lastLine, makeReel,
+  clockAt, clockText, columnsFor, crashesBy, downAt, FIRST_PAUSE_S, heatAt, INTRO_S, makeReel,
   MAX_PAUSES_S, PAUSE_S, playAt, pourAt, spotOf, spring, TRAVEL_S,
 } from "../src/report/lights.ts";
+import { lastLine } from "../src/report/words.ts";
 import { at, caught, light, night } from "./fixtures/night.ts";
 
 const close = (a: number, b: number, by = 1e-6): void => assert.ok(Math.abs(a - b) <= by, `${a} is not close to ${b}`);
@@ -106,9 +107,9 @@ test("the field is filled column by column, 11 to a column", () => {
 });
 
 test("every light says what became of it, in the night's own time zone", () => {
-  const say = (over: Parameters<typeof light>[0]): string => describe(light(over), "Asia/Kolkata").text;
-  assert.equal(describe(caught(1401, 1, 37), "Asia/Kolkata").text, "Line 1401. Caught at 00:01, pull request 37.");
-  assert.equal(describe(caught(9, 1, null), "Asia/Kolkata").text, "Line 9. Caught at 00:01.");
+  const say = (over: Parameters<typeof light>[0]): string => light(over).text;
+  assert.equal(caught(1401, 1, 37).text, "Line 1401. Caught at 00:01, pull request 37.");
+  assert.equal(caught(9, 1, null).text, "Line 9. Caught at 00:01.");
   assert.equal(say({ outcome: "caught", status: "accepted" }), "Line 7. Caught.");
   assert.match(say({ outcome: "needs-you", status: "stuck", why: "judged" }), /The Hunter says no test can catch this one\. Please check\./);
   assert.match(say({ outcome: "needs-you", status: "stuck", why: "stopped" }), /Nobody has looked/);
@@ -116,14 +117,12 @@ test("every light says what became of it, in the night's own time zone", () => {
   assert.match(say({ status: "hunting" }), /still on it/);
   assert.match(say({ status: "rejected" }), /refused/);
   assert.match(say({}), /never got to it/);
-  assert.equal(describe(light({ change: "" }), "UTC").to, "(nothing)");
   assert.equal(clockText(Date.parse(at(0)), "UTC"), "18:30");
 });
 
 test("the last line is about bugs that were caught, and says when they were practice", () => {
-  const line = (n: number, demo = false): string => lastLine(night({ demo, counts: { ...night().counts, caught: n } }));
-  assert.equal(line(168), "168 bugs can't come back.");
-  assert.equal(line(1), "1 bug can't come back.");
-  assert.equal(line(0), "No bug was caught this time.");
-  assert.equal(line(20, true), "20 practice bugs can't come back.");
+  assert.equal(lastLine(168, false), "168 bugs can't come back.");
+  assert.equal(lastLine(1, false), "1 bug can't come back.");
+  assert.equal(lastLine(0, false), "No bug was caught this time.");
+  assert.equal(lastLine(20, true), "20 practice bugs can't come back.");
 });

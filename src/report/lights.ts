@@ -167,52 +167,7 @@ export function pourAt(since: number, distance: number, farthest: number): numbe
   return spring(since - 0.12 - (distance / Math.max(1, farthest)) * POUR_SPREAD_S, 0.5, 0.86);
 }
 
-export interface Description {
-  /** Where it is and what became of it. */
-  text: string;
-  from: string | null;
-  to: string;
-}
-
 /** 24-hour HH:MM in the night's own zone, so the page reads the same wherever it is opened. */
 export function clockText(ms: number, timeZone: string): string {
   return new Intl.DateTimeFormat("en-GB", { timeZone, hour: "2-digit", minute: "2-digit", hourCycle: "h23" }).format(ms);
-}
-
-function openText(status: string): string {
-  if (status === "auditing") {
-    return "A test was written, but its check had not finished when the night ended.";
-  }
-  if (status === "hunting") {
-    return "The Hunter was still on it when the night ended.";
-  }
-  return status === "rejected" ? "Still open. The Auditor refused its test." : "Still open. The crew never got to it.";
-}
-
-function fateOf(light: Night["lights"][number], timeZone: string): string {
-  if (light.outcome === "caught") {
-    const pr = light.pr === null ? "" : `, pull request ${light.pr.split("/").at(-1)}`;
-    return light.at === null ? `Caught${pr}.` : `Caught at ${clockText(Date.parse(light.at), timeZone)}${pr}.`;
-  }
-  if (light.outcome === "open") {
-    return openText(light.status);
-  }
-  return light.why === "judged"
-    ? "The Hunter says no test can catch this one. Please check."
-    : "The hunt was stopped. Nobody has looked at this one yet.";
-}
-
-export function describe(light: Night["lights"][number], timeZone: string): Description {
-  return {
-    text: `Line ${light.line}. ${fateOf(light, timeZone)}`,
-    from: light.source,
-    to: light.change === "" ? "(nothing)" : light.change,
-  };
-}
-
-/** The sentence the night ends on. */
-export function lastLine(night: Night): string {
-  const n = night.counts.caught;
-  const bugs = `${n.toLocaleString("en-GB")} ${night.demo ? "practice " : ""}${n === 1 ? "bug" : "bugs"}`;
-  return n === 0 ? "No bug was caught this time." : `${bugs} can't come back.`;
 }

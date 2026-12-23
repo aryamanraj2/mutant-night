@@ -5,6 +5,7 @@ import { MUTANT_STATUSES } from "../store/db.ts";
 import { checkLog, computeScore, END_TYPES, readEvents, stringField } from "./data.ts";
 import type { EventLine, ReportData } from "./data.ts";
 import { machineZone } from "./time.ts";
+import { lastLine, lightText } from "./words.ts";
 
 /** What a light shows: caught is white, needs-you is amber, open stays dark. */
 export type Outcome = "caught" | "needs-you" | "open";
@@ -26,6 +27,8 @@ export interface Light {
   reason: string | null;
   /** Why it needs a person: the Hunter argued that no test can catch it, or Tirion was stopped. */
   why: "judged" | "stopped" | null;
+  /** Where it is and what became of it, in one or two sentences. */
+  text: string;
 }
 
 export interface Crash {
@@ -79,6 +82,8 @@ export interface Night {
   target: { repo: string; file: string; commit: string } | null;
   start: string | null;
   end: string | null;
+  /** The sentence the night ends on. */
+  lastLine: string;
   lights: Light[];
   crashes: Crash[];
   counts: {
@@ -145,8 +150,8 @@ function firstByKey(events: EventLine[], type: string): Map<string, EventLine> {
   return found;
 }
 
-function toLight(m: Mutant, at: string | null, original: string | undefined): Light {
-  return {
+function toLight(m: Mutant, at: string | null, original: string | undefined, timeZone: string): Light {
+  const light = {
     key: m.key,
     line: m.line,
     column: m.column,
@@ -160,9 +165,10 @@ function toLight(m: Mutant, at: string | null, original: string | undefined): Li
     reason: m.reason?.replace(/^equivalent:\s*/, "") ?? null,
     why: whyStuck(m),
   };
+  return { ...light, text: lightText(light, timeZone) };
 }
 
-function toLights(rows: Mutant[], events: EventLine[], opts: NightOptions): Light[] {
+function toLights(rows: Mutant[], events: EventLine[], timeZone: string, opts: NightOptions): Light[] {
   const accepted = firstByKey(events, "audit.accepted");
   const stuck = firstByKey(events, "hunt.stuck");
   return rows
@@ -170,7 +176,7 @@ function toLights(rows: Mutant[], events: EventLine[], opts: NightOptions): Ligh
     .map((m) => {
       const outcome = outcomeOf(m.status);
       const event = outcome === "caught" ? accepted.get(m.key) : stuck.get(m.key);
-      return toLight(m, outcome === "open" ? null : (event?.ts ?? m.updatedAt), opts.original?.(m.key));
+      return toLight(m, outcome === "open" ? null : (event?.ts ?? m.updatedAt), opts.original?.(m.key), timeZone);
     });
 }
 
@@ -303,20 +309,24 @@ export function buildNight(store: Store, runsDir: string, opts: NightOptions = {
   const eventsFile = path.join(runsDir, "events.jsonl");
   const events = readEvents(eventsFile);
   const rows = store.all();
-  const lights = toLights(rows, events, opts);
+  const timeZone = opts.timeZone ?? machineZone();
+  const lights = toLights(rows, events, timeZone, opts);
+  const counts = countLights(rows, lights);
   const end = events.findLast((e) => END_TYPES.includes(e.type)) ?? events.at(-1);
   const first = rows.at(0);
+  const demo = first?.repo === DEMO_REPO;
   return {
     version: 1,
-    demo: first?.repo === DEMO_REPO,
+    demo,
     generatedAt: (opts.now?.() ?? new Date()).toISOString(),
-    timeZone: opts.timeZone ?? machineZone(),
+    timeZone,
     target: first === undefined ? null : { repo: first.repo, file: first.file, commit: first.commit },
     start: events.at(0)?.ts ?? null,
     end: end?.ts ?? null,
+    lastLine: lastLine(counts.caught, demo),
     lights,
     crashes: toCrashes(events),
-    counts: countLights(rows, lights),
+    counts,
     score: computeScore(statusCounts(rows)),
     sentBack: toSentBack(rows, events),
     acceptedTwice: acceptedTwice(events),

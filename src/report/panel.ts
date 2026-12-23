@@ -1,7 +1,7 @@
 import { readFileSync } from "node:fs";
 import { stripTypeScriptTypes } from "node:module";
 import { escapeHtml } from "./escape.ts";
-import { clockText, columnsFor, crashesBy, describe, lastLine, makeReel, playAt, ROWS, spotOf } from "./lights.ts";
+import { clockText, columnsFor, crashesBy, makeReel, playAt, ROWS, spotOf } from "./lights.ts";
 import type { Light, Night } from "./night.ts";
 
 const HOUR_MS = 3_600_000;
@@ -58,10 +58,10 @@ export const PANEL_CSS = `
 @media print{.track,#replay{display:none}}
 `;
 
-function dot(light: Light, index: number, timeZone: string): string {
+function dot(light: Light, index: number): string {
   const { x, y } = spotOf(index);
-  const { text, from, to } = describe(light, timeZone);
-  const title = escapeHtml(from === null ? `${text} ${to}` : `${text} ${from} became ${to}`);
+  const to = light.change === "" ? "nothing" : light.change;
+  const title = escapeHtml(light.source === null ? light.text : `${light.text} ${light.source} became ${to}`);
   const body = `<circle cx="${x}" cy="${y}" r=".31"/><title>${title}</title>`;
   if (light.pr?.startsWith(GITHUB) !== true) {
     return `<g class="dot ${light.outcome}" role="img">${body}</g>`;
@@ -142,9 +142,9 @@ export function renderPanel(night: Night): string {
     `<p id="crashes">${killed === 0 ? "" : `Killed ${killed}×, back ${back}×`}</p>`,
     "</div>",
     `<svg class="field" id="field" viewBox="0 0 ${columns} ${ROWS}" role="group" aria-label="${label}">`,
-    ...night.lights.map((l, i) => dot(l, i, night.timeZone)),
+    ...night.lights.map((l, i) => dot(l, i)),
     "</svg>",
-    `<div class="headline" id="headline"><h1>${escapeHtml(lastLine(night))}</h1><p id="caption" aria-hidden="true"></p></div>`,
+    `<div class="headline" id="headline"><h1>${escapeHtml(night.lastLine)}</h1><p id="caption" aria-hidden="true"></p></div>`,
     timeline(night),
     `<div class="tools" id="tools"><button type="button" id="replay">Replay</button>`,
     filters(night),

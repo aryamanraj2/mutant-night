@@ -1,6 +1,6 @@
 import type { Night } from "./night.ts";
 import {
-  clockAt, clockText, columnsFor, crashesBy, describe, downAt, heatAt, INTRO_S, makeReel, pourAt, ROWS, spotOf, spring,
+  clockAt, clockText, columnsFor, crashesBy, downAt, heatAt, INTRO_S, makeReel, pourAt, ROWS, spotOf, spring,
 } from "./lights.ts";
 
 // Browser code: the page inlines this file after lights.ts. It only turns the picture into attributes.
@@ -203,8 +203,7 @@ export function startPanel(doc: Document, win: Window): void {
       return;
     }
     picked = i;
-    const { text, from, to } = describe(lights[i], night.timeZone);
-    const pr = lights[i].pr;
+    const { text, source, change: to, pr } = lights[i];
     const words = doc.createElement("p");
     words.textContent = `${text} `;
     if (pr?.startsWith("https://github.com/") === true) {
@@ -217,7 +216,7 @@ export function startPanel(doc: Document, win: Window): void {
     }
     const change = doc.createElement("p");
     change.className = "change";
-    change.append(...(from === null ? [] : [code(from, "del"), " "]), code(to, "ins"));
+    change.append(...(source === null ? [] : [code(source, "del"), " "]), code(to === "" ? "(nothing)" : to, "ins"));
     el("readout").replaceChildren(words, change);
     paint();
   }

@@ -231,6 +231,11 @@ test("buildHuntPrompt carries file, positions, replacement, numbered source, rul
   assert.ok(prompt.includes("Then restore `src/a.js` to the original code"));
   assert.match(prompt, /Do not use git to restore the file/);
   assert.match(prompt, /at least two different inputs against the applied mutant/);
+  assert.match(prompt, /Scratch files go in the temporary directory, never in the repository, and stay there: do not delete anything/);
+  assert.ok(prompt.includes("Never run `rm`, `rmdir`, `unlink` or `mv`."));
+  assert.ok(prompt.includes("No command substitution (`$(...)` or backticks), no `eval`, no network."));
+  assert.match(prompt, /must not read source files or start processes/);
+  assert.ok(prompt.includes("`readFileSync`, `readFile`, `createReadStream`, `child_process` are refused by the Auditor"));
 });
 
 test("buildHuntPrompt clamps the excerpt and falls back to the start when the end is unknown", () => {

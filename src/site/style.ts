@@ -101,7 +101,7 @@ body:not(.live) :is(#kill,#copy,#films,.js){display:none}
 .judges li{display:grid;grid-template-columns:minmax(0,17rem) minmax(0,1fr);gap:8px 40px;padding:28px 0;border-top:1px solid var(--line)}
 .judges li:last-child{border-bottom:1px solid var(--line)}
 .judges nav{display:flex;flex-wrap:wrap;gap:8px 24px;margin-top:12px;font-weight:600;font-size:1rem}
-footer{padding-top:80px;color:var(--quiet);font-size:.9rem}
+footer.wide{padding-top:72px;color:var(--quiet);font-size:.9rem}
 footer p{max-width:46em!important}
 
 @media (max-width:900px){.menu .more{display:none}.left{grid-template-columns:minmax(0,1fr);gap:26px}.mac{width:100%}.phone{position:static;width:min(270px,64%);margin:44px auto 0;padding:7px;border-radius:42px}.phone video{border-radius:35px}.crew dl div,.judges li{grid-template-columns:minmax(0,1fr);gap:6px}}

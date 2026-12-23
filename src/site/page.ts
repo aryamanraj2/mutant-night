@@ -9,7 +9,7 @@ import { SITE_CSS } from "./style.ts";
 const SITE_URL = "https://aryamanraj2.github.io/mutant-night/";
 const REPO_URL = "https://github.com/aryamanraj2/mutant-night";
 const SONAR_URL = "https://sonarcloud.io/project/overview?id=aryamanraj2_mutant-night";
-const MERGED_URL = "https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged";
+const MERGED_URL = "https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged+merged%3A2026-12-22T18%3A30%3A00Z..2026-12-23T00%3A31%3A00Z";
 const REPORT = "runs/night2/morning-report-lights.html";
 const DESCRIPTION =
   "Mutant Night is a crew of AI agents that works while you sleep. It plants small bugs in your code, finds the ones your tests miss, and has Tirion write a test that catches each one.";
@@ -239,7 +239,7 @@ export function renderSite(night: Night, recount: Recount): string {
     morning(night),
     counted(night, recount),
     judges(night),
-    '<footer class="wide"><p>Built for the Night Shift hackathon by WeMakeDevs, Sonar and Future AGI. Tirion built the crew, wrote every test and made the first version of this page. Claude Code designed this one, the report and the two apps.</p></footer>',
+    '<footer class="wide"><p>Built for the Night Shift hackathon by WeMakeDevs, Sonar and Future AGI. Tirion built the crew, writes its tests and made the first version of this page. Claude Code designed this one, the report and the two apps.</p></footer>',
     "</div>",
     "</main>",
     `<script type="application/json" id="night-data">${inlineJson(night)}</script>`,

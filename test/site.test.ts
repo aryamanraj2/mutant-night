@@ -107,7 +107,7 @@ test("the five roles and the judges' links are all there", () => {
   for (const role of ["Saboteur", "Hunter", "Auditor", "Coach", "Insomnia"]) {
     assert.ok(html.includes(`<dt>${role}</dt>`), role);
   }
-  for (const end of ["blob/main/runs/night2/night-shift.log", "pulls?q=is%3Apr+is%3Amerged", "#sonarqube-stopped-us-three-times", "#cross-examining-the-tests", "#how-it-works", "#run-it", "morning-report-lights.html"]) {
+  for (const end of ["blob/main/runs/night2/night-shift.log", "2026-12-22T18%3A30%3A00Z..2026-12-23T00%3A31%3A00Z", "#sonarqube-stopped-us-three-times", "#cross-examining-the-tests", "#how-it-works", "#run-it", "morning-report-lights.html"]) {
     assert.ok(html.includes(`${end}"`), end);
   }
 });

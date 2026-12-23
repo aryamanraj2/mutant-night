@@ -1,0 +1,46 @@
+{
+  "pullRequest": 218,
+  "commit": "d45c0eb57df65e44b066f4e5d727b98c51467f9a",
+  "gate": "ERROR",
+  "conditions": [
+    {
+      "metricKey": "new_reliability_rating",
+      "status": "ERROR",
+      "actualValue": "3",
+      "errorThreshold": "1"
+    },
+    {
+      "metricKey": "new_security_rating",
+      "status": "OK",
+      "actualValue": "1",
+      "errorThreshold": "1"
+    },
+    {
+      "metricKey": "new_maintainability_rating",
+      "status": "OK",
+      "actualValue": "1",
+      "errorThreshold": "1"
+    },
+    {
+      "metricKey": "new_duplicated_lines_density",
+      "status": "OK",
+      "actualValue": "0.0",
+      "errorThreshold": "3"
+    },
+    {
+      "metricKey": "new_security_hotspots_reviewed",
+      "status": "OK",
+      "actualValue": "100.0",
+      "errorThreshold": "100"
+    }
+  ],
+  "issue": {
+    "rule": "javascript:S8785",
+    "type": "BUG",
+    "severity": "MAJOR",
+    "line": 14,
+    "message": "Move this async setup into a lifecycle hook or a test callback; any test declared after this \"await\" is silently dropped.",
+    "creationDate": "2026-12-23T13:10:03+0000",
+    "file": "test/api.scan.01e29924.js"
+  }
+}

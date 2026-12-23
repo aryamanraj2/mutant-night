@@ -1,0 +1,22 @@
+18:40  saboteur  lib/scan.js: 514 mutants, 136 survived
+18:40  saboteur  saboteur → hunter: 136 surviving mutants queued
+18:40  system    crew started: 136 mutants to hunt
+18:40  system    roles: saboteur → hunter (hunt) → auditor (audit) → coach → reporter
+18:40  system    mutant 99: start (stage: survived)
+18:40  hunter    mutant 01e29924: Tirion attempt 1
+18:40  hunter    mutant 01e29924: Tirion wrote 1 file(s) in 0s
+18:40  hunter    hunter → auditor: mutant 01e29924: test ready for the gates
+18:40  auditor   mutant 01e29924: gates 1-5 passed
+18:40  auditor   mutant 01e29924: PR #218 reused on aryamanraj2/picomatch
+18:40  auditor   mutant 01e29924: sent back (gate 6: quality gate failed (new_reliability_rating 3 GT 1)
+javascript:S8785 test/api.scan.01e29924.js:14 Move this async setup into a lifecycle hook or a test callback; any test declared after this "await" is silently dropped.)
+18:40  auditor   auditor → coach: mutant 01e29924: sent back, asking for advice
+18:40  coach     coach → hunter: mutant 01e29924: Keep `assert.strictEqual(scan('{a}').isBrace, true)` inside an `it`. `{a}` reaches line 99; with `braces--`, the count should never return to zero at `}`, so `isBrace` stays false (inferred, as the cl
+18:40  hunter    mutant 01e29924: Tirion attempt 2
+18:41  hunter    mutant 01e29924: Tirion wrote 1 file(s) in 28s
+18:41  hunter    hunter → auditor: mutant 01e29924: test ready for the gates
+18:41  auditor   mutant 01e29924: gates 1-5 passed
+18:41  auditor   mutant 01e29924: PR #218 reused on aryamanraj2/picomatch
+18:41  auditor   mutant 01e29924: accepted, PR #218, quality gate PASSED
+18:41  auditor   auditor → reporter: mutant 01e29924: accepted
+18:41  system    stopped after 1 units (--max-units)

@@ -18,22 +18,18 @@ Where CLAUDE.md is older, this file is right: sections 4 and 9 describe Dec 19, 
 - Job A yes; Job B and a named Omega agent for it not now. The kill page only with the practice crew.
 - Replies: short, plain English. Verdict, next step, what they must do by hand. Use they/them for people unless told otherwise.
 
-## Do next, in order
-Proposed to Aryaman, who said the work starts with the new orchestrator. Their first message to you says what is approved; if it does not name the builds, ask before starting one.
+## Do next, in order (updated Dec 23, 13:35)
+Done and merged: crash at every save (PR 32), readable log line (PR 34), README results and `runs/night2/` (PR 33), Job A (PR 35). Aryaman said yes to publishing the night2 files. Builds run on high effort.
 
-1. **Crash at every save** (PLANNED.md, self-check A). The log-line gap it names is already fixed. Start a prompt (36) for a test or script: run a small practice crew once and count its saves, then for each save N run again, SIGKILL there, restart, and compare the end state with the crash-free run. Claim only "every save point in the practice crew", with our own count.
-2. **README numbers**, through Tirion: the results table (still TBD) from night2 below, and next steps. The line that says the log is in `runs/` depends on the open question below.
-3. **Job A** (PLANNED.md). Needs bash 5, which was not installed at 12:45 (`brew install bash`, by Aryaman).
-4. **Kill page** (below), only if Aryaman prefers it to Job A. Dropped if it does not work by 15:00.
-5. Auditor self-scan (PLANNED.md, self-check B): recommended to skip today.
-6. After 16:00: a short real run with all fixes, also for filming the pull-the-plug clip. Ask first. **Do not use `lib/parse.js` or `lib/picomatch.js` with a fresh runs dir:** it would start with mutants whose tests are already on the fork's master, and those PRs conflict. `lib/scan.js` has never been used; it needs a Stryker scan first (no cached report, duration not measured). Follow RUN-CHECKLIST section A and copy the settings from `~/nightshift-runs/start-night2.sh`.
-7. Merge the friend's report when it is ready, before filming. Make night2's report again with it, on a copy of the run folder.
-8. Demo video from `docs/DEMO.md`. Update it first: night2 instead of night1, second chances and the Coach, close the terminal instead of `kill -9`, and not "nothing runs twice" (say "no test accepted twice"). Good clip: mutant 2ac6e4c4, sent back, Coach's advice at 02:27, accepted at 02:29 (fork PR 119).
-9. Drafts for the feedback form (required) and the X and LinkedIn posts, then submit. Then `gh workflow enable test.yml --repo aryamanraj2/picomatch`.
+Left, each only after Aryaman's yes unless it is marked as theirs:
+1. Short real run with all fixes, also for filming the pull-the-plug clip. **Do not use `lib/parse.js` or `lib/picomatch.js` with a fresh runs dir:** it would start with mutants whose tests are already on the fork's master, and those PRs conflict. `lib/scan.js` has never been used; it needs a Stryker scan first (no cached report, duration not measured). Follow RUN-CHECKLIST section A and copy the settings from `~/nightshift-runs/start-night2.sh`.
+2. Merge the friend's report when it is ready, before filming. Make night2's report again with it, on a copy of the run folder.
+3. Update `docs/DEMO.md`: night2 instead of night1, second chances and the Coach, close the terminal instead of `kill -9`, the crash sweep, Job A, SonarQube stopping PR 35 until it was fixed, and not "nothing runs twice" (say "no test accepted twice"). Good clip: mutant 2ac6e4c4, sent back, Coach's advice at 02:27, accepted at 02:29 (fork PR 119). Aryaman records.
+4. Drafts for the feedback form (required) and the X and LinkedIn posts. Aryaman sends them and submits.
+5. After submitting: `gh workflow enable test.yml --repo aryamanraj2/picomatch`.
+6. Skip unless asked: the kill page (below, dropped after 15:00) and the Auditor self-scan.
 
-**Open question for Aryaman:** may night2's `events.jsonl`, `night-shift.log` and `morning-report.html` go into the public repo under `runs/night2/`? The last log line has a path with their Mac username, and removing it breaks the hash chain. No answer yet, so do not publish it.
-
-By hand, Aryaman: `brew install bash`; ask the friend when the report is ready; the feedback form; star Omega; check that everyone is registered on the hackathon page; optional Discord webhook. Future AGI keys: the account is on a waitlist, so there are no traces.
+By hand, Aryaman: star Omega; check that everyone is registered on the hackathon page; optional Discord webhook. Future AGI keys: the account is on a waitlist, so there are no traces.
 
 ## night2 result (checked Dec 23, 06:00 to 06:30)
 

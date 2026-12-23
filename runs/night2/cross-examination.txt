@@ -1,0 +1,82 @@
+bash 5.3.20(1)-release
+accepted tests: 168
+isMatch calls recorded: 176
+
+confirmed (bash gives the same answer to every question we could ask): 34
+differs by a known rule: 12
+may lock in a bug: 0
+not checkable: 122
+missing test file: 0
+
+differs by a known rule: mutant-019a8cb6.js
+  input "aaa" pattern "+(@(a)|@(aa))" options null
+  picomatch: false, bash: true, rule: picomatch takes risky repeated extglobs as plain text (option maxExtglobRecursion)
+differs by a known rule: mutant-0d751e79.js
+  input "ab" pattern "+(*([ab]))" options null
+  picomatch: false, bash: true, rule: picomatch takes risky repeated extglobs as plain text (option maxExtglobRecursion)
+differs by a known rule: mutant-1dbd664b.js
+  input "??" pattern "+(*(?))" options null
+  picomatch: false, bash: true, rule: picomatch takes risky repeated extglobs as plain text (option maxExtglobRecursion)
+differs by a known rule: mutant-2a79bbe6.js
+  input "***" pattern "+(\\*|\\*\\*)" options null
+  picomatch: false, bash: true, rule: picomatch takes risky repeated extglobs as plain text (option maxExtglobRecursion)
+differs by a known rule: mutant-2a79bbe6.js
+  input "*" pattern "+(\\*|\\*\\*)" options null
+  picomatch: false, bash: true, rule: picomatch takes risky repeated extglobs as plain text (option maxExtglobRecursion)
+differs by a known rule: mutant-350ba8e5.js
+  input "+(|a)" pattern "+(|a)" options null
+  picomatch: true, bash: false, rule: in picomatch a path that is the same text as the pattern always matches
+differs by a known rule: mutant-350ba8e5.js
+  input "a" pattern "+(|a)" options null
+  picomatch: false, bash: true, rule: picomatch takes risky repeated extglobs as plain text (option maxExtglobRecursion)
+differs by a known rule: extglobs-3516453d.js
+  input "+(+(][)]))" pattern "+(+(][)]))" options null
+  picomatch: true, bash: false, rule: in picomatch a path that is the same text as the pattern always matches
+differs by a known rule: extglobs-3516453d.js
+  input "])" pattern "+(+(][)]))" options null
+  picomatch: false, bash: true, rule: picomatch takes risky repeated extglobs as plain text (option maxExtglobRecursion)
+differs by a known rule: mutant.45bcd1ee.js
+  input "+(a|)" pattern "+(a|)" options null
+  picomatch: true, bash: false, rule: in picomatch a path that is the same text as the pattern always matches
+differs by a known rule: mutant.45bcd1ee.js
+  input "a" pattern "+(a|)" options null
+  picomatch: false, bash: true, rule: picomatch takes risky repeated extglobs as plain text (option maxExtglobRecursion)
+differs by a known rule: mutant-4a5175e5.js
+  input "**" pattern "+(\\*|\\*\\*)" options null
+  picomatch: false, bash: true, rule: picomatch takes risky repeated extglobs as plain text (option maxExtglobRecursion)
+differs by a known rule: issue-4b74da20.js
+  input "aa" pattern "+(+([a]))" options null
+  picomatch: false, bash: true, rule: picomatch takes risky repeated extglobs as plain text (option maxExtglobRecursion)
+differs by a known rule: mutant-4bb1be7b.js
+  input "{+(a|aa)}" pattern "{+(a|aa)}" options null
+  picomatch: true, bash: false, rule: in picomatch a path that is the same text as the pattern always matches
+differs by a known rule: mutant-56da020c.js
+  input "+(a| )" pattern "+(a| )" options null
+  picomatch: true, bash: false, rule: in picomatch a path that is the same text as the pattern always matches
+differs by a known rule: mutant-56da020c.js
+  input "a" pattern "+(a| )" options null
+  picomatch: false, bash: true, rule: picomatch takes risky repeated extglobs as plain text (option maxExtglobRecursion)
+differs by a known rule: mutant-6127d6b0.js
+  input "+(*(a)|bc)" pattern "+(*(a)|bc)" options null
+  picomatch: true, bash: false, rule: in picomatch a path that is the same text as the pattern always matches
+differs by a known rule: mutant-6127d6b0.js
+  input "aaa" pattern "+(*(a)|bc)" options null
+  picomatch: false, bash: true, rule: picomatch takes risky repeated extglobs as plain text (option maxExtglobRecursion)
+answers not checkable, by reason:
+  31  the pattern has a brace list or range, which bash does not expand from a variable
+  13  the pattern has a regular expression group
+  10  the input cannot be the name of a file in an empty directory
+  9  the pattern starts with !, and negation is picomatch's own
+  9  the option "regex" changes how picomatch matches
+  8  the pattern contains a quote, which bash takes as text
+  5  the option "bash" changes how picomatch matches
+  3  the option "contains" changes how picomatch matches
+  2  the pattern has a POSIX class, which picomatch leaves off by default
+  2  the option "nobrace" changes how picomatch matches
+  2  the option "literalBrackets" changes how picomatch matches
+  1  the input or the pattern contains a NUL character
+  1  the pattern has a | outside parentheses
+  1  the option "nobracket" changes how picomatch matches
+tests that never call isMatch: 72
+
+Not shown: that any difference is a bug. bash and picomatch differ on purpose in places, so a difference is a question for a person, and nothing is rejected because of it.

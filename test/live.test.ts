@@ -123,6 +123,21 @@ test("over: the night is offered only when its file was written after the end", 
   });
 });
 
+test("a closed terminal looks like a dead crew, until nobody has started it again for a while", () => {
+  withShift(({ read, log, crew, clock }) => {
+    log.append("watchdog", "watchdog.started", "go");
+    log.append("system", "crew.started", "here");
+    log.append("watchdog", "watchdog.stopped", "stopped by SIGHUP"); // minute 2
+    crew.alive = false;
+    clock.now = START + 3 * 60_000;
+    assert.deepEqual([read().phase, read().downSince], ["down", minute(2)]);
+    clock.now = START + 17 * 60_000;
+    assert.deepEqual([read().phase, read().night], ["over", null]);
+    log.append("watchdog", "watchdog.started", "again");
+    assert.equal(read().phase, "working");
+  });
+});
+
 test("isLocked sees a holder in another process, and its death by SIGKILL", async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), "mn-lock-"));
   const file = path.join(dir, "crew.lock");

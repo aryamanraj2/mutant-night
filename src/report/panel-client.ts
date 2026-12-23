@@ -1,6 +1,6 @@
 import type { Night } from "./night.ts";
 import {
-  clockAt, clockText, columnsFor, crashesBy, downAt, heatAt, INTRO_S, makeReel, pourAt, ROWS, spotOf, spring,
+  clockAt, clockText, crashesBy, downAt, gridFor, heatAt, INTRO_S, makeReel, pourAt, sizeAt, spotOf, spring,
 } from "./lights.ts";
 
 // Browser code: the page inlines this file after lights.ts. It only turns the picture into attributes.
@@ -20,7 +20,6 @@ const NOTCH = { width: 185, height: 32 };
 const ARRIVALS: ReadonlyArray<readonly [string, number]> = [
   ["bar", 0.35], ["headline", 0.95], ["track", 1.1], ["tools", 1.2], ["readout", 1.3],
 ];
-const STEP: Readonly<Record<string, number>> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -ROWS, ArrowRight: ROWS };
 
 function mix(a: Rgb, b: Rgb, t: number): string {
   return `rgb(${a.map((v, i) => Math.round(v + (b[i] - v) * t)).join(" ")})`;
@@ -42,9 +41,11 @@ export function startPanel(doc: Document, win: Window): void {
   const replay = el<HTMLButtonElement>("replay");
   const dots = Array.from(field.querySelectorAll<SVGElement>(".dot"));
   const buttons = Array.from(doc.querySelectorAll<HTMLButtonElement>("[data-show]"));
-  const columns = columnsFor(lights.length);
+  const { rows, columns } = gridFor(lights.length);
+  const steps: Readonly<Record<string, number>> = { ArrowUp: -1, ArrowDown: 1, ArrowLeft: -rows, ArrowRight: rows };
+  const spots = lights.map((_, i) => spotOf(i, rows));
   const mouth = { x: columns / 2, y: -1.5 };
-  const reach = lights.map((_, i) => Math.hypot(spotOf(i).x - mouth.x, spotOf(i).y - mouth.y));
+  const reach = spots.map((s) => Math.hypot(s.x - mouth.x, s.y - mouth.y));
   const farthest = Math.max(...reach, 1);
   const calm = win.matchMedia("(prefers-reduced-motion: reduce)");
 
@@ -71,14 +72,14 @@ export function startPanel(doc: Document, win: Window): void {
   function paintDot(i: number, down: number): void {
     const lit = play >= reel.litAt[i];
     const out = pourAt(since, reach[i], farthest);
-    const spot = spotOf(i);
+    const spot = spots[i];
     const hollow = lit ? down : 0;
     const hidden = since < INTRO_S && out < 0.04;
     const faded = show !== null && lights[i].outcome !== show;
     const attributes: Array<[string, string]> = [
       ["cx", (mouth.x + (spot.x - mouth.x) * out).toFixed(3)],
       ["cy", (mouth.y + (spot.y - mouth.y) * out).toFixed(3)],
-      ["r", (RADIUS * (1 + 0.35 * heatAt(reel.litAt[i], play)) * (picked === i ? 1.4 : 1)).toFixed(3)],
+      ["r", (RADIUS * sizeAt(out) * (1 + 0.35 * heatAt(reel.litAt[i], play)) * (picked === i ? 1.4 : 1)).toFixed(3)],
       ["fill", colour(i)],
       ["fill-opacity", (1 - hollow).toFixed(2)],
       ["stroke", colour(i)],
@@ -225,9 +226,9 @@ export function startPanel(doc: Document, win: Window): void {
   function lightAt(event: MouseEvent): number {
     const box = field.getBoundingClientRect();
     const column = Math.floor(((event.clientX - box.left) / box.width) * columns);
-    const row = Math.floor(((event.clientY - box.top) / box.height) * ROWS);
-    const inside = column >= 0 && column < columns && row >= 0 && row < ROWS;
-    return inside ? Math.min(lights.length - 1, column * ROWS + row) : -1;
+    const row = Math.floor(((event.clientY - box.top) / box.height) * rows);
+    const inside = column >= 0 && column < columns && row >= 0 && row < rows;
+    return inside ? Math.min(lights.length - 1, column * rows + row) : -1;
   }
 
   function onPointer(event: PointerEvent): void {
@@ -247,7 +248,7 @@ export function startPanel(doc: Document, win: Window): void {
   }
 
   function onKey(event: KeyboardEvent): void {
-    const step = STEP[event.key];
+    const step = steps[event.key];
     const next = Math.max(0, picked) + (step ?? 0);
     if (step !== undefined && next >= 0 && next < dots.length) {
       event.preventDefault();

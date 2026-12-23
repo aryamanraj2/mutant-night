@@ -1,0 +1,178 @@
+// !$*UTF8*$!
+{
+	archiveVersion = 1;
+	classes = {};
+	objectVersion = 77;
+	objects = {
+		94637FE44B5CC29AB9E8C914 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		DEAF083593DA987602666E1B = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		C7DD63B4D03617156E6B8AFF = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (38D01BAB064B29583AD3E4BC); runOnlyForDeploymentPostprocessing = 0; };
+		38D01BAB064B29583AD3E4BC = { isa = PBXBuildFile; productRef = 72CCC576A19F37180BB23370; };
+		72CCC576A19F37180BB23370 = { isa = XCSwiftPackageProductDependency; productName = Lights; };
+		FA2EDE4D2BAD96123B681BFD = { isa = PBXFileReference; explicitFileType = "wrapper.application"; includeInIndex = 0; path = "MutantNight.app"; sourceTree = BUILT_PRODUCTS_DIR; };
+		4B980659E7B949C55C651712 = { isa = PBXFileSystemSynchronizedRootGroup; path = App; sourceTree = "<group>"; };
+		D0CFF37BEC3307EAAFE918A6 /* MutantNight */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = E5E0373E2B9C8DBC38FB2679;
+			buildPhases = (94637FE44B5CC29AB9E8C914, C7DD63B4D03617156E6B8AFF, DEAF083593DA987602666E1B, 269605D45C104F12CBCDC8FB);
+			buildRules = ();
+			dependencies = (E54DEBD65D8142E7785275AA);
+			fileSystemSynchronizedGroups = (4B980659E7B949C55C651712);
+			name = MutantNight;
+			packageProductDependencies = (72CCC576A19F37180BB23370);
+			productName = MutantNight;
+			productReference = FA2EDE4D2BAD96123B681BFD;
+			productType = "com.apple.product-type.application";
+		};
+		014CF2A56A786C44E6DBEF26 = { isa = PBXSourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		75035164B4D9A70E94B66E76 = { isa = PBXResourcesBuildPhase; buildActionMask = 2147483647; files = (); runOnlyForDeploymentPostprocessing = 0; };
+		808F3B3FD8CF35E42948ECCD = { isa = PBXFrameworksBuildPhase; buildActionMask = 2147483647; files = (E04E197CFD420EAF820D1C22); runOnlyForDeploymentPostprocessing = 0; };
+		E04E197CFD420EAF820D1C22 = { isa = PBXBuildFile; productRef = 87BFA299503DE337C5FC8612; };
+		87BFA299503DE337C5FC8612 = { isa = XCSwiftPackageProductDependency; productName = Lights; };
+		1247F286A8A3A19637F9559C = { isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = "MutantNightLights.appex"; sourceTree = BUILT_PRODUCTS_DIR; };
+		A817B2CDA28BFFD814098DCA = { isa = PBXFileSystemSynchronizedRootGroup; path = Widget; sourceTree = "<group>"; };
+		D53B7A153C55F787C2C92519 /* MutantNightLights */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = 85161C2BA4174768E39239D9;
+			buildPhases = (014CF2A56A786C44E6DBEF26, 808F3B3FD8CF35E42948ECCD, 75035164B4D9A70E94B66E76);
+			buildRules = ();
+			dependencies = ();
+			fileSystemSynchronizedGroups = (A817B2CDA28BFFD814098DCA);
+			name = MutantNightLights;
+			packageProductDependencies = (87BFA299503DE337C5FC8612);
+			productName = MutantNightLights;
+			productReference = 1247F286A8A3A19637F9559C;
+			productType = "com.apple.product-type.app-extension";
+		};
+		269605D45C104F12CBCDC8FB = { isa = PBXCopyFilesBuildPhase; buildActionMask = 2147483647; dstPath = ""; dstSubfolderSpec = 13; files = (D4D3E1978FBBF285136D5300); name = "Embed Foundation Extensions"; runOnlyForDeploymentPostprocessing = 0; };
+		D4D3E1978FBBF285136D5300 = { isa = PBXBuildFile; fileRef = 1247F286A8A3A19637F9559C; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
+		431387EB7262E1CFC79B125E = { isa = PBXContainerItemProxy; containerPortal = 46F86FAA6BBF9AC94A7E4595; proxyType = 1; remoteGlobalIDString = D53B7A153C55F787C2C92519; remoteInfo = MutantNightLights; };
+		E54DEBD65D8142E7785275AA = { isa = PBXTargetDependency; target = D53B7A153C55F787C2C92519; targetProxy = 431387EB7262E1CFC79B125E; };
+		EFE90A8E604A7C840E88D03A = { isa = XCLocalSwiftPackageReference; relativePath = ../Lights; };
+		86024CAD1E83101D97359D73 = { isa = PBXGroup; children = (FA2EDE4D2BAD96123B681BFD, 1247F286A8A3A19637F9559C); name = Products; sourceTree = "<group>"; };
+		FAD58DE7366495DB4650CFEF = { isa = PBXGroup; children = (4B980659E7B949C55C651712, A817B2CDA28BFFD814098DCA, 86024CAD1E83101D97359D73); sourceTree = "<group>"; };
+		46F86FAA6BBF9AC94A7E4595 = {
+			isa = PBXProject;
+			attributes = { BuildIndependentTargetsInParallel = 1; LastUpgradeCheck = 2730; };
+			buildConfigurationList = 6E62AB34086239FFEB2D0044;
+			developmentRegion = en;
+			hasScannedForEncodings = 0;
+			knownRegions = (en, Base);
+			mainGroup = FAD58DE7366495DB4650CFEF;
+			packageReferences = (EFE90A8E604A7C840E88D03A);
+			productRefGroup = 86024CAD1E83101D97359D73;
+			projectDirPath = "";
+			projectRoot = "";
+			targets = (D0CFF37BEC3307EAAFE918A6, D53B7A153C55F787C2C92519);
+		};
+		59233E4D684FB5A1A72525B8 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				ONLY_ACTIVE_ARCH = YES;
+			};
+			name = Debug;
+		};
+		8D5ED1041709BB7FC1DE2B10 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ALWAYS_SEARCH_USER_PATHS = NO;
+				CLANG_ENABLE_MODULES = YES;
+				CODE_SIGN_IDENTITY = "-";
+				CODE_SIGN_STYLE = Manual;
+				CURRENT_PROJECT_VERSION = 1;
+				ENABLE_USER_SCRIPT_SANDBOXING = YES;
+				IPHONEOS_DEPLOYMENT_TARGET = 18.0;
+				MARKETING_VERSION = 1.0;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SWIFT_VERSION = 6.0;
+				TARGETED_DEVICE_FAMILY = 1;
+				GENERATE_INFOPLIST_FILE = YES;
+			};
+			name = Release;
+		};
+		6E62AB34086239FFEB2D0044 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (59233E4D684FB5A1A72525B8, 8D5ED1041709BB7FC1DE2B10);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		CEDAE7EABCBAD9316FC0B14D /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = "App-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Mutant Night";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.mutantnight.phone;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				ONLY_ACTIVE_ARCH = YES;
+			};
+			name = Debug;
+		};
+		EC8488DF90D3130BE696D317 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
+				INFOPLIST_FILE = "App-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Mutant Night";
+				INFOPLIST_KEY_UIApplicationSceneManifest_Generation = YES;
+				INFOPLIST_KEY_UISupportedInterfaceOrientations = UIInterfaceOrientationPortrait;
+				PRODUCT_BUNDLE_IDENTIFIER = dev.mutantnight.phone;
+			};
+			name = Release;
+		};
+		E5E0373E2B9C8DBC38FB2679 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (CEDAE7EABCBAD9316FC0B14D, EC8488DF90D3130BE696D317);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		39E21CC142E094214FFA16A4 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = "Widget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Mutant Night";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.mutantnight.phone.lights;
+				SKIP_INSTALL = YES;
+				SWIFT_OPTIMIZATION_LEVEL = "-Onone";
+				ONLY_ACTIVE_ARCH = YES;
+			};
+			name = Debug;
+		};
+		FB725D51BEF2EC2357C10721 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				INFOPLIST_FILE = "Widget-Info.plist";
+				INFOPLIST_KEY_CFBundleDisplayName = "Mutant Night";
+				PRODUCT_BUNDLE_IDENTIFIER = dev.mutantnight.phone.lights;
+				SKIP_INSTALL = YES;
+			};
+			name = Release;
+		};
+		85161C2BA4174768E39239D9 = {
+			isa = XCConfigurationList;
+			buildConfigurations = (39E21CC142E094214FFA16A4, FB725D51BEF2EC2357C10721);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+	};
+	rootObject = 46F86FAA6BBF9AC94A7E4595;
+}

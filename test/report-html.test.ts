@@ -168,7 +168,7 @@ test("without a script the lights are finished, named and linked", () => {
   assert.equal(html.match(/class="dot caught"/g)?.length, 4);
   assert.equal(html.match(/<title>/g)?.length, 14);
   assert.ok(html.includes("<title>Line 1. Caught at 00:30, pull request 1. a &amp;&amp; b became a || b</title>"));
-  assert.ok(html.includes('viewBox="0 0 2 11"'));
+  assert.ok(html.includes('viewBox="0 0 12 2"'));
   assert.ok(html.includes("Killed 2×, back 2×"));
   assert.ok(html.includes("2 need you") && html.includes("8 still open"));
   assert.ok(renderPanel(night({ counts: { ...night().counts, needsYou: 1 }, crashes: [] })).includes("1 needs you"));

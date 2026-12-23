@@ -100,6 +100,11 @@ test("coachInput carries the mutant, and truncates the reason and the rejected t
   assert.match(open, /line 3, column 10 to line 3, column 10/);
 });
 
+test("coachInput brackets the replacement of a LogicalOperator mutant", () => {
+  const text = coachInput({ ...MUTANT, mutatorName: "LogicalOperator", replacement: "a || b" }, "why", "diff", "a\n");
+  assert.ok(text.includes('with "(a || b)".'));
+});
+
 test("coachInput adds the lessons between markers, and is unchanged without any", () => {
   const plain = coachInput(MUTANT, "why", "diff", "a\n");
   assert.equal(coachInput(MUTANT, "why", "diff", "a\n", []), plain);

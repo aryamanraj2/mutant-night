@@ -71,6 +71,11 @@ export function numberedExcerpt(source: string, startLine: number, endLine: numb
   return out.join("\n");
 }
 
+/** The replacement as source text. Only this mutator can put a weaker operator next to its neighbours, so only it gets brackets. */
+export function replacementCode(m: Pick<Mutant, "mutatorName" | "replacement">): string {
+  return m.mutatorName === "LogicalOperator" ? `(${m.replacement})` : m.replacement;
+}
+
 /** The prompt section for a second try: why the Auditor rejected the earlier test. */
 function feedbackSection(feedback: string, brief?: string): string[] {
   const advice =
@@ -115,7 +120,7 @@ export function buildHuntPrompt(
   return [
     `You are killing one surviving mutant in ${m.file}.`,
     "",
-    `Mutant: ${m.mutatorName} replaces the code from line ${m.line}, column ${m.column} to line ${endLine}, column ${endColumn} with ${JSON.stringify(m.replacement)}.`,
+    `Mutant: ${m.mutatorName} replaces the code from line ${m.line}, column ${m.column} to line ${endLine}, column ${endColumn} with ${JSON.stringify(replacementCode(m))}.`,
     "",
     `Original source of ${m.file}, from 3 lines before the range to 3 lines after it:`,
     numberedExcerpt(source, m.line, endLine),

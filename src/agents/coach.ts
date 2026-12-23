@@ -6,7 +6,7 @@ import type { Message, ModelProvider, ModelRequest, ModelResponse } from "@futur
 
 import type { RunLog } from "../log/runlog.ts";
 import type { Mutant } from "../store/db.ts";
-import { classify, numberedExcerpt } from "./hunter.ts";
+import { classify, numberedExcerpt, replacementCode } from "./hunter.ts";
 import type { TirionRun, TirionRunner } from "./tirion-runner.ts";
 
 export const COACH_MODEL_ID = "tirion-coach";
@@ -52,7 +52,7 @@ export function coachInput(m: Mutant, reason: string, rejectedTest: string, sour
   const endLine = m.endLine ?? m.line;
   const endColumn = m.endColumn ?? m.column;
   return [
-    `Mutant in ${m.file}: ${m.mutatorName} replaces the code from line ${m.line}, column ${m.column} to line ${endLine}, column ${endColumn} with ${JSON.stringify(m.replacement)}.`,
+    `Mutant in ${m.file}: ${m.mutatorName} replaces the code from line ${m.line}, column ${m.column} to line ${endLine}, column ${endColumn} with ${JSON.stringify(replacementCode(m))}.`,
     "",
     `Original source of ${m.file}, from ${SOURCE_CONTEXT_LINES} lines before the range to ${SOURCE_CONTEXT_LINES} lines after it:`,
     "----- BEGIN SOURCE -----",

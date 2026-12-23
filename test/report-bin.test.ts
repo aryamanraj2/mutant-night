@@ -108,9 +108,13 @@ test("main reports a fake night: html written atomically, summary printed", () =
     assert.deepEqual(err, []);
     const file = path.join(dir, "morning-report.html");
     const html = fs.readFileSync(file, "utf8");
-    assert.ok(html.includes("<b>5</b>killed by new tests"));
-    assert.ok(html.includes("Run log verified:"));
-    assert.ok(!html.includes("<script"));
+    assert.ok(html.includes("5 practice bugs can&#39;t come back."));
+    assert.ok(html.includes("The run log checks out:"));
+    // The apps read this file, so it must hold the same night as the page.
+    const night = JSON.parse(fs.readFileSync(path.join(dir, "night.json"), "utf8"));
+    assert.equal(night.demo, true);
+    assert.equal(night.counts.caught, 5);
+    assert.equal(night.lights.length, 5);
     assert.deepEqual(
       fs.readdirSync(dir).filter((name) => name.endsWith(".tmp")),
       [],

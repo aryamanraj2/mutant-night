@@ -816,7 +816,8 @@ test("a night that finishes ends with watchdog.done and then one report.written,
     assert.equal(written[0].message, "morning report written (3 accepted, 0 need you)");
     assert.equal(written[0].data.discord, "off");
     assert.equal(written[0].data.summarySource, "fallback");
-    assert.ok(fs.readFileSync(path.join(dir, "morning-report.html"), "utf8").includes("Run log verified:"));
+    assert.ok(fs.readFileSync(path.join(dir, "morning-report.html"), "utf8").includes("The run log checks out:"));
+    assert.ok(fs.existsSync(path.join(dir, "night.json")));
     assert.equal(verifyFile(path.join(dir, "events.jsonl")).ok, true);
   }));
 

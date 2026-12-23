@@ -1,0 +1,11 @@
+{
+  "key": "0064c517d9bd33dc7a8990643782fb57ac58f45f42efe6e5185b1260c98dc659",
+  "removed": "return `(?:${nodot}${globstar(opts)}${SLASH_LITERAL})?${slashDot}${star}${DOT_LITERAL}${ONE_CHAR}${star}`;",
+  "call": "isMatch('index.js', '**/*.*')",
+  "before": "true",
+  "after": "false",
+  "commit": "b99e160",
+  "originalTests": 1998,
+  "originalFailures": 0,
+  "crewTestFailures": 1
+}

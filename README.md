@@ -29,7 +29,9 @@ Mutant Night is a crew of AI agents that works overnight. It plants small bugs i
 ![Seven agents: Saboteur, Hunter, Auditor, Coach and Reporter run on Omega. The Watchdog restarts them and Insomnia kills them](docs/images/crew.jpg)
 
 ```mermaid
-flowchart LR
+flowchart TB
+  W["<b>Watchdog</b>"] -. "restarts it when it dies" .-> crew
+  I["<b>Insomnia</b>"] -. "kills it on purpose" .-> crew
   subgraph crew["The crew, one Omega workflow"]
     S["<b>Saboteur</b><br/>plants the bugs"] --> H["<b>Hunter</b><br/>has Tirion write a test"]
     H --> A{"<b>Auditor</b><br/>six fixed checks"}
@@ -37,9 +39,7 @@ flowchart LR
     C --> H
     A -- "accepted" --> R["<b>Reporter</b><br/>writes the morning report"]
   end
-  A <-- "check 6" --> Q["SonarQube Cloud<br/>quality gate"]
-  W["<b>Watchdog</b>"] -. "restarts the crew when it dies" .-> crew
-  I["<b>Insomnia</b>"] -. "kills the crew on purpose" .-> crew
+  Q["<b>SonarQube Cloud</b><br/>quality gate"] -- "check 6" --> A
 ```
 
 ### One bug, from the real night

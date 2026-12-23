@@ -18,7 +18,7 @@ Mutant Night is a crew of AI agents that works overnight. It plants small bugs i
 |---|---|
 | Tirion and SonarQube | [SonarQube stopped us three times](#sonarqube-stopped-us-three-times), the [numbered prompts](docs/prompts/) Tirion built the crew from, and the gate on [`main`](https://sonarcloud.io/project/overview?id=aryamanraj2_mutant-night) |
 | Omega | [The 6-hour log](runs/night2/night-shift.log): 23 kills, 23 lines that say `picked up again`, no test accepted twice. [What each agent does](#how-it-works) |
-| The two together | Tirion writes every test, and a test is merged only after SonarQube passed that exact commit: [168 merged in the 6-hour run](https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged+merged%3A2026-12-22T18%3A30%3A00Z..2026-12-23T00%3A31%3A00Z) |
+| The two together | Tirion writes every test, and a test is merged only after SonarQube passed that exact commit. A drill shows [SonarQube rejecting a test and Tirion fixing it](#sonarqube-rejects-a-test-a-drill). [168 merged in the 6-hour run](https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged+merged%3A2026-12-22T18%3A30%3A00Z..2026-12-23T00%3A31%3A00Z) |
 | Would a team leave it running? | The crew only adds tests and never touches production code. The [report](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html) starts with what went wrong, and we [asked bash](#cross-examining-the-tests) whether the new tests are right |
 | Pull the plug | [Three commands](#pull-the-plug-yourself), no keys and no accounts |
 
@@ -34,7 +34,7 @@ Mutant Night is a crew of AI agents that works overnight. It plants small bugs i
 | Insomnia kills | 23, each resumed |
 | Mutation score of `lib/parse.js` | 75.0% before, 92.6% after (1518, then 1873 of 2023 mutants caught), [counted again after the night](#counted-again-after-the-night) |
 
-Every accepted test passed the SonarQube quality gate on its own pull request before it was merged. See the [merged pull requests](https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged+merged%3A2026-12-22T18%3A30%3A00Z..2026-12-23T00%3A31%3A00Z). In this run SonarQube rejected no test.
+Every accepted test passed the SonarQube quality gate on its own pull request before it was merged. See the [merged pull requests](https://github.com/aryamanraj2/picomatch/pulls?q=is%3Apr+is%3Amerged+merged%3A2026-12-22T18%3A30%3A00Z..2026-12-23T00%3A31%3A00Z). In this run SonarQube rejected no test. [What happens when it does](#sonarqube-rejects-a-test-a-drill) is a drill we ran afterwards.
 
 The log, its hash chain and the morning report the crew wrote at 06:00 are in [`runs/night2/`](runs/night2/). [The new design of that report](https://aryamanraj2.github.io/mutant-night/runs/night2/morning-report-lights.html) was made later from the same log. It is [one file](runs/night2/morning-report-lights.html) and asks the network for nothing. Check the log with `node bin/verify-log.ts runs/night2/events.jsonl`: 1628 events, head `29f7d4e97c23`. The watchdog pushed the same head to the branch [`runs/2026-12-22-night2`](https://github.com/aryamanraj2/mutant-night/tree/runs/2026-12-22-night2) during the night.
 
@@ -66,7 +66,20 @@ This happened while Tirion built the crew. The gate is the default Sonar way, an
 | [18](https://github.com/aryamanraj2/mutant-night/pull/18) | One vulnerability: the log anchor found `git` through the `PATH`. Tirion's first fix was not enough, and the gate failed again | `ff58770`, `9d919fa` | `b922a17` ([prompt](docs/prompts/19d-anchor-absolute-git.md)) |
 | [35](https://github.com/aryamanraj2/mutant-night/pull/35) | Five vulnerabilities: the cross-examination took a program and file paths from its command line | `4770c50` | `6bbd689` ([prompt](docs/prompts/39c-no-paths-from-arguments.md)) |
 
-On the fork, SonarQube has rejected none of the crew's tests so far. It is still the last check before every merge.
+## SonarQube rejects a test (a drill)
+
+In the 6-hour run SonarQube rejected none of the crew's tests. We wanted to see what the crew does when it happens, so we staged it on Dec 23, after the run. **We planted the first test ourselves.** Everything after it is the real crew.
+
+| Time | What happened |
+|---|---|
+| 18:40 | The [planted test](runs/drill/planted.txt) catches its bug and passes gates 1 to 5. But its test group is `async` and has an `await` before the second test, so Mocha can lose that test. |
+| 18:40 | SonarQube fails the pull request with a reliability bug: [`javascript:S8785`, line 14](runs/drill/sonarqube-rejected.json). The Auditor sends the test back at gate 6. |
+| 18:40 | The Coach reads the finding and gives the Hunter a tip. |
+| 18:41 | Tirion writes [a new test](runs/drill/fixed.txt) without the async group. SonarQube passes it, and the Auditor accepts it. |
+
+[Pull request 218](https://github.com/aryamanraj2/picomatch/pull/218) has both commits. The [log](runs/drill/night-shift.log) can be checked with `node bin/verify-log.ts runs/drill/events.jsonl`.
+
+It took us three tries to plant a mistake that only SonarQube catches. The first was a time limit so long that Mocha ignores it: SonarQube passed it, because its rule for that only covers tests that use Chai. The second read a file, and gate 2 stopped it. GitHub had stopped starting scans on the fork that morning, so we ran Sonar's scanner on our Mac with the same settings as the fork's workflow. Nothing from the drill was merged.
 
 ## The morning report
 
